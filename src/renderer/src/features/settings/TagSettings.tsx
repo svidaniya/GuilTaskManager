@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { CirclePlus, Tag as TagIcon, Trash2 } from 'lucide-react'
+import { CirclePlus, Trash2 } from 'lucide-react'
 import type { Tag, TagInput } from '../../../../shared/task'
-import { Button, ColorPicker, Input } from '../../components/ui'
+import { Button, ColorPicker, ContentSection, Input } from '../../components/ui'
 
 export function TagSettings(): React.JSX.Element {
   const [tags, setTags] = useState<Tag[]>([])
@@ -33,16 +33,8 @@ export function TagSettings(): React.JSX.Element {
     }
   }
   return (
-    <div className="settings-card status-settings tag-settings">
-      <div className="setting-heading">
-        <div className="setting-icon">
-          <TagIcon size={17} />
-        </div>
-        <div>
-          <h2>Tags</h2>
-          <p>Crie tags reutilizáveis para organizar as tarefas.</p>
-        </div>
-      </div>
+    <ContentSection title="Tags" className="settings-content-section status-settings tag-settings">
+      <p className="setting-description">Crie tags reutilizáveis para organizar as tarefas.</p>
       {tags.map((tag) => (
         <div className="status-setting-row" key={tag.id}>
           <Input
@@ -96,6 +88,6 @@ export function TagSettings(): React.JSX.Element {
           {error}
         </p>
       )}
-    </div>
+    </ContentSection>
   )
 }

@@ -77,15 +77,6 @@ export function TaskRow({
                 {task.priority}
               </span>
             )}
-            {task.tags.map((tag) => (
-              <span
-                className="task-tag-chip"
-                key={tag.id}
-                style={{ '--tag-color': tag.color } as React.CSSProperties}
-              >
-                {tag.name}
-              </span>
-            ))}
             {task.subtaskProgress.total > 0 && (
               <span
                 className="task-subtask-summary"
@@ -95,6 +86,19 @@ export function TaskRow({
               </span>
             )}
           </div>
+          {task.tags.length > 0 && (
+            <div className="task-row-tags" aria-label="Tags da tarefa">
+              {task.tags.map((tag) => (
+                <span
+                  className="task-tag-chip"
+                  key={tag.id}
+                  style={{ '--tag-color': tag.color } as React.CSSProperties}
+                >
+                  {tag.name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="task-actions">
           {isClosed ? (

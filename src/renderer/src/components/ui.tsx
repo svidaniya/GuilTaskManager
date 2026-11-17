@@ -1,7 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, Search, X } from 'lucide-react'
 import type { CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import type { Tag } from '../../../shared/task'
+import { COLOR_PICKER_COLORS, MAX_TAGS_PER_TASK, isLimitReached } from '../../../shared/config'
+
+export function ContentSection({
+  title,
+  children,
+  className = ''
+}: {
+  title: string
+  children: React.ReactNode
+  className?: string
+}): React.JSX.Element {
+  const titleId = useId()
+  return (
+    <section className={`content-section ${className}`} aria-labelledby={titleId}>
+      <h2 className="content-section-title" id={titleId}>
+        {title}
+      </h2>
+      <div className="content-section-content">{children}</div>
+    </section>
+  )
+}
 
 export function Button({
   variant = 'secondary',
@@ -106,19 +127,6 @@ export function SelectPicker({
   )
 }
 
-const palette = [
-  '#8b7cf6',
-  '#5a9ee8',
-  '#42b8a0',
-  '#57a66c',
-  '#d19b45',
-  '#e07878',
-  '#ce72ad',
-  '#9b83bd',
-  '#8892a3',
-  '#d5d9e2'
-]
-
 export function ColorPicker({
   value,
   label,
@@ -156,7 +164,7 @@ export function ColorPicker({
         <div className="ui-color-popover">
           <span className="ui-popover-label">Cor</span>
           <div className="ui-color-swatches">
-            {palette.map((color) => (
+            {COLOR_PICKER_COLORS.map((color) => (
               <button
                 key={color}
                 type="button"
@@ -189,11 +197,13 @@ export function ColorPicker({
 export function TagMultiSelect({
   tags,
   value,
-  onChange
+  onChange,
+  maxSelected = MAX_TAGS_PER_TASK
 }: {
   tags: Tag[]
   value: string[]
   onChange: (ids: string[]) => void
+  maxSelected?: number
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -206,6 +216,7 @@ export function TagMultiSelect({
     [tags, query]
   )
   function toggle(id: string): void {
+    if (!value.includes(id) && isLimitReached(maxSelected, value.length)) return
     onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])
   }
   return (
@@ -271,6 +282,7 @@ export function TagMultiSelect({
                 type="button"
                 role="option"
                 aria-selected={value.includes(tag.id)}
+                disabled={!value.includes(tag.id) && isLimitReached(maxSelected, value.length)}
                 className="ui-tag-option"
                 onClick={() => toggle(tag.id)}
               >
@@ -285,7 +297,9 @@ export function TagMultiSelect({
             {filtered.length === 0 && <p className="ui-tag-empty">Nenhuma tag encontrada.</p>}
           </div>
           <div className="ui-tag-footer">
-            {selectedTags.length} selecionada{selectedTags.length === 1 ? '' : 's'}
+            {maxSelected === 0
+              ? `${selectedTags.length} tags selecionadas`
+              : `${selectedTags.length}/${maxSelected} tags selecionadas`}
           </div>
         </div>
       )}

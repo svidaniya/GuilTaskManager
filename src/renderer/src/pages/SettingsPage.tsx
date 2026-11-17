@@ -1,5 +1,6 @@
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
+import { ContentSection } from '../components/ui'
 import { StatusSettings } from '../features/settings/StatusSettings'
 import { TagSettings } from '../features/settings/TagSettings'
 
@@ -24,16 +25,8 @@ export function SettingsPage({
         </div>
       </div>
 
-      <div className="settings-card">
-        <div className="setting-heading">
-          <div className="setting-icon">
-            <Sun size={17} />
-          </div>
-          <div>
-            <h2>Tema</h2>
-            <p>Escolha como o GuiL aparece neste dispositivo.</p>
-          </div>
-        </div>
+      <ContentSection title="Tema" className="settings-content-section">
+        <p className="setting-description">Escolha como o GuiL aparece neste dispositivo.</p>
         <div className="theme-options" role="group" aria-label="Tema da interface">
           <ThemeOption theme="dark" selected={theme === 'dark'} onSelect={onSelectTheme} />
           <ThemeOption theme="light" selected={theme === 'light'} onSelect={onSelectTheme} />
@@ -43,7 +36,7 @@ export function SettingsPage({
             ? 'Não foi possível salvar sua preferência. Ela pode não ser mantida ao reiniciar o aplicativo.'
             : 'Sua preferência é salva neste dispositivo.'}
         </p>
-      </div>
+      </ContentSection>
       <StatusSettings />
       <TagSettings />
     </section>

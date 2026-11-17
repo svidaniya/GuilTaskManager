@@ -3,6 +3,13 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
+import {
+  DEFAULT_TASK_STATUSES,
+  MAX_TAGS,
+  MAX_TAGS_PER_TASK,
+  MAX_TASK_STATUSES,
+  isLimitReached
+} from '../shared/config'
 import type {
   CreateTaskInput,
   Task,
@@ -16,6 +23,15 @@ import type {
 } from '../shared/task'
 
 type Migration = { version: number; sql: string }
+
+function sqlStringLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
+
+const defaultTaskStatusesSql = DEFAULT_TASK_STATUSES.map(
+  (status) =>
+    `(${sqlStringLiteral(status.name)}, ${sqlStringLiteral(status.color)}, ${status.position}, ${Number(status.isInitial)}, ${Number(status.isCompleted)}, ${Number(status.isCancelled)})`
+).join(',\n      ')
 
 const migrations: Migration[] = [
   {
@@ -74,9 +90,7 @@ const migrations: Migration[] = [
       is_cancelled INTEGER NOT NULL DEFAULT 0
     );
     INSERT INTO task_statuses VALUES
-      ('Pendente', '#8d909b', 0, 1, 0, 0), ('Em andamento', '#8b7cf6', 1, 0, 0, 0),
-      ('Pausada', '#e1b345', 2, 0, 0, 0), ('Concluída', '#57c58b', 3, 0, 1, 0),
-      ('Cancelada', '#858a99', 4, 0, 0, 1);
+      ${defaultTaskStatusesSql};
     DROP INDEX IF EXISTS idx_tasks_position;
     ALTER TABLE tasks RENAME TO tasks_legacy;
     CREATE TABLE tasks (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL CHECK(length(trim(title))>0),
@@ -222,7 +236,9 @@ export function listTasks(): Task[] {
 }
 
 export function listTags(): Tag[] {
-  return getDatabase().prepare('SELECT id, name, color FROM tags ORDER BY name COLLATE NOCASE').all() as unknown as Tag[]
+  return getDatabase()
+    .prepare('SELECT id, name, color FROM tags ORDER BY name COLLATE NOCASE')
+    .all() as unknown as Tag[]
 }
 
 export function saveTag(input: TagInput, id?: string): Tag[] {
@@ -231,10 +247,18 @@ export function saveTag(input: TagInput, id?: string): Tag[] {
   const db = getDatabase()
   const tagId = id ?? randomUUID()
   if (id) validateUuid(id, 'tag')
+  const tagCount = (db.prepare('SELECT COUNT(*) AS count FROM tags').get() as { count: number })
+    .count
+  if (!id && isLimitReached(MAX_TAGS, tagCount)) {
+    throw new Error(`O limite de ${MAX_TAGS} tags foi atingido.`)
+  }
   try {
-    db.prepare('INSERT INTO tags(id,name,color) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,color=excluded.color').run(tagId, name, color)
+    db.prepare(
+      'INSERT INTO tags(id,name,color) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,color=excluded.color'
+    ).run(tagId, name, color)
   } catch (error) {
-    if (error instanceof Error && error.message.toLowerCase().includes('unique')) throw new Error('Já existe uma tag com esse nome.')
+    if (error instanceof Error && error.message.toLowerCase().includes('unique'))
+      throw new Error('Já existe uma tag com esse nome.', { cause: error })
     throw error
   }
   return listTags()
@@ -247,10 +271,22 @@ export function deleteTag(id: string): Tag[] {
 }
 
 function validateTagIds(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > 100 || value.some((id) => typeof id !== 'string')) throw new Error('A seleção de tags é inválida.')
+  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string'))
+    throw new Error('A seleção de tags é inválida.')
   const ids = [...new Set(value as string[])]
+  if (isLimitReached(MAX_TAGS_PER_TASK, ids.length)) {
+    throw new Error(`Uma tarefa pode ter no máximo ${MAX_TAGS_PER_TASK} tags.`)
+  }
   ids.forEach((id) => validateUuid(id, 'tag'))
-  const count = ids.length ? (getDatabase().prepare(`SELECT COUNT(*) AS count FROM tags WHERE id IN (${ids.map(() => '?').join(',')})`).get(...ids) as { count: number }).count : 0
+  const count = ids.length
+    ? (
+        getDatabase()
+          .prepare(
+            `SELECT COUNT(*) AS count FROM tags WHERE id IN (${ids.map(() => '?').join(',')})`
+          )
+          .get(...ids) as { count: number }
+      ).count
+    : 0
   if (count !== ids.length) throw new Error('Uma ou mais tags não existem.')
   return ids
 }
@@ -267,18 +303,35 @@ export function setTaskTags(taskId: string, tagIds: string[]): Task {
   const ids = validateTagIds(tagIds)
   const db = getDatabase()
   db.exec('BEGIN')
-  try { replaceTaskTags(taskId, ids); db.exec('COMMIT') }
-  catch (error) { db.exec('ROLLBACK'); throw error }
+  try {
+    replaceTaskTags(taskId, ids)
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   return getTask(taskId)
 }
 
 export function listTaskStatuses(): TaskStatusDefinition[] {
-  return getDatabase().prepare(`SELECT name, color, position, is_initial AS isInitial,
-    is_completed AS isCompleted, is_cancelled AS isCancelled FROM task_statuses ORDER BY position`)
-    .all().map((row) => ({ ...row, isInitial: Boolean(row.isInitial), isCompleted: Boolean(row.isCompleted), isCancelled: Boolean(row.isCancelled) })) as TaskStatusDefinition[]
+  return getDatabase()
+    .prepare(
+      `SELECT name, color, position, is_initial AS isInitial,
+    is_completed AS isCompleted, is_cancelled AS isCancelled FROM task_statuses ORDER BY position`
+    )
+    .all()
+    .map((row) => ({
+      ...row,
+      isInitial: Boolean(row.isInitial),
+      isCompleted: Boolean(row.isCompleted),
+      isCancelled: Boolean(row.isCancelled)
+    })) as TaskStatusDefinition[]
 }
 
-export function saveTaskStatus(input: TaskStatusInput, previousName?: string): TaskStatusDefinition[] {
+export function saveTaskStatus(
+  input: TaskStatusInput,
+  previousName?: string
+): TaskStatusDefinition[] {
   const name = typeof input?.name === 'string' ? input.name.trim() : ''
   const color = typeof input?.color === 'string' ? input.color : ''
   if (!name || name.length > 40) throw new Error('O status deve ter entre 1 e 40 caracteres.')
@@ -287,27 +340,58 @@ export function saveTaskStatus(input: TaskStatusInput, previousName?: string): T
   const current = listTaskStatuses()
   const old = previousName ? current.find((status) => status.name === previousName) : undefined
   if (previousName && !old) throw new Error('O status não foi encontrado.')
-  if (name !== previousName && current.some((status) => status.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('Já existe um status com esse nome.')
-  const position = Number.isInteger(input.position) ? Math.max(0, Math.min(input.position!, current.length)) : old?.position ?? current.length
+  if (!old && isLimitReached(MAX_TASK_STATUSES, current.length)) {
+    throw new Error(`O limite de ${MAX_TASK_STATUSES} status foi atingido.`)
+  }
+  if (
+    name !== previousName &&
+    current.some((status) => status.name.toLocaleLowerCase() === name.toLocaleLowerCase())
+  )
+    throw new Error('Já existe um status com esse nome.')
+  const position = Number.isInteger(input.position)
+    ? Math.max(0, Math.min(input.position!, current.length))
+    : (old?.position ?? current.length)
   const initial = input.isInitial ?? old?.isInitial ?? false
   const completed = input.isCompleted ?? old?.isCompleted ?? false
   const cancelled = input.isCancelled ?? old?.isCancelled ?? false
-  if ([initial, completed, cancelled].filter(Boolean).length > 1) throw new Error('Um status só pode ter uma função especial.')
-  if (!initial && old?.isInitial && !current.some((item) => item.name !== old.name && item.isInitial)) throw new Error('Defina outro status inicial antes de remover essa função.')
-  if (!completed && old?.isCompleted && !current.some((item) => item.name !== old.name && item.isCompleted)) throw new Error('Defina outro status de conclusão antes de remover essa função.')
-  if (!cancelled && old?.isCancelled && !current.some((item) => item.name !== old.name && item.isCancelled)) throw new Error('Defina outro status de cancelamento antes de remover essa função.')
+  if ([initial, completed, cancelled].filter(Boolean).length > 1)
+    throw new Error('Um status só pode ter uma função especial.')
+  if (
+    !initial &&
+    old?.isInitial &&
+    !current.some((item) => item.name !== old.name && item.isInitial)
+  )
+    throw new Error('Defina outro status inicial antes de remover essa função.')
+  if (
+    !completed &&
+    old?.isCompleted &&
+    !current.some((item) => item.name !== old.name && item.isCompleted)
+  )
+    throw new Error('Defina outro status de conclusão antes de remover essa função.')
+  if (
+    !cancelled &&
+    old?.isCancelled &&
+    !current.some((item) => item.name !== old.name && item.isCancelled)
+  )
+    throw new Error('Defina outro status de cancelamento antes de remover essa função.')
   if (old && old.name !== name) {
     db.prepare('UPDATE tasks SET status=? WHERE status=?').run(name, old.name)
     db.prepare('DELETE FROM task_statuses WHERE name=?').run(old.name)
   }
-  db.prepare(`INSERT INTO task_statuses(name,color,position,is_initial,is_completed,is_cancelled) VALUES(?,?,?,?,?,?)
+  db.prepare(
+    `INSERT INTO task_statuses(name,color,position,is_initial,is_completed,is_cancelled) VALUES(?,?,?,?,?,?)
     ON CONFLICT(name) DO UPDATE SET color=excluded.color,position=excluded.position,is_initial=excluded.is_initial,
-    is_completed=excluded.is_completed,is_cancelled=excluded.is_cancelled`).run(name,color,position,+initial,+completed,+cancelled)
+    is_completed=excluded.is_completed,is_cancelled=excluded.is_cancelled`
+  ).run(name, color, position, +initial, +completed, +cancelled)
   if (initial) db.prepare('UPDATE task_statuses SET is_initial=0 WHERE name<>?').run(name)
   if (completed) db.prepare('UPDATE task_statuses SET is_completed=0 WHERE name<>?').run(name)
   if (cancelled) db.prepare('UPDATE task_statuses SET is_cancelled=0 WHERE name<>?').run(name)
   const ordered = listTaskStatuses().filter((status) => status.name !== name)
-  ordered.splice(Math.min(position, ordered.length), 0, listTaskStatuses().find((status) => status.name === name)!)
+  ordered.splice(
+    Math.min(position, ordered.length),
+    0,
+    listTaskStatuses().find((status) => status.name === name)!
+  )
   const updatePosition = db.prepare('UPDATE task_statuses SET position=? WHERE name=?')
   ordered.forEach((status, index) => updatePosition.run(index, status.name))
   return listTaskStatuses()
@@ -317,15 +401,20 @@ export function deleteTaskStatus(name: string, replacement: string): TaskStatusD
   const db = getDatabase()
   const status = listTaskStatuses().find((item) => item.name === name)
   if (!status) throw new Error('O status não foi encontrado.')
-  if (name === replacement || !listTaskStatuses().some((item) => item.name === replacement)) throw new Error('Escolha outro status existente para receber as tarefas.')
-  if (status.isInitial || status.isCompleted || status.isCancelled) throw new Error('Defina outra função especial antes de excluir este status.')
+  if (name === replacement || !listTaskStatuses().some((item) => item.name === replacement))
+    throw new Error('Escolha outro status existente para receber as tarefas.')
+  if (status.isInitial || status.isCompleted || status.isCancelled)
+    throw new Error('Defina outra função especial antes de excluir este status.')
   db.exec('BEGIN')
   try {
     db.prepare('UPDATE tasks SET status=? WHERE status=?').run(replacement, name)
     db.prepare('DELETE FROM task_statuses WHERE name=?').run(name)
     db.prepare('UPDATE task_statuses SET position=position-1 WHERE position>?').run(status.position)
     db.exec('COMMIT')
-  } catch (error) { db.exec('ROLLBACK'); throw error }
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   return listTaskStatuses()
 }
 
@@ -334,28 +423,34 @@ export function resetTaskStatuses(): TaskStatusDefinition[] {
   const current = listTaskStatuses()
   if (current.length === 0) throw new Error('N\u00e3o h\u00e1 status para restaurar.')
 
-  const completedName = 'Concluída'
-  const defaultNames = ['Pendente', 'Em andamento', 'Pausada', completedName, 'Cancelada']
+  const initialName = DEFAULT_TASK_STATUSES.find((status) => status.isInitial)!.name
+  const completedName = DEFAULT_TASK_STATUSES.find((status) => status.isCompleted)!.name
+  const cancelledName = DEFAULT_TASK_STATUSES.find((status) => status.isCancelled)!.name
+  const defaultNames = DEFAULT_TASK_STATUSES.map((status) => status.name)
   const mappings = current.map((status) => {
     const target = status.isCompleted
       ? completedName
       : status.isCancelled
-        ? 'Cancelada'
+        ? cancelledName
         : status.isInitial
-          ? 'Pendente'
+          ? initialName
           : defaultNames.includes(status.name)
             ? status.name
-            : 'Pendente'
+            : initialName
     return [status.name, target]
   })
-  const statusCase = `CASE status ${mappings.map(() => 'WHEN ? THEN ?').join(' ')} ELSE 'Pendente' END`
-  const defaults = [
-    ['Pendente', '#8d909b', 0, 1, 0, 0],
-    ['Em andamento', '#8b7cf6', 1, 0, 0, 0],
-    ['Pausada', '#e1b345', 2, 0, 0, 0],
-    [completedName, '#57c58b', 3, 0, 1, 0],
-    ['Cancelada', '#858a99', 4, 0, 0, 1]
-  ] as const
+  const statusCase = `CASE status ${mappings.map(() => 'WHEN ? THEN ?').join(' ')} ELSE ${sqlStringLiteral(initialName)} END`
+  const defaults = DEFAULT_TASK_STATUSES.map(
+    (status) =>
+      [
+        status.name,
+        status.color,
+        status.position,
+        Number(status.isInitial),
+        Number(status.isCompleted),
+        Number(status.isCancelled)
+      ] as const
+  )
 
   db.exec('BEGIN')
   try {
@@ -365,7 +460,8 @@ export function resetTaskStatuses(): TaskStatusDefinition[] {
        updated_at=?`
     ).run(...mappings.flat(), ...mappings.flat(), completedName, new Date().toISOString())
     db.exec('DELETE FROM task_statuses')
-    const insert = db.prepare(`INSERT INTO task_statuses(name,color,position,is_initial,is_completed,is_cancelled)
+    const insert =
+      db.prepare(`INSERT INTO task_statuses(name,color,position,is_initial,is_completed,is_cancelled)
       VALUES(?,?,?,?,?,?)`)
     defaults.forEach((status) => insert.run(...status))
     db.exec('COMMIT')
@@ -382,12 +478,18 @@ export function createTask(input: CreateTaskInput): Task {
   const parentTaskId = input?.parentTaskId === undefined ? null : input.parentTaskId
   if (parentTaskId) {
     validateTaskId(parentTaskId)
-    const parent = connection.prepare('SELECT parent_task_id AS parentTaskId FROM tasks WHERE id=?').get(parentTaskId) as { parentTaskId: string | null } | undefined
+    const parent = connection
+      .prepare('SELECT parent_task_id AS parentTaskId FROM tasks WHERE id=?')
+      .get(parentTaskId) as { parentTaskId: string | null } | undefined
     if (!parent) throw new Error('A tarefa principal não foi encontrada.')
     if (parent.parentTaskId) throw new Error('Subtarefas não podem conter outras subtarefas.')
   }
   const position = (
-    connection.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM tasks WHERE parent_task_id IS ?').get(parentTaskId) as {
+    connection
+      .prepare(
+        'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM tasks WHERE parent_task_id IS ?'
+      )
+      .get(parentTaskId) as {
       next: number
     }
   ).next
@@ -415,7 +517,15 @@ export function createTask(input: CreateTaskInput): Task {
       `INSERT INTO tasks (id, title, status, position, created_at, updated_at, parent_task_id)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(task.id, task.title, task.status, task.position, task.createdAt, task.updatedAt, parentTaskId)
+    .run(
+      task.id,
+      task.title,
+      task.status,
+      task.position,
+      task.createdAt,
+      task.updatedAt,
+      parentTaskId
+    )
   return parentTaskId ? getTask(parentTaskId) : getTask(task.id)
 }
 
@@ -448,26 +558,38 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
   const db = getDatabase()
   db.exec('BEGIN')
   try {
-  const result = db
-    .prepare(
-      `UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?,
+    const result = db
+      .prepare(
+        `UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?,
        estimated_seconds = ?, priority = ?, complete_when_subtasks_complete = ?, updated_at = ? WHERE id = ?`
-    )
-    .run(title, description, startAt, dueAt, estimatedSeconds, priority,
-      input.completeWhenSubtasksComplete === undefined
-        ? Number(currentTask.completeWhenSubtasksComplete)
-        : Number(validateAutoCompleteSetting(input.completeWhenSubtasksComplete)),
-      updatedAt, id)
-  if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
-  if (tagIds !== undefined) replaceTaskTags(id, tagIds)
-  db.exec('COMMIT')
-  } catch (error) { db.exec('ROLLBACK'); throw error }
+      )
+      .run(
+        title,
+        description,
+        startAt,
+        dueAt,
+        estimatedSeconds,
+        priority,
+        input.completeWhenSubtasksComplete === undefined
+          ? Number(currentTask.completeWhenSubtasksComplete)
+          : Number(validateAutoCompleteSetting(input.completeWhenSubtasksComplete)),
+        updatedAt,
+        id
+      )
+    if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
+    if (tagIds !== undefined) replaceTaskTags(id, tagIds)
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   return getTask(id)
 }
 
 export function setTaskStatus(id: string, status: TaskStatus): Task {
   validateTaskId(id)
-  if (!listTaskStatuses().some((item) => item.name === status)) throw new Error('O status selecionado não existe.')
+  if (!listTaskStatuses().some((item) => item.name === status))
+    throw new Error('O status selecionado não existe.')
   return updateStatus(id, status)
 }
 
@@ -500,7 +622,9 @@ export function deleteTask(id: string): boolean {
 function updateStatus(id: string, status: TaskStatus): Task {
   validateTaskId(id)
   const updatedAt = new Date().toISOString()
-  const completedAt = listTaskStatuses().find((item) => item.name === status)?.isCompleted ? updatedAt : null
+  const completedAt = listTaskStatuses().find((item) => item.name === status)?.isCompleted
+    ? updatedAt
+    : null
   const result = getDatabase()
     .prepare('UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?')
     .run(status, completedAt, updatedAt, id)
@@ -508,17 +632,33 @@ function updateStatus(id: string, status: TaskStatus): Task {
   const completionStatus = listTaskStatuses().find((item) => item.isCompleted)
   if (completionStatus?.name === status) {
     const db = getDatabase()
-    const child = db.prepare('SELECT parent_task_id AS parentTaskId FROM tasks WHERE id=?').get(id) as { parentTaskId: string | null } | undefined
+    const child = db
+      .prepare('SELECT parent_task_id AS parentTaskId FROM tasks WHERE id=?')
+      .get(id) as { parentTaskId: string | null } | undefined
     if (child?.parentTaskId) {
-      const parent = db.prepare(`SELECT status, complete_when_subtasks_complete AS autoComplete
-        FROM tasks WHERE id=?`).get(child.parentTaskId) as { status: string; autoComplete: number } | undefined
+      const parent = db
+        .prepare(
+          `SELECT status, complete_when_subtasks_complete AS autoComplete
+        FROM tasks WHERE id=?`
+        )
+        .get(child.parentTaskId) as { status: string; autoComplete: number } | undefined
       if (parent?.autoComplete) {
-        const remaining = (db.prepare(`SELECT COUNT(*) AS count FROM tasks
-          WHERE parent_task_id=? AND status<>?`).get(child.parentTaskId, completionStatus.name) as { count: number }).count
+        const remaining = (
+          db
+            .prepare(
+              `SELECT COUNT(*) AS count FROM tasks
+          WHERE parent_task_id=? AND status<>?`
+            )
+            .get(child.parentTaskId, completionStatus.name) as { count: number }
+        ).count
         const parentStatus = listTaskStatuses().find((item) => item.name === parent.status)
         if (remaining === 0 && !parentStatus?.isCompleted && !parentStatus?.isCancelled) {
-          db.prepare('UPDATE tasks SET status=?, completed_at=?, updated_at=? WHERE id=?')
-            .run(completionStatus.name, updatedAt, updatedAt, child.parentTaskId)
+          db.prepare('UPDATE tasks SET status=?, completed_at=?, updated_at=? WHERE id=?').run(
+            completionStatus.name,
+            updatedAt,
+            updatedAt,
+            child.parentTaskId
+          )
         }
       }
     }
@@ -538,21 +678,41 @@ function getTask(id: string): Task {
     )
     .get(id) as Task | undefined
   if (!task) throw new Error('A tarefa não foi encontrada.')
-  const base = { ...task, completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete), tags: readTaskTags(id), subtasks: [], subtaskProgress: { completed: 0, total: 0 } }
-  const isSubtask = Boolean((getDatabase().prepare('SELECT parent_task_id FROM tasks WHERE id=?').get(id) as { parent_task_id: string | null }).parent_task_id)
+  const base = {
+    ...task,
+    completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete),
+    tags: readTaskTags(id),
+    subtasks: [],
+    subtaskProgress: { completed: 0, total: 0 }
+  }
+  const isSubtask = Boolean(
+    (
+      getDatabase().prepare('SELECT parent_task_id FROM tasks WHERE id=?').get(id) as {
+        parent_task_id: string | null
+      }
+    ).parent_task_id
+  )
   return isSubtask ? base : attachSubtasks([base])[0]
 }
 
 function attachSubtasks(tasks: Task[]): Task[] {
   if (!tasks.length) return tasks
   const ids = tasks.map((task) => task.id)
-  const rows = getDatabase().prepare(`SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
+  const rows = getDatabase()
+    .prepare(
+      `SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
     completed_at AS completedAt, description, start_at AS startAt, due_at AS dueAt,
     estimated_seconds AS estimatedSeconds, priority,
     complete_when_subtasks_complete AS completeWhenSubtasksComplete,
     parent_task_id AS parentTaskId
-    FROM tasks WHERE parent_task_id IN (${ids.map(() => '?').join(',')}) ORDER BY position, created_at, id`).all(...ids) as unknown as (Omit<Task, 'tags' | 'subtasks' | 'subtaskProgress'> & { parentTaskId: string })[]
-  const withTags = attachTags(rows as unknown as Omit<Task, 'tags'>[]) as (Task & { parentTaskId: string })[]
+    FROM tasks WHERE parent_task_id IN (${ids.map(() => '?').join(',')}) ORDER BY position, created_at, id`
+    )
+    .all(...ids) as unknown as (Omit<Task, 'tags' | 'subtasks' | 'subtaskProgress'> & {
+    parentTaskId: string
+  })[]
+  const withTags = attachTags(rows as unknown as Omit<Task, 'tags'>[]) as (Task & {
+    parentTaskId: string
+  })[]
   const byParent = new Map<string, Task[]>()
   for (const subtask of withTags) {
     const list = byParent.get(subtask.parentTaskId) ?? []
@@ -561,27 +721,41 @@ function attachSubtasks(tasks: Task[]): Task[] {
   }
   return tasks.map((task) => {
     const subtasks = byParent.get(task.id) ?? []
-    const completed = subtasks.filter((item) => listTaskStatuses().find((status) => status.name === item.status)?.isCompleted).length
+    const completed = subtasks.filter(
+      (item) => listTaskStatuses().find((status) => status.name === item.status)?.isCompleted
+    ).length
     return { ...task, subtasks, subtaskProgress: { completed, total: subtasks.length } }
   })
 }
 
 function attachTags(tasks: Omit<Task, 'tags'>[]): Task[] {
   if (!tasks.length) return []
-  const tagRows = getDatabase().prepare(`SELECT task_tags.task_id AS taskId, tags.id, tags.name, tags.color
-    FROM task_tags JOIN tags ON tags.id=task_tags.tag_id ORDER BY tags.name COLLATE NOCASE`).all() as unknown as (Tag & { taskId: string })[]
+  const tagRows = getDatabase()
+    .prepare(
+      `SELECT task_tags.task_id AS taskId, tags.id, tags.name, tags.color
+    FROM task_tags JOIN tags ON tags.id=task_tags.tag_id ORDER BY tags.name COLLATE NOCASE`
+    )
+    .all() as unknown as (Tag & { taskId: string })[]
   const byTask = new Map<string, Tag[]>()
   for (const row of tagRows) {
     const list = byTask.get(row.taskId) ?? []
     list.push({ id: row.id, name: row.name, color: row.color })
     byTask.set(row.taskId, list)
   }
-  return tasks.map((task) => ({ ...task, completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete), tags: byTask.get(task.id) ?? [] }))
+  return tasks.map((task) => ({
+    ...task,
+    completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete),
+    tags: byTask.get(task.id) ?? []
+  }))
 }
 
 function readTaskTags(taskId: string): Tag[] {
-  return getDatabase().prepare(`SELECT tags.id, tags.name, tags.color FROM task_tags
-    JOIN tags ON tags.id=task_tags.tag_id WHERE task_tags.task_id=? ORDER BY tags.name COLLATE NOCASE`).all(taskId) as unknown as Tag[]
+  return getDatabase()
+    .prepare(
+      `SELECT tags.id, tags.name, tags.color FROM task_tags
+    JOIN tags ON tags.id=task_tags.tag_id WHERE task_tags.task_id=? ORDER BY tags.name COLLATE NOCASE`
+    )
+    .all(taskId) as unknown as Tag[]
 }
 
 function validateTaskTitle(title: unknown): string {
@@ -634,17 +808,20 @@ function validatePriority(priority: unknown): TaskPriority | null {
 }
 
 function validateTagName(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > 40) throw new Error('O nome da tag deve ter entre 1 e 40 caracteres.')
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > 40)
+    throw new Error('O nome da tag deve ter entre 1 e 40 caracteres.')
   return value.trim()
 }
 
 function validateTagColor(value: unknown): string {
-  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error('Selecione uma cor válida para a tag.')
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value))
+    throw new Error('Selecione uma cor válida para a tag.')
   return value.toLowerCase()
 }
 
 function validateUuid(id: unknown, label: string): asserts id is string {
-  if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) throw new Error(`Identificador de ${label} inválido.`)
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+    throw new Error(`Identificador de ${label} inválido.`)
 }
 
 function validateTaskId(id: unknown): asserts id is string {

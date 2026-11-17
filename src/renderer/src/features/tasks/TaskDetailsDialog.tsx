@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react'
 import { Check, ChevronDown, Flag, Plus, Trash2, X } from 'lucide-react'
 import type { Task, TaskPriority, Tag, UpdateTaskInput } from '../../../../shared/task'
-import { Button, Checkbox, DateTimePicker, Input, TagMultiSelect, Textarea } from '../../components/ui'
+import {
+  Button,
+  Checkbox,
+  ContentSection,
+  DateTimePicker,
+  Input,
+  TagMultiSelect,
+  Textarea
+} from '../../components/ui'
 import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
 import {
   formatEstimate,
@@ -141,105 +149,115 @@ export function TaskDetailsDialog({
           </button>
         </header>
         <form className="task-details-form" onSubmit={submit}>
-          <label className="form-field full-field">
-            <span>Título</span>
-            <Input
-              autoFocus
-              maxLength={500}
-              required
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </label>
-          <label className="form-field full-field">
-            <span>
-              Descrição <small>Opcional</small>
-            </span>
-            <Textarea
-              maxLength={10000}
-              rows={4}
-              placeholder="Adicione contexto ou informações úteis..."
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </label>
-          <DateTimeField
-            label="Data e hora de início"
-            field="start"
-            value={startAt}
-            onChange={changeStartAt}
-          />
-          <DateTimeField
-            label="Data e hora limite"
-            field="due"
-            value={dueAt}
-            onChange={changeDueAt}
-          />
-          <fieldset className="form-field estimate-field">
-            <legend>
-              Estimativa de duração <small>Opcional</small>
-            </legend>
-            <p>Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.</p>
-            <Input
-              aria-label="Estimativa de duração"
-              className="duration-input"
-              type="text"
-              inputMode="text"
-              placeholder="Ex.: 1d 1h 20m 5s"
-              value={estimate}
-              onChange={(event) => {
-                setEstimate(event.target.value)
-                setEstimateError('')
-              }}
-            />
-            {estimateError && (
-              <span className="field-error" role="alert">
-                {estimateError}
-              </span>
-            )}
-          </fieldset>
-          <label className="form-field priority-field">
-            <span>
-              Prioridade <small>Opcional</small>
-            </span>
-            <PriorityPicker priority={priority} onChange={setPriority} />
-          </label>
-          <fieldset className="form-field full-field tag-select-field">
-            <legend>
-              Tags <small>Opcional</small>
-            </legend>
-            {tags.length ? (
-              <TagMultiSelect tags={tags} value={selectedTagIds} onChange={setSelectedTagIds} />
-            ) : (
-              <a
-                className="subtle-link"
-                href="#preferencias"
-                onClick={(event) => {
-                  event.preventDefault()
-                  onOpenAppearance()
-                }}
-              >
-                Cadastre uma tag aqui
-              </a>
-            )}
-          </fieldset>
-          <section
-            className="form-field full-field subtasks-section"
-            aria-labelledby="subtasks-title"
+          <ContentSection
+            title="Informações gerais"
+            className="form-field full-field task-form-section"
           >
-            <div className="subtasks-heading">
-              <div>
-                <h3 id="subtasks-title">Subtarefas</h3>
+            <label className="form-field">
+              <span>Título</span>
+              <Input
+                autoFocus
+                maxLength={500}
+                required
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </label>
+            <label className="form-field">
+              <span>
+                Descrição <small>Opcional</small>
+              </span>
+              <Textarea
+                maxLength={10000}
+                rows={4}
+                placeholder="Adicione contexto ou informações úteis..."
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </label>
+          </ContentSection>
+          <ContentSection title="Data e tempo" className="form-field full-field task-form-section">
+            <div className="task-date-fields">
+              <DateTimeField
+                label="Data e hora de início"
+                field="start"
+                value={startAt}
+                onChange={changeStartAt}
+              />
+              <DateTimeField
+                label="Data e hora limite"
+                field="due"
+                value={dueAt}
+                onChange={changeDueAt}
+              />
+              <fieldset className="form-field estimate-field full-field">
+                <legend>
+                  Estimativa de duração <small>Opcional</small>
+                </legend>
                 <p>
-                  {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
+                  Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.
                 </p>
+                <Input
+                  aria-label="Estimativa de duração"
+                  className="duration-input"
+                  type="text"
+                  inputMode="text"
+                  placeholder="Ex.: 1d 1h 20m 5s"
+                  value={estimate}
+                  onChange={(event) => {
+                    setEstimate(event.target.value)
+                    setEstimateError('')
+                  }}
+                />
+                {estimateError && (
+                  <span className="field-error" role="alert">
+                    {estimateError}
+                  </span>
+                )}
+              </fieldset>
+            </div>
+          </ContentSection>
+          <ContentSection title="Marcadores" className="form-field full-field task-form-section">
+            <div className="task-marker-fields">
+              <label className="form-field priority-field">
+                <span>
+                  Prioridade <small>Opcional</small>
+                </span>
+                <PriorityPicker priority={priority} onChange={setPriority} />
+              </label>
+              <div className="form-field tag-select-field">
+                <span>
+                  Tags <small>Opcional</small>
+                </span>
+                {tags.length ? (
+                  <TagMultiSelect tags={tags} value={selectedTagIds} onChange={setSelectedTagIds} />
+                ) : (
+                  <a
+                    className="subtle-link tag-empty-action"
+                    href="#preferencias"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      onOpenAppearance()
+                    }}
+                  >
+                    Cadastre uma tag aqui
+                  </a>
+                )}
               </div>
+            </div>
+          </ContentSection>
+          <ContentSection
+            title="Subtarefas"
+            className="form-field full-field task-form-section subtasks-section"
+          >
+            <p className="subtasks-progress-label">
+              {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
               {task.subtaskProgress.total > 0 && (
                 <strong>
                   {Math.round((task.subtaskProgress.completed / task.subtaskProgress.total) * 100)}%
                 </strong>
               )}
-            </div>
+            </p>
             <div
               className="subtask-progress"
               role="progressbar"
@@ -338,7 +356,7 @@ export function TaskDetailsDialog({
                 Concluir tarefa ao finalizar subtarefas
               </Checkbox>
             </div>
-          </section>
+          </ContentSection>
           {error && (
             <p className="task-error dialog-error" role="alert">
               {error}
@@ -352,7 +370,6 @@ export function TaskDetailsDialog({
               {isSaving ? 'Salvando...' : 'Salvar alterações'}
             </Button>
           </footer>
-
         </form>
       </section>
     </div>

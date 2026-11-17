@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, CirclePlus, Layers3, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CirclePlus, RotateCcw, Trash2 } from 'lucide-react'
 import type { TaskStatusDefinition } from '../../../../shared/task'
-import { Button, ColorPicker, Input, SelectPicker } from '../../components/ui'
+import { Button, ColorPicker, ContentSection, Input, SelectPicker } from '../../components/ui'
 
 export function StatusSettings(): React.JSX.Element {
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
@@ -63,17 +63,11 @@ export function StatusSettings(): React.JSX.Element {
     }
   }
   return (
-    <div className="settings-card status-settings">
+    <ContentSection title="Status das tarefas" className="settings-content-section status-settings">
       <div className="status-settings-header">
-        <div className="setting-heading">
-          <div className="setting-icon">
-            <Layers3 size={17} />
-          </div>
-          <div>
-            <h2>Status das tarefas</h2>
-            <p>Personalize nomes, cores, ordem e as funções especiais.</p>
-          </div>
-        </div>
+        <p className="setting-description">
+          Personalize nomes, cores, ordem e as funções especiais.
+        </p>
         <Button
           variant="outline"
           className="status-reset-button"
@@ -188,6 +182,6 @@ export function StatusSettings(): React.JSX.Element {
           {error}
         </p>
       )}
-    </div>
+    </ContentSection>
   )
 }
