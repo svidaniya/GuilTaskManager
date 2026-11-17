@@ -1,0 +1,69 @@
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Flag, Pencil, Trash2 } from 'lucide-react'
+import type { Task, TaskStatusDefinition } from '../../../../shared/task'
+import { Button } from '../../components/ui'
+import { formatDateTime, formatEstimate } from './taskUtils'
+import { StatusPicker } from './TaskRow'
+import { TimeTrackerControl } from './TimeTrackerControl'
+import type { TaskSortField } from './organizeTasks'
+
+type Group = { name: string; tasks: Task[] }
+
+export function TaskTable({
+  tasks, groups, grouped, field, direction, onSort, onStatusChange, onOpenDetails, onDelete,
+  statuses, tracker, currentTime, onTrackerToggle, trackerDisabled
+}: {
+  tasks: Task[]
+  groups: Group[]
+  grouped: boolean
+  field: TaskSortField
+  direction: 'asc' | 'desc'
+  onSort: (field: TaskSortField) => void
+  onStatusChange: (task: Task, status: string) => void
+  onOpenDetails: (task: Task) => void
+  onDelete: (task: Task) => void
+  statuses: TaskStatusDefinition[]
+  tracker: { active: { taskId: string; startedAt: string } | null; totals: Record<string, number> }
+  currentTime: number
+  onTrackerToggle: (taskId: string, active: boolean) => void
+  trackerDisabled: boolean
+}): React.JSX.Element {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+
+  function header(label: string, sortField?: TaskSortField): React.JSX.Element {
+    const selected = sortField === field
+    return <th scope="col" aria-sort={selected ? direction === 'asc' ? 'ascending' : 'descending' : undefined}><button className={`task-table-sort${selected ? ' selected' : ''}`} type="button" onClick={() => sortField && onSort(sortField)} disabled={!sortField} aria-label={sortField ? `Ordenar por ${label}` : undefined}>
+      {label}{selected && (direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+    </button></th>
+  }
+
+  function row(task: Task): React.JSX.Element {
+    const active = tracker.active?.taskId === task.id
+    const status = statuses.find((item) => item.name === task.status)
+    return <tr key={task.id} className={`task-table-row${status?.isCancelled ? ' cancelled' : ''}`}>
+      <td className="task-table-title-cell"><Button variant="ghost" className="task-table-title" type="button" onClick={() => onOpenDetails(task)} title="Abrir detalhes da tarefa">{task.title}</Button></td>
+      <td><div className="task-table-status"><StatusPicker status={task.status} statuses={statuses} onChange={(value) => onStatusChange(task, value)} /><span>{task.status}</span></div></td>
+      <td>{task.priority ? <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={11} fill="currentColor" />{task.priority}</span> : <span className="task-table-empty">—</span>}</td>
+      <td><div className="task-table-tags">{task.tags.length ? task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>) : <span className="task-table-empty">—</span>}</div></td>
+      <td>{task.startAt ? <time dateTime={task.startAt}>{formatDateTime(task.startAt)}</time> : <span className="task-table-empty">—</span>}</td>
+      <td>{task.dueAt ? <time dateTime={task.dueAt}>{formatDateTime(task.dueAt)}</time> : <span className="task-table-empty">—</span>}</td>
+      <td>{task.estimatedSeconds !== null ? formatEstimate(task.estimatedSeconds) : <span className="task-table-empty">—</span>}</td>
+      <td><TimeTrackerControl taskId={task.id} taskTitle={task.title} active={active} startedAt={active ? tracker.active?.startedAt ?? null : null} totalSeconds={tracker.totals[task.id] ?? 0} currentTime={currentTime} disabled={(Boolean(status?.isCompleted || status?.isCancelled) && !active) || trackerDisabled} onToggle={onTrackerToggle} compact /></td>
+      <td><div className="task-table-actions"><Button variant="ghost" className="task-table-edit" type="button" aria-label={`Editar ${task.title}`} onClick={() => onOpenDetails(task)}><Pencil size={14} /></Button><Button variant="ghost" className="task-table-edit delete-action" type="button" aria-label={`Excluir ${task.title}`} onClick={() => onDelete(task)}><Trash2 size={14} /></Button></div></td>
+    </tr>
+  }
+
+  return <div className="task-table-scroll" role="region" aria-label="Tabela de tarefas" tabIndex={0}>
+    <table className="task-table">
+      <thead><tr>{header('Tarefa', 'title')}{header('Status')}{header('Prioridade', 'priority')}{header('Tags')}{header('Início', 'startAt')}{header('Prazo', 'dueAt')}{header('Estimativa', 'estimatedSeconds')}{header('Tempo gasto', 'tracked')}{header('')}</tr></thead>
+      {grouped ? groups.map((group) => <tbody key={group.name}>
+        <tr className="task-table-group-row"><th colSpan={9}>
+          <button type="button" className="task-table-group-toggle" aria-expanded={!collapsed[group.name]} onClick={() => setCollapsed((value) => ({ ...value, [group.name]: !value[group.name] }))}>
+            {collapsed[group.name] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}<span>{group.name}</span><span className="task-status-group-count">{group.tasks.length}</span>
+          </button>
+        </th></tr>
+        {!collapsed[group.name] && group.tasks.map(row)}
+      </tbody>) : <tbody>{tasks.map(row)}</tbody>}
+    </table>
+  </div>
+}

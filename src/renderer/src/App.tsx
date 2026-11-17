@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Check, ListTodo, Moon, Settings2, Sun } from 'lucide-react'
+import { Check, Columns3, ListTodo, Moon, Settings2, Sun, Table2 } from 'lucide-react'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
+import { TaskTablePage } from './pages/TaskTablePage'
+import { TaskKanbanPage } from './pages/TaskKanbanPage'
 import type { Theme } from './types'
 
-type Section = 'home' | 'appearance'
+type Section = 'home' | 'table' | 'kanban' | 'appearance'
 
 const sections = [
   { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
+  { id: 'table' as const, label: 'Tabela', icon: Table2 },
+  { id: 'kanban' as const, label: 'Kanban', icon: Columns3 },
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
 ]
 
@@ -116,6 +120,10 @@ function App(): React.JSX.Element {
         <div className="page-content">
           {section === 'home' ? (
             <HomePage onOpenAppearance={() => setSection('appearance')} version={version} />
+          ) : section === 'table' ? (
+            <TaskTablePage onOpenAppearance={() => setSection('appearance')} />
+          ) : section === 'kanban' ? (
+            <TaskKanbanPage onOpenAppearance={() => setSection('appearance')} />
           ) : (
             <SettingsPage theme={theme} onSelectTheme={selectTheme} storageError={storageError} />
           )}

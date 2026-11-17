@@ -32,10 +32,12 @@ export function TimeTrackerControl({
       className={`time-tracker-control${active ? ' is-running' : ''}${compact ? ' compact' : ''}${onReset ? ' has-reset' : ''}`}
       aria-label={`Tempo rastreado para ${taskTitle}`}
     >
-      <span className="time-tracker-indicator" aria-hidden="true" />
-      <time className="time-tracker-time" aria-label={`Tempo rastreado: ${formatTime(elapsed)}`}>
-        {formatTime(elapsed)}
-      </time>
+      <>
+        <span className="time-tracker-indicator" aria-hidden="true" />
+        <time className="time-tracker-time" aria-label={`Tempo rastreado: ${formatTime(elapsed)}`}>
+          {formatTime(elapsed)}
+        </time>
+      </>
       <span className="time-tracker-buttons">
         <Button
           variant={active ? 'secondary' : 'ghost'}

@@ -6,12 +6,16 @@ import { TaskDetailsDialog } from './TaskDetailsDialog'
 import { TaskFilters } from './TaskFilters'
 import { EMPTY_TASK_FILTERS, filterTasks, type TaskFiltersState } from './filterTasks'
 import { TaskRow } from './TaskRow'
+import { KanbanBoard } from './KanbanBoard'
 import { DEFAULT_TASK_ORGANIZATION, groupTasksByStatus, readTaskOrganization, sortTasks, TASK_ORGANIZATION_STORAGE_KEY, type TaskOrganization } from './organizeTasks'
+import { TaskTable } from './TaskTable'
 
 export function TaskWorkspace({
-  onOpenAppearance
+  onOpenAppearance,
+  view
 }: {
   onOpenAppearance: () => void
+  view: 'list' | 'table' | 'kanban'
 }): React.JSX.Element {
   const [tasks, setTasks] = useState<Task[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -249,7 +253,7 @@ export function TaskWorkspace({
       <div className="task-list" aria-live="polite">
         {isLoading ? (
           <p className="task-list-message">Carregando tarefas...</p>
-        ) : tasks.length === 0 ? (
+        ) : tasks.length === 0 && view !== 'kanban' ? (
           <div className="task-empty-state">
             <span className="empty-icon">
               <Check size={19} />
@@ -259,7 +263,7 @@ export function TaskWorkspace({
               <p>Adicione uma tarefa acima para começar a organizar suas atividades.</p>
             </div>
           </div>
-        ) : filteredTasks.length === 0 ? (
+        ) : filteredTasks.length === 0 && !(view === 'kanban' && tasks.length === 0) ? (
           <div className="task-filter-empty">
             <div>
               <h3>Nenhuma tarefa encontrada</h3>
@@ -274,12 +278,37 @@ export function TaskWorkspace({
             </Button>
           </div>
         ) : (
-          organization.groupByStatus ? taskGroups.map((group) => (
+          view === 'table' ? <TaskTable
+            tasks={organizedTasks}
+            groups={taskGroups}
+            grouped={organization.groupByStatus}
+            field={organization.field}
+            direction={organization.direction}
+            onSort={(field) => setOrganization((current) => ({
+              field,
+              direction: current.field === field ? current.direction === 'asc' ? 'desc' : 'asc' : 'asc',
+              groupByStatus: current.groupByStatus
+            }))}
+            onStatusChange={(task, status) => void updateTask(task, () => window.api.tasks.setStatus(task.id, status))}
+            onOpenDetails={(task) => setSelectedTask(task)}
+            onDelete={(task) => void removeTask(task)}
+            statuses={statuses}
+            tracker={tracker}
+            currentTime={currentTime}
+            onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
+            trackerDisabled={trackerBusy}
+          /> : view === 'kanban' ? <KanbanBoard
+            tasks={organizedTasks}
+            statuses={statuses}
+            currentTime={currentTime}
+            onMoveTask={(task, status) => void updateTask(task, () => window.api.tasks.setStatus(task.id, status))}
+            onOpenDetails={(task) => setSelectedTask(task)}
+          /> : organization.groupByStatus ? taskGroups.map((group) => (
             <section className="task-status-group" key={group.name} aria-label={`Status ${group.name}`}>
               <h3 className="task-status-group-heading"><span>{group.name}</span><span className="task-status-group-count">{group.tasks.length}</span></h3>
-              {group.tasks.map((task) => renderTaskRow(task))}
+              {group.tasks.map(renderTaskRow)}
             </section>
-          )) : organizedTasks.map((task) => renderTaskRow(task))
+          )) : organizedTasks.map(renderTaskRow)
         )}
       </div>
       {selectedTask && (

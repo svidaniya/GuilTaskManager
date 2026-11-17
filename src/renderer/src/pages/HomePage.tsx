@@ -41,7 +41,7 @@ export function HomePage({
         <div className="welcome-decoration" aria-hidden="true" />
       </div>
 
-      <TaskWorkspace onOpenAppearance={onOpenAppearance} />
+      <TaskWorkspace onOpenAppearance={onOpenAppearance} view="list" />
     </section>
   )
 }
