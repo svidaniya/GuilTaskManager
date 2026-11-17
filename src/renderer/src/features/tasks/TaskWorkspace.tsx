@@ -227,11 +227,10 @@ export function TaskWorkspace({
             statuses.find((status) => status.name === selectedTask.status)?.isCancelled
           )}
           trackerRunning={tracker.active !== null}
-          onAdjustTime={async (taskId, seconds) => {
-            if (tracker.active) throw new Error('Pause o cronômetro antes de ajustar o tempo.')
+          onTimeMutation={async (operation) => {
             setTrackerBusy(true)
             try {
-              setTracker(await window.api.tracker.adjust(taskId, seconds))
+              setTracker(await operation())
               setCurrentTime(Date.now())
             } finally {
               setTrackerBusy(false)

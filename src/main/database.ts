@@ -221,36 +221,91 @@ export function getTimeTrackerState(): import('../shared/task').TimeTrackerState
   }
 }
 
-export function adjustTaskTime(
+function validateSessionRange(input: import('../shared/task').TimeSessionInput): {
+  startedAt: string
+  endedAt: string
+} {
+  const started = new Date(input?.startedAt)
+  const ended = new Date(input?.endedAt)
+  if (!Number.isFinite(started.getTime()) || !Number.isFinite(ended.getTime()))
+    throw new Error('Informe datas válidas para a sessão.')
+  if (ended.getTime() <= started.getTime())
+    throw new Error('O término deve ser posterior ao início.')
+  return { startedAt: started.toISOString(), endedAt: ended.toISOString() }
+}
+
+export function listTimeSessions(taskId: string): import('../shared/task').TimeSession[] {
+  validateTaskId(taskId)
+  return getDatabase()
+    .prepare(
+      `SELECT id, task_id AS taskId, started_at AS startedAt, ended_at AS endedAt,
+       ROUND((julianday(ended_at) - julianday(started_at)) * 86400) AS durationSeconds
+       FROM time_entries WHERE task_id = ? AND ended_at IS NOT NULL
+       ORDER BY started_at DESC, id DESC`
+    )
+    .all(taskId) as unknown as import('../shared/task').TimeSession[]
+}
+
+export function createTimeSession(
   taskId: string,
-  seconds: number
+  input: import('../shared/task').TimeSessionInput
 ): import('../shared/task').TimeTrackerState {
   validateTaskId(taskId)
-  if (!Number.isSafeInteger(seconds) || seconds === 0)
-    throw new Error('Informe um ajuste de tempo válido.')
+  const { startedAt, endedAt } = validateSessionRange(input)
   const db = getDatabase()
-  if (!db.prepare('SELECT 1 FROM tasks WHERE id=?').get(taskId))
+  if (!db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(taskId))
+    throw new Error('A tarefa não foi encontrada.')
+  if (db.prepare('SELECT 1 FROM time_entries WHERE ended_at IS NULL').get())
+    throw new Error('Pause o cronômetro antes de adicionar uma sessão.')
+  db.prepare('INSERT INTO time_entries(id,task_id,started_at,ended_at) VALUES(?,?,?,?)').run(
+    randomUUID(),
+    taskId,
+    startedAt,
+    endedAt
+  )
+  return getTimeTrackerState()
+}
+
+export function updateTimeSession(
+  id: string,
+  input: import('../shared/task').TimeSessionInput
+): import('../shared/task').TimeTrackerState {
+  validateUuid(id, 'sessão')
+  const { startedAt, endedAt } = validateSessionRange(input)
+  const db = getDatabase()
+  if (!db.prepare('SELECT 1 FROM time_entries WHERE id = ? AND ended_at IS NOT NULL').get(id))
+    throw new Error('A sessão não foi encontrada ou ainda está em andamento.')
+  if (db.prepare('SELECT 1 FROM time_entries WHERE ended_at IS NULL').get())
+    throw new Error('Pause o cronômetro antes de editar uma sessão.')
+  db.prepare('UPDATE time_entries SET started_at = ?, ended_at = ? WHERE id = ?').run(
+    startedAt,
+    endedAt,
+    id
+  )
+  return getTimeTrackerState()
+}
+
+export function deleteTimeSession(id: string): import('../shared/task').TimeTrackerState {
+  validateUuid(id, 'sessão')
+  const db = getDatabase()
+  if (db.prepare('SELECT 1 FROM time_entries WHERE ended_at IS NULL').get())
+    throw new Error('Pause o cronômetro antes de excluir uma sessão.')
+  const result = db
+    .prepare('DELETE FROM time_entries WHERE id = ? AND ended_at IS NOT NULL')
+    .run(id)
+  if (!result.changes) throw new Error('A sessão não foi encontrada ou ainda está em andamento.')
+  return getTimeTrackerState()
+}
+
+export function resetTaskTime(taskId: string): import('../shared/task').TimeTrackerState {
+  validateTaskId(taskId)
+  const db = getDatabase()
+  if (!db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(taskId))
     throw new Error('A tarefa não foi encontrada.')
   db.exec('BEGIN IMMEDIATE')
   try {
-    if (db.prepare('SELECT 1 FROM time_entries WHERE ended_at IS NULL').get()) {
-      throw new Error('Pause o cronômetro antes de ajustar o tempo.')
-    }
-    const row = db
-      .prepare(
-        `SELECT
-      COALESCE((SELECT SUM(ROUND((julianday(ended_at)-julianday(started_at))*86400)) FROM time_entries WHERE task_id=? AND ended_at IS NOT NULL),0)
-      + COALESCE((SELECT SUM(seconds) FROM time_adjustments WHERE task_id=?),0) AS total`
-      )
-      .get(taskId, taskId) as { total: number }
-    if (row.total + seconds < 0)
-      throw new Error('O ajuste não pode deixar o tempo rastreado abaixo de zero.')
-    db.prepare('INSERT INTO time_adjustments(id,task_id,seconds,created_at) VALUES(?,?,?,?)').run(
-      randomUUID(),
-      taskId,
-      seconds,
-      new Date().toISOString()
-    )
+    db.prepare('DELETE FROM time_entries WHERE task_id = ?').run(taskId)
+    db.prepare('DELETE FROM time_adjustments WHERE task_id = ?').run(taskId)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

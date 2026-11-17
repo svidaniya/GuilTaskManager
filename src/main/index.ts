@@ -27,7 +27,11 @@ import {
   getTimeTrackerState,
   startTaskTimer,
   pauseTaskTimer,
-  adjustTaskTime
+  listTimeSessions,
+  createTimeSession,
+  updateTimeSession,
+  deleteTimeSession,
+  resetTaskTime
 } from './database'
 
 function registerPersistenceHandlers(): void {
@@ -53,8 +57,24 @@ function registerTaskHandlers(): void {
   ipcMain.handle('tracker:pause', (_event, id: unknown) =>
     handleStorageOperation(() => pauseTaskTimer(id as string))
   )
-  ipcMain.handle('tracker:adjust', (_event, id: unknown, seconds: unknown) =>
-    handleStorageOperation(() => adjustTaskTime(id as string, seconds as number))
+  ipcMain.handle('tracker:reset', (_event, id: unknown) =>
+    handleStorageOperation(() => resetTaskTime(id as string))
+  )
+  ipcMain.handle('tracker:sessions:list', (_event, id: unknown) =>
+    handleStorageOperation(() => listTimeSessions(id as string))
+  )
+  ipcMain.handle('tracker:sessions:create', (_event, id: unknown, input: unknown) =>
+    handleStorageOperation(() =>
+      createTimeSession(id as string, input as import('../shared/task').TimeSessionInput)
+    )
+  )
+  ipcMain.handle('tracker:sessions:update', (_event, id: unknown, input: unknown) =>
+    handleStorageOperation(() =>
+      updateTimeSession(id as string, input as import('../shared/task').TimeSessionInput)
+    )
+  )
+  ipcMain.handle('tracker:sessions:delete', (_event, id: unknown) =>
+    handleStorageOperation(() => deleteTimeSession(id as string))
   )
   ipcMain.handle('tags:list', () => handleStorageOperation(listTags))
   ipcMain.handle('tags:save', (_event, input: unknown, id: unknown) =>

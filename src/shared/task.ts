@@ -72,3 +72,16 @@ export interface TimeTrackerState {
   active: { taskId: string; startedAt: string } | null
   totals: Record<string, number>
 }
+
+export interface TimeSession {
+  id: string
+  taskId: string
+  startedAt: string
+  endedAt: string
+  durationSeconds: number
+}
+
+export interface TimeSessionInput {
+  startedAt: string
+  endedAt: string
+}
