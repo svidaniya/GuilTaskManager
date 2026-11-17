@@ -1,4 +1,6 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { usePriorityLabel } from '../settings/preferencesContext'
+import { PRIORITIES } from '../../../../shared/preferences'
+import { useEffect, useRef, useState } from 'react'
 import { Filter, Search, X } from 'lucide-react'
 import type { TaskStatusDefinition, Tag } from '../../../../shared/task'
 import {
@@ -10,14 +12,6 @@ import {
 } from '../../components/ui'
 import { parseDuration } from './taskUtils'
 import { EMPTY_TASK_FILTERS, NO_PRIORITY_FILTER, type TaskFiltersState } from './filterTasks'
-
-const priorityOptions = [
-  { value: 'Urgente', label: 'Urgente' },
-  { value: 'Alta', label: 'Alta' },
-  { value: 'Normal', label: 'Normal' },
-  { value: 'Baixa', label: 'Baixa' },
-  { value: NO_PRIORITY_FILTER, label: 'Sem prioridade' }
-]
 
 const dueDateOptions = [
   { value: 'overdue', label: 'Atrasadas' },
@@ -64,6 +58,11 @@ export function TaskFilters({
   statuses: TaskStatusDefinition[]
   tags: Tag[]
 }): React.JSX.Element {
+  const priorityLabel = usePriorityLabel()
+  const priorityOptions = [
+    ...PRIORITIES.map((id) => ({ value: id, label: priorityLabel(id) })),
+    { value: NO_PRIORITY_FILTER, label: 'Sem prioridade' }
+  ]
   const [open, setOpen] = useState(false)
   const popoverRef = useRef<HTMLDivElement>(null)
 
@@ -119,7 +118,7 @@ export function TaskFilters({
   value.priorities.forEach((priority) =>
     chips.push({
       key: `priority:${priority}`,
-      label: `Prioridade: ${priority === NO_PRIORITY_FILTER ? 'Sem prioridade' : priority}`,
+      label: `Prioridade: ${priority === NO_PRIORITY_FILTER ? 'Sem prioridade' : priorityLabel(priority)}`,
       remove: () => update({ priorities: value.priorities.filter((item) => item !== priority) })
     })
   )

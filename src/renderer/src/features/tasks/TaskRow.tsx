@@ -1,3 +1,4 @@
+import { usePriorityLabel } from '../settings/preferencesContext'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -40,6 +41,7 @@ export function TaskRow({
   onTrackerToggle: (taskId: string, active: boolean) => void
   trackerDisabled: boolean
 }): React.JSX.Element {
+  const priorityLabel = usePriorityLabel()
   const statusDefinition = statuses.find((item) => item.name === task.status)
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
@@ -86,7 +88,7 @@ export function TaskRow({
             {task.priority && (
               <span className={`task-priority priority-${task.priority.toLowerCase()}`}>
                 <Flag size={11} fill="currentColor" />
-                {task.priority}
+                {priorityLabel(task.priority)}
               </span>
             )}
             {task.subtaskProgress.total > 0 && (

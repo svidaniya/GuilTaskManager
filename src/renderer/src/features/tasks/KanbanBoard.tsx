@@ -1,3 +1,4 @@
+import { usePriorityLabel } from '../settings/preferencesContext'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight, Flag, GripVertical } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
@@ -17,6 +18,7 @@ export function KanbanBoard({
   onMoveTask: (task: Task, status: string) => void
   onOpenDetails: (task: Task) => void
 }): React.JSX.Element {
+  const priorityLabel = usePriorityLabel()
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null)
   const [dropStatus, setDropStatus] = useState<string | null>(null)
   const columns = useMemo(() => {
@@ -111,7 +113,7 @@ export function KanbanBoard({
                     </div>
                     {task.description.trim() && <p className="kanban-card-description">{task.description}</p>}
                     <div className="kanban-card-badges">
-                      {task.priority && <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={11} fill="currentColor" />{task.priority}</span>}
+                      {task.priority && <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={11} fill="currentColor" />{priorityLabel(task.priority)}</span>}
                       {task.estimatedSeconds !== null && <span className="kanban-estimate">Estimativa {formatEstimate(task.estimatedSeconds)}</span>}
                     </div>
                     {task.tags.length > 0 && <div className="kanban-card-tags">{task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>)}</div>}

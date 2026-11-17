@@ -1,3 +1,4 @@
+import { usePriorityLabel } from '../settings/preferencesContext'
 import { useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
@@ -112,6 +113,7 @@ export function GanttBoard({
   onUpdateStatus: (task: Task, status: TaskStatus) => Promise<boolean>
   onOpenDetails: (task: Task) => void
 }): React.JSX.Element {
+  const priorityLabel = usePriorityLabel()
   const [scale, setScale] = useState<GanttScale>('week')
   const [offset, setOffset] = useState(0)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
@@ -209,7 +211,7 @@ export function GanttBoard({
             </span>
             {task.priority && (
               <span className={`gantt-priority priority-${task.priority.toLowerCase()}`}>
-                {task.priority}
+                {priorityLabel(task.priority)}
               </span>
             )}
             {task.estimatedSeconds !== null && (

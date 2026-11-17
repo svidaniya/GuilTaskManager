@@ -5,7 +5,8 @@ import { HomePage } from './pages/HomePage'
 import { TaskTablePage } from './pages/TaskTablePage'
 import { TaskKanbanPage } from './pages/TaskKanbanPage'
 import { TaskGanttPage } from './pages/TaskGanttPage'
-import type { Theme } from './types'
+import { Button } from './components/ui'
+import { usePreferences } from './features/settings/preferencesContext'
 
 type Section = 'home' | 'table' | 'kanban' | 'gantt' | 'appearance'
 
@@ -18,34 +19,36 @@ const sections = [
 ]
 
 function App(): React.JSX.Element {
-  const [section, setSection] = useState<Section>('home')
-  const [theme, setTheme] = useState<Theme>('dark')
+  const { loaded, error, reload } = usePreferences()
+  if (!loaded)
+    return (
+      <div className="preferences-loading" role="status">
+        <p>{error || 'Carregando preferências…'}</p>
+        {error && (
+          <Button type="button" onClick={reload}>
+            Tentar novamente
+          </Button>
+        )}
+      </div>
+    )
+  return <AppContent />
+}
+
+function AppContent(): React.JSX.Element {
+  const { preferences, saving, error, save } = usePreferences()
+  const theme = preferences.theme
+  const [section, setSection] = useState<Section>(preferences.initialView)
   const [version, setVersion] = useState('')
-  const [storageError, setStorageError] = useState(false)
 
   useEffect(() => {
     window.api
       .getAppVersion()
       .then(setVersion)
       .catch(() => setVersion(''))
-    window.api.storage
-      .get('appearance.theme')
-      .then((savedTheme) => {
-        if (savedTheme === 'dark' || savedTheme === 'light') setTheme(savedTheme)
-      })
-      .catch(() => setStorageError(true))
   }, [])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
-
-  function selectTheme(nextTheme: Theme): void {
-    setTheme(nextTheme)
-    window.api.storage.set('appearance.theme', nextTheme).then(
-      () => setStorageError(false),
-      () => setStorageError(true)
-    )
+  function selectTheme(nextTheme: 'dark' | 'light'): void {
+    void save({ ...preferences, theme: nextTheme })
   }
 
   const currentSection = sections.find((item) => item.id === section)!
@@ -105,6 +108,7 @@ function App(): React.JSX.Element {
               <span /> Armazenamento local
             </span>
             <button
+              disabled={saving}
               className="icon-button theme-quick-toggle"
               type="button"
               aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
@@ -120,6 +124,11 @@ function App(): React.JSX.Element {
         </header>
 
         <div className="page-content">
+          {error && section !== 'appearance' && (
+            <p className="setting-feedback error" role="alert">
+              {error}
+            </p>
+          )}
           {section === 'home' ? (
             <HomePage onOpenAppearance={() => setSection('appearance')} version={version} />
           ) : section === 'table' ? (
@@ -129,7 +138,7 @@ function App(): React.JSX.Element {
           ) : section === 'gantt' ? (
             <TaskGanttPage onOpenAppearance={() => setSection('appearance')} />
           ) : (
-            <SettingsPage theme={theme} onSelectTheme={selectTheme} storageError={storageError} />
+            <SettingsPage />
           )}
         </div>
       </main>

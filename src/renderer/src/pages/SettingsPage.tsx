@@ -1,18 +1,18 @@
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
-import { ContentSection } from '../components/ui'
+import { ContentSection, SelectPicker, Switch } from '../components/ui'
+import type { Preferences } from '../../../shared/preferences'
+import { usePreferences } from '../features/settings/preferencesContext'
+import { PrioritySettings } from '../features/settings/PrioritySettings'
 import { StatusSettings } from '../features/settings/StatusSettings'
 import { TagSettings } from '../features/settings/TagSettings'
 
-export function SettingsPage({
-  theme,
-  onSelectTheme,
-  storageError
-}: {
-  theme: Theme
-  onSelectTheme: (theme: Theme) => void
-  storageError: boolean
-}): React.JSX.Element {
+export function SettingsPage(): React.JSX.Element {
+  const { preferences, saving, error, save } = usePreferences()
+  const theme = preferences.theme
+  function update(patch: Partial<Preferences>): void {
+    void save({ ...preferences, ...patch })
+  }
   return (
     <section className="page-section settings-page" aria-labelledby="page-title">
       <div className="page-heading">
@@ -25,18 +25,79 @@ export function SettingsPage({
         </div>
       </div>
 
-      <ContentSection title="Tema" className="settings-content-section">
-        <p className="setting-description">Escolha como o GuiL aparece neste dispositivo.</p>
-        <div className="theme-options" role="group" aria-label="Tema da interface">
-          <ThemeOption theme="dark" selected={theme === 'dark'} onSelect={onSelectTheme} />
-          <ThemeOption theme="light" selected={theme === 'light'} onSelect={onSelectTheme} />
-        </div>
-        <p className={`setting-feedback${storageError ? ' error' : ''}`} role="status">
-          {storageError
-            ? 'Não foi possível salvar sua preferência. Ela pode não ser mantida ao reiniciar o aplicativo.'
-            : 'Sua preferência é salva neste dispositivo.'}
-        </p>
-      </ContentSection>
+      <fieldset className="preferences-form" disabled={saving} aria-busy={saving}>
+        <legend className="sr-only">Preferências da interface</legend>
+        <ContentSection title="Tema" className="settings-content-section">
+          <p className="setting-description">Escolha como o GuiL aparece neste dispositivo.</p>
+          <div className="theme-options" role="group" aria-label="Tema da interface">
+            <ThemeOption
+              theme="dark"
+              selected={theme === 'dark'}
+              onSelect={(theme) => update({ theme })}
+            />
+            <ThemeOption
+              theme="light"
+              selected={theme === 'light'}
+              onSelect={(theme) => update({ theme })}
+            />
+          </div>
+        </ContentSection>
+        <ContentSection title="Exibição" className="settings-content-section">
+          <div className="preference-row">
+            <div>
+              <span className="preference-label">Densidade visual</span>
+              <p className="setting-description">
+                Ajuste o espaço das linhas e dos cartões de tarefas.
+              </p>
+            </div>
+            <SelectPicker
+              label="Densidade visual"
+              value={preferences.density}
+              options={[
+                { value: 'comfortable', label: 'Confortável' },
+                { value: 'compact', label: 'Compacta' }
+              ]}
+              onChange={(density) => update({ density: density as Preferences['density'] })}
+            />
+          </div>
+          <div className="preference-row">
+            <div>
+              <span className="preference-label">Visualização inicial</span>
+              <p className="setting-description">Página exibida ao abrir o aplicativo.</p>
+            </div>
+            <SelectPicker
+              label="Visualização inicial"
+              value={preferences.initialView}
+              options={[
+                { value: 'home', label: 'Lista de tarefas' },
+                { value: 'table', label: 'Tabela' },
+                { value: 'kanban', label: 'Kanban' },
+                { value: 'gantt', label: 'Gantt' }
+              ]}
+              onChange={(initialView) =>
+                update({ initialView: initialView as Preferences['initialView'] })
+              }
+            />
+          </div>
+          <Switch
+            checked={preferences.reduceMotion}
+            onChange={(reduceMotion) => update({ reduceMotion })}
+          >
+            Reduzir animações
+          </Switch>
+          <p className="setting-description">
+            A preferência de redução de movimento do sistema também é respeitada.
+          </p>
+        </ContentSection>
+        <PrioritySettings />
+      </fieldset>
+      <p className={`setting-feedback${error ? ' error' : ''}`} role="status" aria-live="polite">
+        {error
+          ? `Não foi possível salvar: ${error} As preferências anteriores foram mantidas. Tente novamente.`
+          : saving
+            ? 'Salvando preferências…'
+            : 'Preferências salvas neste dispositivo.'}
+      </p>
       <StatusSettings />
       <TagSettings />
     </section>
@@ -58,6 +119,7 @@ export function ThemeOption({
       className={`theme-option${selected ? ' selected' : ''}`}
       type="button"
       aria-pressed={selected}
+      disabled={selected}
       onClick={() => onSelect(theme)}
     >
       <span

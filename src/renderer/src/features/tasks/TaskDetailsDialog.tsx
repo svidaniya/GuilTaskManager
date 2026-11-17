@@ -1,3 +1,4 @@
+import { usePriorityLabel } from '../settings/preferencesContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -772,7 +773,8 @@ export function PriorityPicker({
   const pickerRef = useRef<HTMLDetailsElement>(null)
   useDismissDetailsOnOutsideClick(pickerRef)
   const priorities: (TaskPriority | null)[] = [null, 'Urgente', 'Alta', 'Normal', 'Baixa']
-  const selectedLabel = priority ?? 'Sem prioridade'
+  const priorityLabel = usePriorityLabel()
+  const selectedLabel = priorityLabel(priority)
   return (
     <details ref={pickerRef} className="priority-picker">
       <summary
@@ -796,7 +798,7 @@ export function PriorityPicker({
             }}
           >
             <Flag size={14} fill={item ? 'currentColor' : 'none'} />
-            <span>{item ?? 'Sem prioridade'}</span>
+            <span>{priorityLabel(item)}</span>
             {item === priority && <Check size={14} />}
           </button>
         ))}

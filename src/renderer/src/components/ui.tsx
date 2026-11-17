@@ -107,6 +107,34 @@ export function Checkbox({
   )
 }
 
+export function Switch({
+  checked,
+  onChange,
+  children,
+  disabled = false
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  children: React.ReactNode
+  disabled?: boolean
+}): React.JSX.Element {
+  return (
+    <button
+      className="ui-switch"
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="ui-switch-track" aria-hidden="true">
+        <span />
+      </span>
+      <span>{children}</span>
+    </button>
+  )
+}
+
 export function Input(props: InputHTMLAttributes<HTMLInputElement>): React.JSX.Element {
   return <input {...props} className={`ui-input ${props.className ?? ''}`} />
 }
@@ -405,7 +433,9 @@ export function TagMultiSelect({
                 type="button"
                 role="option"
                 aria-selected={selectedIds.includes(tag.id)}
-                disabled={!selectedIds.includes(tag.id) && isLimitReached(maxSelected, selectedIds.length)}
+                disabled={
+                  !selectedIds.includes(tag.id) && isLimitReached(maxSelected, selectedIds.length)
+                }
                 className="ui-tag-option"
                 onClick={() => toggle(tag.id)}
               >

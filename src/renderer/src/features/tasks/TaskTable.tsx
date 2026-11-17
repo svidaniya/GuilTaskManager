@@ -1,3 +1,4 @@
+import { usePriorityLabel } from '../settings/preferencesContext'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Flag, Pencil, Trash2 } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
@@ -28,6 +29,7 @@ export function TaskTable({
   onTrackerToggle: (taskId: string, active: boolean) => void
   trackerDisabled: boolean
 }): React.JSX.Element {
+  const priorityLabel = usePriorityLabel()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
   function header(label: string, sortField?: TaskSortField): React.JSX.Element {
@@ -43,7 +45,7 @@ export function TaskTable({
     return <tr key={task.id} className={`task-table-row${status?.isCancelled ? ' cancelled' : ''}`}>
       <td className="task-table-title-cell"><Button variant="ghost" className="task-table-title" type="button" onClick={() => onOpenDetails(task)} title="Abrir detalhes da tarefa">{task.title}</Button></td>
       <td><div className="task-table-status"><StatusPicker status={task.status} statuses={statuses} onChange={(value) => onStatusChange(task, value)} /><span>{task.status}</span></div></td>
-      <td>{task.priority ? <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={11} fill="currentColor" />{task.priority}</span> : <span className="task-table-empty">—</span>}</td>
+      <td>{task.priority ? <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={11} fill="currentColor" />{priorityLabel(task.priority)}</span> : <span className="task-table-empty">—</span>}</td>
       <td><div className="task-table-tags">{task.tags.length ? task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>) : <span className="task-table-empty">—</span>}</div></td>
       <td>{task.startAt ? <time dateTime={task.startAt}>{formatDateTime(task.startAt)}</time> : <span className="task-table-empty">—</span>}</td>
       <td>{task.dueAt ? <time dateTime={task.dueAt}>{formatDateTime(task.dueAt)}</time> : <span className="task-table-empty">—</span>}</td>

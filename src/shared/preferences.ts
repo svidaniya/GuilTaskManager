@@ -1,0 +1,67 @@
+import type { TaskPriority } from './task'
+
+export const PREFERENCES_KEY = 'app.preferences'
+export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
+export type InitialView = 'home' | 'table' | 'kanban' | 'gantt'
+export interface Preferences {
+  theme: 'dark' | 'light'
+  density: 'comfortable' | 'compact'
+  reduceMotion: boolean
+  initialView: InitialView
+  priorities: Record<TaskPriority, { label: string; color: string }>
+}
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: 'dark',
+  density: 'comfortable',
+  reduceMotion: false,
+  initialView: 'home',
+  priorities: {
+    Urgente: { label: 'Urgente', color: '#ed8b8b' },
+    Alta: { label: 'Alta', color: '#e1b86b' },
+    Normal: { label: 'Normal', color: '#82a9ff' },
+    Baixa: { label: 'Baixa', color: '#9698a2' }
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Strict validation at the persistence boundary; stable priority IDs never change. */
+export function validatePreferences(value: unknown): Preferences {
+  if (!isRecord(value)) throw new Error('Preferências inválidas.')
+  if (value.theme !== 'dark' && value.theme !== 'light') throw new Error('Tema inválido.')
+  if (value.density !== 'comfortable' && value.density !== 'compact')
+    throw new Error('Densidade inválida.')
+  if (typeof value.reduceMotion !== 'boolean') throw new Error('Preferência de animação inválida.')
+  if (!['home', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
+    throw new Error('Visualização inicial inválida.')
+  if (!isRecord(value.priorities)) throw new Error('Prioridades inválidas.')
+  const priorities = {} as Preferences['priorities']
+  const labels = new Set<string>()
+  for (const id of PRIORITIES) {
+    const item = value.priorities[id]
+    if (
+      !isRecord(item) ||
+      typeof item.label !== 'string' ||
+      !item.label.trim() ||
+      item.label.trim().length > 40
+    )
+      throw new Error('O nome de cada prioridade deve ter entre 1 e 40 caracteres.')
+    const label = item.label.trim()
+    const normalized = label.toLocaleLowerCase('pt-BR')
+    if (labels.has(normalized)) throw new Error('Use nomes diferentes para cada prioridade.')
+    labels.add(normalized)
+    if (typeof item.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.color))
+      throw new Error('A cor deve usar o formato HEX com seis dígitos.')
+    priorities[id] = { label, color: item.color.toLowerCase() }
+  }
+  return {
+    theme: value.theme,
+    density: value.density,
+    reduceMotion: value.reduceMotion,
+    initialView: value.initialView as InitialView,
+    priorities
+  }
+}

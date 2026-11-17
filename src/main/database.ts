@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
+import { PREFERENCES_KEY, validatePreferences } from '../shared/preferences'
 import {
   DEFAULT_TASK_STATUSES,
   MAX_TAGS,
@@ -174,6 +175,7 @@ export function readSetting(key: string): unknown | null {
 
 export function writeSetting(key: string, value: unknown): void {
   validateKey(key)
+  if (key === PREFERENCES_KEY) value = validatePreferences(value)
   let serialized: string
   try {
     serialized = JSON.stringify(value)
