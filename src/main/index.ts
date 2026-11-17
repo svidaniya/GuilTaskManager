@@ -2,7 +2,22 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { closeDatabase, getDatabase, readSetting, removeSetting, writeSetting } from './database'
+import type { CreateTaskInput, TaskStatus, UpdateTaskInput } from '../shared/task'
+import {
+  cancelTask,
+  closeDatabase,
+  completeTask,
+  createTask,
+  deleteTask,
+  getDatabase,
+  listTasks,
+  readSetting,
+  removeSetting,
+  reopenTask,
+  setTaskStatus,
+  updateTask,
+  writeSetting
+} from './database'
 
 function registerPersistenceHandlers(): void {
   ipcMain.handle('storage:get', (_event, key: unknown) =>
@@ -16,6 +31,31 @@ function registerPersistenceHandlers(): void {
   )
   ipcMain.handle('storage:remove', (_event, key: unknown) =>
     handleStorageOperation(() => removeSetting(key as string))
+  )
+}
+
+function registerTaskHandlers(): void {
+  ipcMain.handle('tasks:list', () => handleStorageOperation(listTasks))
+  ipcMain.handle('tasks:create', (_event, input: unknown) =>
+    handleStorageOperation(() => createTask(input as CreateTaskInput))
+  )
+  ipcMain.handle('tasks:update', (_event, id: unknown, input: unknown) =>
+    handleStorageOperation(() => updateTask(id as string, input as UpdateTaskInput))
+  )
+  ipcMain.handle('tasks:set-status', (_event, id: unknown, status: unknown) =>
+    handleStorageOperation(() => setTaskStatus(id as string, status as TaskStatus))
+  )
+  ipcMain.handle('tasks:complete', (_event, id: unknown) =>
+    handleStorageOperation(() => completeTask(id as string))
+  )
+  ipcMain.handle('tasks:reopen', (_event, id: unknown) =>
+    handleStorageOperation(() => reopenTask(id as string))
+  )
+  ipcMain.handle('tasks:cancel', (_event, id: unknown) =>
+    handleStorageOperation(() => cancelTask(id as string))
+  )
+  ipcMain.handle('tasks:delete', (_event, id: unknown) =>
+    handleStorageOperation(() => deleteTask(id as string))
   )
 }
 
@@ -96,6 +136,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('app:get-version', () => app.getVersion())
   registerPersistenceHandlers()
+  registerTaskHandlers()
 
   createWindow()
 

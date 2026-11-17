@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { CreateTaskInput, Task, TaskStatus, UpdateTaskInput } from '../shared/task'
 
 type StorageResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -16,6 +17,18 @@ const api = {
     set: (key: string, value: unknown): Promise<void> =>
       invokeStorage<boolean>('storage:set', key, value).then(() => undefined),
     remove: (key: string): Promise<boolean> => invokeStorage('storage:remove', key)
+  },
+  tasks: {
+    list: (): Promise<Task[]> => invokeStorage('tasks:list'),
+    create: (input: CreateTaskInput): Promise<Task> => invokeStorage('tasks:create', input),
+    update: (id: string, input: UpdateTaskInput): Promise<Task> =>
+      invokeStorage('tasks:update', id, input),
+    setStatus: (id: string, status: TaskStatus): Promise<Task> =>
+      invokeStorage('tasks:set-status', id, status),
+    complete: (id: string): Promise<Task> => invokeStorage('tasks:complete', id),
+    reopen: (id: string): Promise<Task> => invokeStorage('tasks:reopen', id),
+    cancel: (id: string): Promise<Task> => invokeStorage('tasks:cancel', id),
+    delete: (id: string): Promise<boolean> => invokeStorage('tasks:delete', id)
   }
 }
 
