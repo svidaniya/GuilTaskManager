@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   CirclePlus,
+  Flag,
   Layers3,
   ListTodo,
   Moon,
@@ -189,6 +192,12 @@ function TaskWorkspace(): React.JSX.Element {
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [currentTime, setCurrentTime] = useState(0)
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   useEffect(() => {
     let ignore = false
@@ -197,6 +206,7 @@ function TaskWorkspace(): React.JSX.Element {
       .then((loadedTasks) => {
         if (ignore) return
         setTasks(loadedTasks)
+        setCurrentTime(Date.now())
         setError('')
       })
       .catch((loadError: unknown) => {
@@ -307,6 +317,7 @@ function TaskWorkspace(): React.JSX.Element {
             <TaskRow
               key={task.id}
               task={task}
+              currentTime={currentTime}
               onUpdate={(operation) => updateTask(task, operation)}
               onDelete={() => void removeTask(task)}
               onOpenDetails={() => setSelectedTask(task)}
@@ -334,111 +345,196 @@ function TaskWorkspace(): React.JSX.Element {
 
 function TaskRow({
   task,
+  currentTime,
   onUpdate,
   onDelete,
   onOpenDetails
 }: {
   task: Task
+  currentTime: number
   onUpdate: (operation: () => Promise<Task>) => Promise<boolean>
   onDelete: () => void
   onOpenDetails: () => void
 }): React.JSX.Element {
   const isClosed = task.status === 'Concluída' || task.status === 'Cancelada'
+  const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
+  const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
+  const completedLate = Boolean(
+    task.status === 'Concluída' &&
+    task.completedAt &&
+    dueTime < new Date(task.completedAt).getTime()
+  )
 
   function changeStatus(status: TaskStatus): void {
     void onUpdate(() => window.api.tasks.setStatus(task.id, status))
   }
 
   return (
-    <article className={`task-row${isClosed ? ' task-row-closed' : ''}`}>
+    <article
+      className={`task-row${isClosed ? ' task-row-closed' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
+    >
       <>
-          <div
-            className={`task-status-dot status-${task.status.toLowerCase().replaceAll(' ', '-')}`}
-          />
-          <div className="task-row-copy">
-            <span className="task-title">{task.title}</span>
-            <span className="task-row-subtitle">
+        <StatusPicker status={task.status} onChange={changeStatus} />
+        <div className="task-row-copy">
+          <span className="task-title">{task.title}</span>
+          <div className="task-row-subtitle">
+            {task.startAt && (
+              <span className="task-meta-item">Início {formatDateTime(task.startAt)}</span>
+            )}
+            {task.dueAt && (
               <span
-                className={`task-status-label status-label-${task.status.toLowerCase().replaceAll(' ', '-')}`}
+                className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
+                aria-label={`${completedLate ? 'Concluída fora do prazo' : isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt)}`}
               >
-                {task.status}
+                {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
+                {isOverdue ? 'Vencida' : 'Prazo'}{' '}
+                <time className={completedLate ? 'late-date' : undefined} dateTime={task.dueAt}>
+                  {formatDateTime(task.dueAt)}
+                </time>
               </span>
-              {task.startAt && <span className="task-meta-item">Início {formatDateTime(task.startAt)}</span>}
-              {task.dueAt && <span className="task-meta-item">Prazo {formatDateTime(task.dueAt)}</span>}
-              {task.estimatedMinutes !== null && (
-                <span className="task-meta-item">Estimativa {formatEstimate(task.estimatedMinutes)}</span>
-              )}
+            )}
+            {task.estimatedSeconds !== null && (
+              <span className="task-meta-item">
+                Estimativa {formatEstimate(task.estimatedSeconds)}
+              </span>
+            )}
+            {task.priority && (
               <span className={`task-priority priority-${task.priority.toLowerCase()}`}>
+                <Flag size={11} fill="currentColor" />
                 {task.priority}
               </span>
-            </span>
-          </div>
-          {!isClosed && (
-            <select
-              aria-label={`Alterar status de ${task.title}`}
-              className="task-status-select"
-              value={task.status}
-              onChange={(event) => changeStatus(event.target.value as TaskStatus)}
-            >
-              <option value="Pendente">Pendente</option>
-              <option value="Em andamento">Em andamento</option>
-              <option value="Pausada">Pausada</option>
-            </select>
-          )}
-          <div className="task-actions">
-            {isClosed ? (
-              <button
-                className="task-icon-action"
-                type="button"
-                aria-label={`Reabrir ${task.title}`}
-                title="Reabrir tarefa"
-                onClick={() => void onUpdate(() => window.api.tasks.reopen(task.id))}
-              >
-                <RotateCcw size={15} />
-              </button>
-            ) : (
-              <>
-                <button
-                  className="task-icon-action complete-action"
-                  type="button"
-                  aria-label={`Concluir ${task.title}`}
-                  title="Concluir tarefa"
-                  onClick={() => void onUpdate(() => window.api.tasks.complete(task.id))}
-                >
-                  <CheckCircle2 size={16} />
-                </button>
-                <button
-                  className="task-icon-action"
-                  type="button"
-                  aria-label={`Cancelar ${task.title}`}
-                  title="Cancelar tarefa"
-                  onClick={() => void onUpdate(() => window.api.tasks.cancel(task.id))}
-                >
-                  <X size={16} />
-                </button>
-              </>
             )}
+          </div>
+        </div>
+        <div className="task-actions">
+          {isClosed ? (
             <button
               className="task-icon-action"
               type="button"
-              aria-label={`Editar ${task.title}`}
-              title="Ver detalhes da tarefa"
-              onClick={onOpenDetails}
+              aria-label={`Reabrir ${task.title}`}
+              title="Reabrir tarefa"
+              onClick={() => void onUpdate(() => window.api.tasks.reopen(task.id))}
             >
-              <Pencil size={14} />
+              <RotateCcw size={15} />
             </button>
-            <button
-              className="task-icon-action delete-action"
-              type="button"
-              aria-label={`Excluir ${task.title}`}
-              title="Excluir permanentemente"
-              onClick={onDelete}
-            >
-              <Trash2 size={14} />
-            </button>
-          </div>
+          ) : (
+            <>
+              <button
+                className="task-icon-action complete-action"
+                type="button"
+                aria-label={`Concluir ${task.title}`}
+                title="Concluir tarefa"
+                onClick={() => void onUpdate(() => window.api.tasks.complete(task.id))}
+              >
+                <CheckCircle2 size={16} />
+              </button>
+              <button
+                className="task-icon-action"
+                type="button"
+                aria-label={`Cancelar ${task.title}`}
+                title="Cancelar tarefa"
+                onClick={() => void onUpdate(() => window.api.tasks.cancel(task.id))}
+              >
+                <X size={16} />
+              </button>
+            </>
+          )}
+          <button
+            className="task-icon-action"
+            type="button"
+            aria-label={`Editar ${task.title}`}
+            title="Ver detalhes da tarefa"
+            onClick={onOpenDetails}
+          >
+            <Pencil size={14} />
+          </button>
+          <button
+            className="task-icon-action delete-action"
+            type="button"
+            aria-label={`Excluir ${task.title}`}
+            title="Excluir permanentemente"
+            onClick={onDelete}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
       </>
     </article>
+  )
+}
+
+function StatusPicker({
+  status,
+  onChange
+}: {
+  status: TaskStatus
+  onChange: (status: TaskStatus) => void
+}): React.JSX.Element {
+  const pickerRef = useRef<HTMLDetailsElement>(null)
+  useDismissDetailsOnOutsideClick(pickerRef)
+  const statusClass = `status-${status.toLowerCase().replaceAll(' ', '-')}`
+  if (status === 'Concluída' || status === 'Cancelada') {
+    return (
+      <span
+        className={`status-dot-only ${statusClass}`}
+        role="img"
+        aria-label={status}
+        title={status}
+      >
+        <i />
+      </span>
+    )
+  }
+
+  return (
+    <details ref={pickerRef} className="status-picker">
+      <summary
+        className={`status-dot-trigger ${statusClass}`}
+        aria-label={`Status: ${status}`}
+        title={`Status: ${status}`}
+      >
+        <i />
+      </summary>
+      <div className="status-menu" role="menu">
+        <p>Não iniciado</p>
+        <StatusMenuItem status="Pendente" selected={status === 'Pendente'} onChange={onChange} />
+        <p>Ativo</p>
+        <StatusMenuItem
+          status="Em andamento"
+          selected={status === 'Em andamento'}
+          onChange={onChange}
+        />
+        <StatusMenuItem status="Pausada" selected={status === 'Pausada'} onChange={onChange} />
+      </div>
+    </details>
+  )
+}
+
+function StatusMenuItem({
+  status,
+  selected,
+  onChange
+}: {
+  status: TaskStatus
+  selected: boolean
+  onChange: (status: TaskStatus) => void
+}): React.JSX.Element {
+  const statusClass = `status-${status.toLowerCase().replaceAll(' ', '-')}`
+  return (
+    <button
+      className={`status-menu-item ${statusClass}${selected ? ' selected' : ''}`}
+      type="button"
+      role="menuitemradio"
+      aria-checked={selected}
+      onClick={(event) => {
+        onChange(status)
+        event.currentTarget.closest('details')?.removeAttribute('open')
+      }}
+    >
+      <i />
+      <span>{status}</span>
+      {selected && <Check size={14} />}
+    </button>
   )
 }
 
@@ -457,19 +553,31 @@ function TaskDetailsDialog({
   const [description, setDescription] = useState(task.description)
   const [startAt, setStartAt] = useState(toLocalDateTime(task.startAt))
   const [dueAt, setDueAt] = useState(toLocalDateTime(task.dueAt))
-  const [hours, setHours] = useState(
-    task.estimatedMinutes === null ? '' : String(Math.floor(task.estimatedMinutes / 60))
-  )
-  const [minutes, setMinutes] = useState(
-    task.estimatedMinutes === null ? '' : String(task.estimatedMinutes % 60)
-  )
-  const [priority, setPriority] = useState<TaskPriority>(task.priority)
+  const [estimate, setEstimate] = useState(formatEstimate(task.estimatedSeconds))
+  const [estimateError, setEstimateError] = useState('')
+  const [priority, setPriority] = useState<TaskPriority | null>(task.priority)
   const [isSaving, setIsSaving] = useState(false)
+
+  function changeStartAt(value: string): void {
+    setStartAt(value)
+    if (value && dueAt && value > dueAt) setDueAt('')
+  }
+
+  function changeDueAt(value: string): void {
+    setDueAt(value)
+    if (value && startAt && value < startAt) setStartAt('')
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    const hasEstimate = hours !== '' || minutes !== ''
-    const estimatedMinutes = hasEstimate ? Number(hours || 0) * 60 + Number(minutes || 0) : null
+    let estimatedSeconds: number | null
+    try {
+      estimatedSeconds = parseDuration(estimate)
+      setEstimateError('')
+    } catch (parseError) {
+      setEstimateError(parseError instanceof Error ? parseError.message : 'Estimativa inválida.')
+      return
+    }
     setIsSaving(true)
     try {
       await onSave({
@@ -477,7 +585,7 @@ function TaskDetailsDialog({
         description,
         startAt: toIsoDateTime(startAt),
         dueAt: toIsoDateTime(dueAt),
-        estimatedMinutes,
+        estimatedSeconds,
         priority
       })
     } finally {
@@ -486,24 +594,47 @@ function TaskDetailsDialog({
   }
 
   return (
-    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <section className="task-dialog" role="dialog" aria-modal="true" aria-labelledby="task-dialog-title">
+    <div
+      className="dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <section
+        className="task-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-dialog-title"
+      >
         <header className="task-dialog-header">
           <div>
             <p className="eyebrow">DETALHES DA TAREFA</p>
             <h2 id="task-dialog-title">Editar tarefa</h2>
           </div>
-          <button className="task-icon-action" type="button" aria-label="Fechar detalhes" onClick={onClose}>
+          <button
+            className="task-icon-action"
+            type="button"
+            aria-label="Fechar detalhes"
+            onClick={onClose}
+          >
             <X size={17} />
           </button>
         </header>
         <form className="task-details-form" onSubmit={submit}>
           <label className="form-field full-field">
             <span>Título</span>
-            <input autoFocus maxLength={500} required value={title} onChange={(event) => setTitle(event.target.value)} />
+            <input
+              autoFocus
+              maxLength={500}
+              required
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
           </label>
           <label className="form-field full-field">
-            <span>Descrição <small>Opcional</small></span>
+            <span>
+              Descrição <small>Opcional</small>
+            </span>
             <textarea
               maxLength={10000}
               rows={4}
@@ -512,34 +643,56 @@ function TaskDetailsDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
-          <label className="form-field">
-            <span>Data e hora de início <small>Opcional</small></span>
-            <input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>Data e hora limite <small>Opcional</small></span>
-            <input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} />
-          </label>
+          <DateTimeField
+            label="Data e hora de início"
+            field="start"
+            value={startAt}
+            onChange={changeStartAt}
+          />
+          <DateTimeField
+            label="Data e hora limite"
+            field="due"
+            value={dueAt}
+            onChange={changeDueAt}
+          />
           <fieldset className="form-field estimate-field">
-            <legend>Estimativa de duração <small>Opcional</small></legend>
-            <p>Tempo previsto para realizar a tarefa, independente das datas.</p>
-            <div className="estimate-inputs">
-              <label><input aria-label="Horas estimadas" type="number" min="0" step="1" value={hours} onChange={(event) => setHours(event.target.value)} /><span>horas</span></label>
-              <label><input aria-label="Minutos estimados" type="number" min="0" max="59" step="1" value={minutes} onChange={(event) => setMinutes(event.target.value)} /><span>minutos</span></label>
-            </div>
+            <legend>
+              Estimativa de duração <small>Opcional</small>
+            </legend>
+            <p>Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.</p>
+            <input
+              aria-label="Estimativa de duração"
+              className="duration-input"
+              type="text"
+              inputMode="text"
+              placeholder="Ex.: 1d 1h 20m 5s"
+              value={estimate}
+              onChange={(event) => {
+                setEstimate(event.target.value)
+                setEstimateError('')
+              }}
+            />
+            {estimateError && (
+              <span className="field-error" role="alert">
+                {estimateError}
+              </span>
+            )}
           </fieldset>
           <label className="form-field priority-field">
-            <span>Prioridade</span>
-            <select value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}>
-              <option value="Urgente">Urgente</option>
-              <option value="Alta">Alta</option>
-              <option value="Normal">Normal</option>
-              <option value="Baixa">Baixa</option>
-            </select>
+            <span>
+              Prioridade <small>Opcional</small>
+            </span>
+            <PriorityPicker priority={priority} onChange={setPriority} />
           </label>
-          {error && <p className="task-error dialog-error" role="alert">{error}</p>}
+          {error && (
+            <p className="task-error dialog-error" role="alert">
+              {error}
+            </p>
+          )}
           <footer className="task-dialog-footer">
-            <button className="dialog-cancel" type="button" onClick={onClose}>Cancelar</button>
+            <button className="dialog-cancel" type="button" onClick={onClose}>
+              Cancelar
+            </button>
             <button className="dialog-save" type="submit" disabled={isSaving}>
               {isSaving ? 'Salvando...' : 'Salvar alterações'}
             </button>
@@ -548,6 +701,183 @@ function TaskDetailsDialog({
       </section>
     </div>
   )
+}
+
+function PriorityPicker({
+  priority,
+  onChange
+}: {
+  priority: TaskPriority | null
+  onChange: (priority: TaskPriority | null) => void
+}): React.JSX.Element {
+  const pickerRef = useRef<HTMLDetailsElement>(null)
+  useDismissDetailsOnOutsideClick(pickerRef)
+  const priorities: (TaskPriority | null)[] = [null, 'Urgente', 'Alta', 'Normal', 'Baixa']
+  const selectedLabel = priority ?? 'Sem prioridade'
+  return (
+    <details ref={pickerRef} className="priority-picker">
+      <summary
+        className={`priority-picker-trigger ${priority ? `priority-${priority.toLowerCase()}` : 'priority-none'}`}
+      >
+        <Flag size={14} fill={priority ? 'currentColor' : 'none'} />
+        <span>{selectedLabel}</span>
+        <ChevronDown size={13} />
+      </summary>
+      <div className="priority-menu" role="menu">
+        {priorities.map((item) => (
+          <button
+            key={item ?? 'none'}
+            className={`priority-menu-item ${item ? `priority-${item.toLowerCase()}` : 'priority-none'}${item === priority ? ' selected' : ''}`}
+            type="button"
+            role="menuitemradio"
+            aria-checked={item === priority}
+            onClick={(event) => {
+              onChange(item)
+              event.currentTarget.closest('details')?.removeAttribute('open')
+            }}
+          >
+            <Flag size={14} fill={item ? 'currentColor' : 'none'} />
+            <span>{item ?? 'Sem prioridade'}</span>
+            {item === priority && <Check size={14} />}
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+function DateTimeField({
+  label,
+  field,
+  value,
+  onChange
+}: {
+  label: string
+  field: 'start' | 'due'
+  value: string
+  onChange: (value: string) => void
+}): React.JSX.Element {
+  const pickerRef = useRef<HTMLDetailsElement>(null)
+  useDismissDetailsOnOutsideClick(pickerRef)
+  const presets = [
+    { id: 'today', label: 'Hoje' },
+    { id: 'later', label: 'Mais tarde' },
+    { id: 'tomorrow', label: 'Amanhã' },
+    { id: 'weekend', label: 'Este final de semana' },
+    { id: 'nextWeek', label: 'Semana que vem' },
+    { id: 'nextWeekend', label: 'Próximo final de semana' },
+    { id: 'twoWeeks', label: '2 semanas' },
+    { id: 'fourWeeks', label: '4 semanas' }
+  ]
+
+  return (
+    <div className="form-field date-time-field">
+      <span>
+        {label} <small>Opcional</small>
+      </span>
+      <input
+        aria-label={label}
+        type="datetime-local"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <div className="date-field-actions">
+        <details ref={pickerRef} className="quick-date-picker">
+          <summary>Datas rápidas</summary>
+          <div className="quick-date-menu">
+            {presets.map(({ id, label: presetLabel }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={(event) => {
+                  onChange(getPresetDate(id, field))
+                  event.currentTarget.closest('details')?.removeAttribute('open')
+                }}
+              >
+                {presetLabel}
+              </button>
+            ))}
+          </div>
+        </details>
+        {value && (
+          <button className="clear-date-button" type="button" onClick={() => onChange('')}>
+            Limpar
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function useDismissDetailsOnOutsideClick(ref: { current: HTMLDetailsElement | null }): void {
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent): void {
+      const details = ref.current
+      if (details?.open && event.target instanceof Node && !details.contains(event.target)) {
+        details.open = false
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [ref])
+}
+
+function getPresetDate(preset: string, field: 'start' | 'due'): string {
+  let date = new Date()
+  date.setSeconds(0, 0)
+  const workHour = field === 'start' ? 9 : 17
+  const setWorkTime = (): void => {
+    date.setHours(workHour, 0, 0, 0)
+  }
+
+  switch (preset) {
+    case 'today':
+      if (field === 'start') {
+        date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15)
+      } else {
+        setWorkTime()
+        if (date.getTime() <= Date.now()) date.setTime(Date.now() + 60 * 60 * 1000)
+      }
+      break
+    case 'later':
+      date.setTime(Date.now() + 60 * 60 * 1000)
+      break
+    case 'tomorrow':
+      date.setDate(date.getDate() + 1)
+      setWorkTime()
+      break
+    case 'weekend':
+      date.setDate(date.getDate() + (date.getDay() === 0 ? 0 : (6 - date.getDay() + 7) % 7))
+      setWorkTime()
+      break
+    case 'nextWeek':
+      date.setDate(date.getDate() + ((8 - date.getDay()) % 7 || 7))
+      setWorkTime()
+      break
+    case 'nextWeekend':
+      date.setDate(date.getDate() + ((6 - date.getDay() + 7) % 7) + (date.getDay() === 0 ? 0 : 7))
+      setWorkTime()
+      break
+    case 'twoWeeks':
+      date.setDate(date.getDate() + 14)
+      setWorkTime()
+      break
+    case 'fourWeeks':
+      date.setDate(date.getDate() + 28)
+      setWorkTime()
+      break
+  }
+  if (date.getTime() <= Date.now()) {
+    date = new Date(Date.now() + (field === 'start' ? 15 : 60) * 60 * 1000)
+    date.setSeconds(0, 0)
+  }
+  return dateToLocalInputValue(date)
+}
+
+function dateToLocalInputValue(date: Date): string {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return localDate.toISOString().slice(0, 16)
 }
 
 function toLocalDateTime(value: string | null): string {
@@ -568,12 +898,48 @@ function formatDateTime(value: string): string {
   )
 }
 
-function formatEstimate(totalMinutes: number): string {
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  if (!hours) return `${minutes} min`
-  if (!minutes) return `${hours} h`
-  return `${hours} h ${minutes} min`
+function parseDuration(value: string): number | null {
+  const text = value.trim()
+  if (!text) return null
+  const tokens = /(\d+)\s*(d|h|m|s)/gi
+  const multipliers: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 }
+  const units = new Set<string>()
+  let seconds = 0
+  let cursor = 0
+
+  for (const match of text.matchAll(tokens)) {
+    const index = match.index ?? 0
+    if (text.slice(cursor, index).trim()) throw new Error('Use formatos como 1d 1h 20m 5s.')
+    const unit = match[2].toLowerCase()
+    if (units.has(unit)) throw new Error('Informe cada unidade de tempo apenas uma vez.')
+    units.add(unit)
+    seconds += Number(match[1]) * multipliers[unit]
+    if (!Number.isSafeInteger(seconds)) throw new Error('A estimativa informada é muito grande.')
+    cursor = index + match[0].length
+  }
+
+  if (!units.size || text.slice(cursor).trim()) {
+    throw new Error('Use formatos como 1d 1h 20m 5s.')
+  }
+  return seconds
+}
+
+function formatEstimate(totalSeconds: number | null): string {
+  if (totalSeconds === null) return ''
+  const values = [
+    { unit: 'd', seconds: 86400 },
+    { unit: 'h', seconds: 3600 },
+    { unit: 'm', seconds: 60 },
+    { unit: 's', seconds: 1 }
+  ]
+  let remaining = totalSeconds
+  const parts: string[] = []
+  for (const { unit, seconds } of values) {
+    const count = Math.floor(remaining / seconds)
+    if (count > 0) parts.push(`${count}${unit}`)
+    remaining %= seconds
+  }
+  return parts.length ? parts.join(' ') : '0s'
 }
 
 function AppearancePage({

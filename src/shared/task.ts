@@ -19,11 +19,12 @@ export interface Task {
   position: number
   createdAt: string
   updatedAt: string
+  completedAt: string | null
   description: string
   startAt: string | null
   dueAt: string | null
-  estimatedMinutes: number | null
-  priority: TaskPriority
+  estimatedSeconds: number | null
+  priority: TaskPriority | null
 }
 
 export interface CreateTaskInput {
@@ -35,6 +36,6 @@ export interface UpdateTaskInput {
   description?: string
   startAt?: string | null
   dueAt?: string | null
-  estimatedMinutes?: number | null
-  priority?: TaskPriority
+  estimatedSeconds?: number | null
+  priority?: TaskPriority | null
 }

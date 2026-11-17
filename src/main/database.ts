@@ -42,6 +42,25 @@ const migrations: Migration[] = [
     ALTER TABLE tasks ADD COLUMN estimated_minutes INTEGER CHECK (estimated_minutes IS NULL OR estimated_minutes >= 0);
     ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'Normal'
       CHECK (priority IN ('Urgente', 'Alta', 'Normal', 'Baixa'));`
+  },
+  {
+    version: 4,
+    sql: `ALTER TABLE tasks ADD COLUMN estimated_seconds INTEGER
+      CHECK (estimated_seconds IS NULL OR estimated_seconds >= 0);
+    UPDATE tasks SET estimated_seconds = estimated_minutes * 60
+      WHERE estimated_minutes IS NOT NULL AND estimated_minutes <= 150119987579016;`
+  },
+  {
+    version: 5,
+    sql: `ALTER TABLE tasks RENAME COLUMN priority TO priority_legacy;
+    ALTER TABLE tasks ADD COLUMN priority TEXT
+      CHECK (priority IS NULL OR priority IN ('Urgente', 'Alta', 'Normal', 'Baixa'));
+    UPDATE tasks SET priority = priority_legacy;`
+  },
+  {
+    version: 6,
+    sql: `ALTER TABLE tasks ADD COLUMN completed_at TEXT;
+    UPDATE tasks SET completed_at = updated_at WHERE status = 'Concluída';`
   }
 ]
 
@@ -134,8 +153,9 @@ export function listTasks(): Task[] {
   return getDatabase()
     .prepare(
       `SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
+              completed_at AS completedAt,
               description, start_at AS startAt, due_at AS dueAt,
-              estimated_minutes AS estimatedMinutes, priority
+              estimated_seconds AS estimatedSeconds, priority
        FROM tasks ORDER BY position ASC, created_at ASC, id ASC`
     )
     .all() as unknown as Task[]
@@ -157,11 +177,12 @@ export function createTask(input: CreateTaskInput): Task {
     position,
     createdAt: now,
     updatedAt: now,
+    completedAt: null,
     description: '',
     startAt: null,
     dueAt: null,
-    estimatedMinutes: null,
-    priority: 'Normal'
+    estimatedSeconds: null,
+    priority: null
   }
   connection
     .prepare(
@@ -180,22 +201,29 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
     input.description === undefined
       ? currentTask.description
       : validateDescription(input.description)
-  const startAt =
+  let startAt =
     input.startAt === undefined ? currentTask.startAt : validateDate(input.startAt, 'início')
-  const dueAt = input.dueAt === undefined ? currentTask.dueAt : validateDate(input.dueAt, 'prazo')
-  const estimatedMinutes =
-    input.estimatedMinutes === undefined
-      ? currentTask.estimatedMinutes
-      : validateEstimatedMinutes(input.estimatedMinutes)
+  let dueAt = input.dueAt === undefined ? currentTask.dueAt : validateDate(input.dueAt, 'prazo')
+  if (startAt && dueAt && startAt > dueAt) {
+    if (input.dueAt !== undefined && input.startAt === undefined) {
+      startAt = null
+    } else {
+      dueAt = null
+    }
+  }
+  const estimatedSeconds =
+    input.estimatedSeconds === undefined
+      ? currentTask.estimatedSeconds
+      : validateEstimatedSeconds(input.estimatedSeconds)
   const priority =
     input.priority === undefined ? currentTask.priority : validatePriority(input.priority)
   const updatedAt = new Date().toISOString()
   const result = getDatabase()
     .prepare(
       `UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?,
-       estimated_minutes = ?, priority = ?, updated_at = ? WHERE id = ?`
+       estimated_seconds = ?, priority = ?, updated_at = ? WHERE id = ?`
     )
-    .run(title, description, startAt, dueAt, estimatedMinutes, priority, updatedAt, id)
+    .run(title, description, startAt, dueAt, estimatedSeconds, priority, updatedAt, id)
   if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
   return getTask(id)
 }
@@ -237,9 +265,11 @@ export function deleteTask(id: string): boolean {
 
 function updateStatus(id: string, status: TaskStatus): Task {
   validateTaskId(id)
+  const updatedAt = new Date().toISOString()
+  const completedAt = status === 'Concluída' ? updatedAt : null
   const result = getDatabase()
-    .prepare('UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?')
-    .run(status, new Date().toISOString(), id)
+    .prepare('UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?')
+    .run(status, completedAt, updatedAt, id)
   if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
   return getTask(id)
 }
@@ -248,8 +278,9 @@ function getTask(id: string): Task {
   const task = getDatabase()
     .prepare(
       `SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
+         completed_at AS completedAt,
          description, start_at AS startAt, due_at AS dueAt,
-         estimated_minutes AS estimatedMinutes, priority
+         estimated_seconds AS estimatedSeconds, priority
        FROM tasks WHERE id = ?`
     )
     .get(id) as Task | undefined
@@ -267,7 +298,8 @@ function validateTaskTitle(title: unknown): string {
 
 function validateDescription(description: unknown): string {
   if (typeof description !== 'string') throw new Error('A descrição deve ser um texto.')
-  if (description.length > 10000) throw new Error('A descrição pode ter no máximo 10.000 caracteres.')
+  if (description.length > 10000)
+    throw new Error('A descrição pode ter no máximo 10.000 caracteres.')
   return description
 }
 
@@ -279,16 +311,22 @@ function validateDate(value: unknown, label: string): string | null {
   return date.toISOString()
 }
 
-function validateEstimatedMinutes(value: unknown): number | null {
+function validateEstimatedSeconds(value: unknown): number | null {
   if (value === null) return null
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw new Error('A estimativa deve ser informada em horas e minutos válidos.')
+    throw new Error('A estimativa de duração é inválida.')
   }
   return value
 }
 
-function validatePriority(priority: unknown): TaskPriority {
-  if (priority !== 'Urgente' && priority !== 'Alta' && priority !== 'Normal' && priority !== 'Baixa') {
+function validatePriority(priority: unknown): TaskPriority | null {
+  if (priority === null) return null
+  if (
+    priority !== 'Urgente' &&
+    priority !== 'Alta' &&
+    priority !== 'Normal' &&
+    priority !== 'Baixa'
+  ) {
     throw new Error('A prioridade selecionada é inválida.')
   }
   return priority
