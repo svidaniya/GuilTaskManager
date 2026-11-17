@@ -15,6 +15,9 @@ import {
   removeSetting,
   reopenTask,
   setTaskStatus,
+  listTaskStatuses,
+  saveTaskStatus,
+  deleteTaskStatus,
   updateTask,
   writeSetting
 } from './database'
@@ -35,6 +38,9 @@ function registerPersistenceHandlers(): void {
 }
 
 function registerTaskHandlers(): void {
+  ipcMain.handle('statuses:list', () => handleStorageOperation(listTaskStatuses))
+  ipcMain.handle('statuses:save', (_event, input: unknown, previous: unknown) => handleStorageOperation(() => saveTaskStatus(input as import('../shared/task').TaskStatusInput, previous as string | undefined)))
+  ipcMain.handle('statuses:delete', (_event, name: unknown, replacement: unknown) => handleStorageOperation(() => deleteTaskStatus(name as string, replacement as string)))
   ipcMain.handle('tasks:list', () => handleStorageOperation(listTasks))
   ipcMain.handle('tasks:create', (_event, input: unknown) =>
     handleStorageOperation(() => createTask(input as CreateTaskInput))

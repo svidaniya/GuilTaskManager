@@ -8,6 +8,8 @@ import type {
   Task,
   TaskPriority,
   TaskStatus,
+  TaskStatusDefinition,
+  TaskStatusInput,
   UpdateTaskInput
 } from '../shared/task'
 
@@ -61,6 +63,36 @@ const migrations: Migration[] = [
     version: 6,
     sql: `ALTER TABLE tasks ADD COLUMN completed_at TEXT;
     UPDATE tasks SET completed_at = updated_at WHERE status = 'Concluída';`
+  },
+  {
+    version: 7,
+    sql: `CREATE TABLE task_statuses (
+      name TEXT PRIMARY KEY NOT NULL, color TEXT NOT NULL, position INTEGER NOT NULL,
+      is_initial INTEGER NOT NULL DEFAULT 0, is_completed INTEGER NOT NULL DEFAULT 0,
+      is_cancelled INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO task_statuses VALUES
+      ('Pendente', '#8d909b', 0, 1, 0, 0), ('Em andamento', '#8b7cf6', 1, 0, 0, 0),
+      ('Pausada', '#e1b345', 2, 0, 0, 0), ('Concluída', '#57c58b', 3, 0, 1, 0),
+      ('Cancelada', '#858a99', 4, 0, 0, 1);
+    DROP INDEX IF EXISTS idx_tasks_position;
+    ALTER TABLE tasks RENAME TO tasks_legacy;
+    CREATE TABLE tasks (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL CHECK(length(trim(title))>0),
+      status TEXT NOT NULL, position INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '', start_at TEXT, due_at TEXT,
+      estimated_minutes INTEGER CHECK(estimated_minutes IS NULL OR estimated_minutes>=0),
+      priority_legacy TEXT NOT NULL DEFAULT 'Normal' CHECK(priority_legacy IN ('Urgente','Alta','Normal','Baixa')),
+      estimated_seconds INTEGER CHECK(estimated_seconds IS NULL OR estimated_seconds>=0),
+      priority TEXT CHECK(priority IS NULL OR priority IN ('Urgente','Alta','Normal','Baixa')), completed_at TEXT);
+    INSERT INTO tasks SELECT id,title,status,position,created_at,updated_at,description,start_at,due_at,
+      estimated_minutes,priority_legacy,estimated_seconds,priority,completed_at FROM tasks_legacy;
+    DROP TABLE tasks_legacy;
+    CREATE INDEX idx_tasks_position ON tasks(position,created_at);`
+  },
+  {
+    version: 8,
+    sql: `UPDATE task_statuses SET color = '#858a99'
+      WHERE name = 'Cancelada' AND color = '#dd7373';`
   }
 ]
 
@@ -161,6 +193,63 @@ export function listTasks(): Task[] {
     .all() as unknown as Task[]
 }
 
+export function listTaskStatuses(): TaskStatusDefinition[] {
+  return getDatabase().prepare(`SELECT name, color, position, is_initial AS isInitial,
+    is_completed AS isCompleted, is_cancelled AS isCancelled FROM task_statuses ORDER BY position`)
+    .all().map((row) => ({ ...row, isInitial: Boolean(row.isInitial), isCompleted: Boolean(row.isCompleted), isCancelled: Boolean(row.isCancelled) })) as TaskStatusDefinition[]
+}
+
+export function saveTaskStatus(input: TaskStatusInput, previousName?: string): TaskStatusDefinition[] {
+  const name = typeof input?.name === 'string' ? input.name.trim() : ''
+  const color = typeof input?.color === 'string' ? input.color : ''
+  if (!name || name.length > 40) throw new Error('O status deve ter entre 1 e 40 caracteres.')
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error('Selecione uma cor válida.')
+  const db = getDatabase()
+  const current = listTaskStatuses()
+  const old = previousName ? current.find((status) => status.name === previousName) : undefined
+  if (previousName && !old) throw new Error('O status não foi encontrado.')
+  if (name !== previousName && current.some((status) => status.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('Já existe um status com esse nome.')
+  const position = Number.isInteger(input.position) ? Math.max(0, Math.min(input.position!, current.length)) : old?.position ?? current.length
+  const initial = input.isInitial ?? old?.isInitial ?? false
+  const completed = input.isCompleted ?? old?.isCompleted ?? false
+  const cancelled = input.isCancelled ?? old?.isCancelled ?? false
+  if ([initial, completed, cancelled].filter(Boolean).length > 1) throw new Error('Um status só pode ter uma função especial.')
+  if (!initial && old?.isInitial && !current.some((item) => item.name !== old.name && item.isInitial)) throw new Error('Defina outro status inicial antes de remover essa função.')
+  if (!completed && old?.isCompleted && !current.some((item) => item.name !== old.name && item.isCompleted)) throw new Error('Defina outro status de conclusão antes de remover essa função.')
+  if (!cancelled && old?.isCancelled && !current.some((item) => item.name !== old.name && item.isCancelled)) throw new Error('Defina outro status de cancelamento antes de remover essa função.')
+  if (old && old.name !== name) {
+    db.prepare('UPDATE tasks SET status=? WHERE status=?').run(name, old.name)
+    db.prepare('DELETE FROM task_statuses WHERE name=?').run(old.name)
+  }
+  db.prepare(`INSERT INTO task_statuses(name,color,position,is_initial,is_completed,is_cancelled) VALUES(?,?,?,?,?,?)
+    ON CONFLICT(name) DO UPDATE SET color=excluded.color,position=excluded.position,is_initial=excluded.is_initial,
+    is_completed=excluded.is_completed,is_cancelled=excluded.is_cancelled`).run(name,color,position,+initial,+completed,+cancelled)
+  if (initial) db.prepare('UPDATE task_statuses SET is_initial=0 WHERE name<>?').run(name)
+  if (completed) db.prepare('UPDATE task_statuses SET is_completed=0 WHERE name<>?').run(name)
+  if (cancelled) db.prepare('UPDATE task_statuses SET is_cancelled=0 WHERE name<>?').run(name)
+  const ordered = listTaskStatuses().filter((status) => status.name !== name)
+  ordered.splice(Math.min(position, ordered.length), 0, listTaskStatuses().find((status) => status.name === name)!)
+  const updatePosition = db.prepare('UPDATE task_statuses SET position=? WHERE name=?')
+  ordered.forEach((status, index) => updatePosition.run(index, status.name))
+  return listTaskStatuses()
+}
+
+export function deleteTaskStatus(name: string, replacement: string): TaskStatusDefinition[] {
+  const db = getDatabase()
+  const status = listTaskStatuses().find((item) => item.name === name)
+  if (!status) throw new Error('O status não foi encontrado.')
+  if (name === replacement || !listTaskStatuses().some((item) => item.name === replacement)) throw new Error('Escolha outro status existente para receber as tarefas.')
+  if (status.isInitial || status.isCompleted || status.isCancelled) throw new Error('Defina outra função especial antes de excluir este status.')
+  db.exec('BEGIN')
+  try {
+    db.prepare('UPDATE tasks SET status=? WHERE status=?').run(replacement, name)
+    db.prepare('DELETE FROM task_statuses WHERE name=?').run(name)
+    db.prepare('UPDATE task_statuses SET position=position-1 WHERE position>?').run(status.position)
+    db.exec('COMMIT')
+  } catch (error) { db.exec('ROLLBACK'); throw error }
+  return listTaskStatuses()
+}
+
 export function createTask(input: CreateTaskInput): Task {
   const title = validateTaskTitle(input?.title)
   const connection = getDatabase()
@@ -173,7 +262,7 @@ export function createTask(input: CreateTaskInput): Task {
   const task: Task = {
     id: randomUUID(),
     title,
-    status: 'Pendente',
+    status: listTaskStatuses().find((item) => item.isInitial)?.name ?? 'Pendente',
     position,
     createdAt: now,
     updatedAt: now,
@@ -230,32 +319,29 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
 
 export function setTaskStatus(id: string, status: TaskStatus): Task {
   validateTaskId(id)
-  if (!['Pendente', 'Em andamento', 'Pausada'].includes(status)) {
-    throw new Error('Use a ação específica para concluir, reabrir ou cancelar a tarefa.')
-  }
-  const currentTask = getTask(id)
-  if (currentTask.status === 'Concluída' || currentTask.status === 'Cancelada') {
-    throw new Error('Reabra a tarefa antes de alterar seu status.')
-  }
+  if (!listTaskStatuses().some((item) => item.name === status)) throw new Error('O status selecionado não existe.')
   return updateStatus(id, status)
 }
 
 export function completeTask(id: string): Task {
   validateTaskId(id)
-  if (getTask(id).status === 'Cancelada') {
-    throw new Error('Reabra a tarefa cancelada antes de concluí-la.')
-  }
-  return updateStatus(id, 'Concluída')
+  const status = listTaskStatuses().find((item) => item.isCompleted)
+  if (!status) throw new Error('Defina um status de conclusão nas configurações.')
+  return updateStatus(id, status.name)
 }
 
 export function reopenTask(id: string): Task {
   validateTaskId(id)
-  return updateStatus(id, 'Pendente')
+  const status = listTaskStatuses().find((item) => item.isInitial)
+  if (!status) throw new Error('Defina o status inicial nas configurações.')
+  return updateStatus(id, status.name)
 }
 
 export function cancelTask(id: string): Task {
   validateTaskId(id)
-  return updateStatus(id, 'Cancelada')
+  const status = listTaskStatuses().find((item) => item.isCancelled)
+  if (!status) throw new Error('Defina um status de cancelamento nas configurações.')
+  return updateStatus(id, status.name)
 }
 
 export function deleteTask(id: string): boolean {
@@ -266,7 +352,7 @@ export function deleteTask(id: string): boolean {
 function updateStatus(id: string, status: TaskStatus): Task {
   validateTaskId(id)
   const updatedAt = new Date().toISOString()
-  const completedAt = status === 'Concluída' ? updatedAt : null
+  const completedAt = listTaskStatuses().find((item) => item.name === status)?.isCompleted ? updatedAt : null
   const result = getDatabase()
     .prepare('UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?')
     .run(status, completedAt, updatedAt, id)

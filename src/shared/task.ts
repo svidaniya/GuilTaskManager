@@ -1,12 +1,22 @@
-export const taskStatuses = [
-  'Pendente',
-  'Em andamento',
-  'Pausada',
-  'Concluída',
-  'Cancelada'
-] as const
+export type TaskStatus = string
 
-export type TaskStatus = (typeof taskStatuses)[number]
+export interface TaskStatusDefinition {
+  name: string
+  color: string
+  position: number
+  isInitial: boolean
+  isCompleted: boolean
+  isCancelled: boolean
+}
+
+export interface TaskStatusInput {
+  name: string
+  color: string
+  position?: number
+  isInitial?: boolean
+  isCompleted?: boolean
+  isCancelled?: boolean
+}
 
 export const taskPriorities = ['Urgente', 'Alta', 'Normal', 'Baixa'] as const
 

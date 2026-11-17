@@ -17,7 +17,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import type { Task, TaskPriority, TaskStatus, UpdateTaskInput } from '../../shared/task'
+import type { Task, TaskPriority, TaskStatus, UpdateTaskInput, TaskStatusDefinition } from '../../shared/task'
 
 type Section = 'home' | 'appearance'
 type Theme = 'dark' | 'light'
@@ -193,6 +193,11 @@ function TaskWorkspace(): React.JSX.Element {
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
+  const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
+
+  useEffect(() => {
+    window.api.statuses.list().then(setStatuses).catch(() => setStatuses([]))
+  }, [])
 
   useEffect(() => {
     const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000)
@@ -321,6 +326,7 @@ function TaskWorkspace(): React.JSX.Element {
               onUpdate={(operation) => updateTask(task, operation)}
               onDelete={() => void removeTask(task)}
               onOpenDetails={() => setSelectedTask(task)}
+              statuses={statuses}
             />
           ))
         )}
@@ -348,19 +354,22 @@ function TaskRow({
   currentTime,
   onUpdate,
   onDelete,
-  onOpenDetails
+  onOpenDetails,
+  statuses
 }: {
   task: Task
   currentTime: number
   onUpdate: (operation: () => Promise<Task>) => Promise<boolean>
   onDelete: () => void
   onOpenDetails: () => void
+  statuses: TaskStatusDefinition[]
 }): React.JSX.Element {
-  const isClosed = task.status === 'Concluída' || task.status === 'Cancelada'
+  const statusDefinition = statuses.find((item) => item.name === task.status)
+  const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
   const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
   const completedLate = Boolean(
-    task.status === 'Concluída' &&
+    statusDefinition?.isCompleted &&
     task.completedAt &&
     dueTime < new Date(task.completedAt).getTime()
   )
@@ -371,10 +380,10 @@ function TaskRow({
 
   return (
     <article
-      className={`task-row${isClosed ? ' task-row-closed' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
+      className={`task-row${isClosed ? ' task-row-closed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
     >
       <>
-        <StatusPicker status={task.status} onChange={changeStatus} />
+        <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
         <div className="task-row-copy">
           <span className="task-title">{task.title}</span>
           <div className="task-row-subtitle">
@@ -465,76 +474,32 @@ function TaskRow({
 
 function StatusPicker({
   status,
+  statuses,
   onChange
 }: {
   status: TaskStatus
+  statuses: TaskStatusDefinition[]
   onChange: (status: TaskStatus) => void
 }): React.JSX.Element {
   const pickerRef = useRef<HTMLDetailsElement>(null)
   useDismissDetailsOnOutsideClick(pickerRef)
-  const statusClass = `status-${status.toLowerCase().replaceAll(' ', '-')}`
-  if (status === 'Concluída' || status === 'Cancelada') {
-    return (
-      <span
-        className={`status-dot-only ${statusClass}`}
-        role="img"
-        aria-label={status}
-        title={status}
-      >
-        <i />
-      </span>
-    )
-  }
+  const definition = statuses.find((item) => item.name === status)
+  const colorStyle = { '--status-color': definition?.color ?? '#8d909b' } as React.CSSProperties
 
   return (
     <details ref={pickerRef} className="status-picker">
       <summary
-        className={`status-dot-trigger ${statusClass}`}
+        className={`status-dot-trigger${definition?.isCancelled ? ' status-cancelled' : ''}`}
+        style={colorStyle}
         aria-label={`Status: ${status}`}
         title={`Status: ${status}`}
       >
         <i />
       </summary>
       <div className="status-menu" role="menu">
-        <p>Não iniciado</p>
-        <StatusMenuItem status="Pendente" selected={status === 'Pendente'} onChange={onChange} />
-        <p>Ativo</p>
-        <StatusMenuItem
-          status="Em andamento"
-          selected={status === 'Em andamento'}
-          onChange={onChange}
-        />
-        <StatusMenuItem status="Pausada" selected={status === 'Pausada'} onChange={onChange} />
+        {statuses.map((item) => <button key={item.name} className={`status-menu-item${status === item.name ? ' selected' : ''}${item.isCancelled ? ' status-cancelled' : ''}`} type="button" role="menuitemradio" aria-checked={status === item.name} style={{ '--status-color': item.color } as React.CSSProperties} onClick={(event) => { onChange(item.name); event.currentTarget.closest('details')?.removeAttribute('open') }}><i /><span>{item.name}</span>{status === item.name && <Check size={14} />}</button>)}
       </div>
     </details>
-  )
-}
-
-function StatusMenuItem({
-  status,
-  selected,
-  onChange
-}: {
-  status: TaskStatus
-  selected: boolean
-  onChange: (status: TaskStatus) => void
-}): React.JSX.Element {
-  const statusClass = `status-${status.toLowerCase().replaceAll(' ', '-')}`
-  return (
-    <button
-      className={`status-menu-item ${statusClass}${selected ? ' selected' : ''}`}
-      type="button"
-      role="menuitemradio"
-      aria-checked={selected}
-      onClick={(event) => {
-        onChange(status)
-        event.currentTarget.closest('details')?.removeAttribute('open')
-      }}
-    >
-      <i />
-      <span>{status}</span>
-      {selected && <Check size={14} />}
-    </button>
   )
 }
 
@@ -983,8 +948,40 @@ function AppearancePage({
             : 'Sua preferência é salva neste dispositivo.'}
         </p>
       </div>
+      <StatusSettings />
     </section>
   )
+}
+
+function StatusSettings(): React.JSX.Element {
+  const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
+  const [name, setName] = useState('')
+  const [color, setColor] = useState('#8b7cf6')
+  const [error, setError] = useState('')
+  useEffect(() => { window.api.statuses.list().then(setStatuses).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar status.')) }, [])
+  async function save(input: { name: string; color: string; position?: number; isInitial?: boolean; isCompleted?: boolean; isCancelled?: boolean }, previous?: string): Promise<void> {
+    try { setStatuses(await window.api.statuses.save(input, previous)); setError('') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar o status.') }
+  }
+  async function remove(item: TaskStatusDefinition): Promise<void> {
+    const replacement = statuses.find((other) => other.name !== item.name)?.name
+    if (!replacement) return
+    if (!window.confirm(`Excluir o status “${item.name}”? As tarefas associadas serão mantidas e movidas para “${replacement}”.`)) return
+    try { setStatuses(await window.api.statuses.delete(item.name, replacement)); setError('') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível excluir o status.') }
+  }
+  return <div className="settings-card status-settings">
+    <div className="setting-heading"><div className="setting-icon"><Layers3 size={17}/></div><div><h2>Status das tarefas</h2><p>Personalize nomes, cores, ordem e as funções especiais.</p></div></div>
+    {statuses.map((item, index) => <div className="status-setting-row" key={item.name}>
+      <input aria-label={`Nome do status ${item.name}`} maxLength={40} defaultValue={item.name} onBlur={(e) => { if (e.target.value.trim() !== item.name) void save({ ...item, name: e.target.value.trim() }, item.name) }}/>
+      <input aria-label={`Cor de ${item.name}`} type="color" value={item.color} onChange={(e) => void save({ ...item, color: e.target.value }, item.name)}/>
+      <select aria-label={`Função de ${item.name}`} value={item.isInitial ? 'initial' : item.isCompleted ? 'completed' : item.isCancelled ? 'cancelled' : 'normal'} onChange={(e) => void save({ ...item, isInitial: e.target.value === 'initial', isCompleted: e.target.value === 'completed', isCancelled: e.target.value === 'cancelled' }, item.name)}><option value="normal">Normal</option><option value="initial">Inicial</option><option value="completed">Conclusão</option><option value="cancelled">Cancelamento</option></select>
+      <button type="button" aria-label={`Mover ${item.name} para cima`} disabled={index === 0} onClick={() => void save({ ...item, position: index - 1 }, item.name)}>↑</button><button type="button" aria-label={`Mover ${item.name} para baixo`} disabled={index === statuses.length - 1} onClick={() => void save({ ...item, position: index + 1 }, item.name)}>↓</button>
+      <button type="button" aria-label={`Excluir status ${item.name}`} disabled={item.isInitial || item.isCompleted || item.isCancelled} onClick={() => void remove(item)}><Trash2 size={14}/></button>
+    </div>)}
+    <form className="status-create-row" onSubmit={(e) => { e.preventDefault(); void save({ name, color, position: statuses.length }).then(() => setName('')) }}><input aria-label="Nome do novo status" placeholder="Novo status" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required/><input aria-label="Cor do novo status" type="color" value={color} onChange={(e) => setColor(e.target.value)}/><button className="dialog-save" type="submit"><CirclePlus size={14}/> Adicionar</button></form>
+    {error && <p className="task-error" role="alert">{error}</p>}
+  </div>
 }
 
 function ThemeOption({

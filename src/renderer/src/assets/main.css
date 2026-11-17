@@ -523,6 +523,14 @@ button:focus-visible {
   border-radius: 10px;
   background: var(--surface);
 }
+.status-settings { margin-top: 16px; }
+.status-setting-row, .status-create-row { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+.status-setting-row input:not([type=color]), .status-create-row input:not([type=color]) { min-width: 0; flex: 1; }
+.status-setting-row input, .status-setting-row select, .status-create-row input { height: 30px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; color: var(--foreground); background: var(--background); font: inherit; font-size: 11px; }
+.status-setting-row input[type=color], .status-create-row input[type=color] { width: 34px; padding: 3px; }
+.status-setting-row button { display:grid; width:28px; height:28px; place-items:center; border:1px solid var(--border); border-radius:6px; color:var(--muted); background:var(--surface); cursor:pointer; }
+.status-setting-row button:disabled { opacity:.4; cursor:not-allowed; }
+.status-create-row .dialog-save { display:flex; align-items:center; gap:5px; height:30px; }
 .setting-heading {
   display: flex;
   align-items: center;
@@ -887,6 +895,33 @@ button:focus-visible {
 }
 .status-menu-item > svg {
   color: var(--status-color);
+}
+.status-cancelled i {
+  width: 12px;
+  height: 2px;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+}
+.status-dot-trigger.status-cancelled {
+  width: 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.status-dot-trigger.status-cancelled i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.task-row-cancelled {
+  background: color-mix(in srgb, var(--surface) 38%, transparent);
+}
+.task-row-cancelled .task-row-copy,
+.task-row-cancelled .task-actions {
+  opacity: 0.58;
 }
 .task-row-copy {
   display: grid;
