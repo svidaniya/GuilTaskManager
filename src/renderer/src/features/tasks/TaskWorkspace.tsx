@@ -1,11 +1,12 @@
 ﻿import { useEffect, useState } from 'react'
-import { Check, CirclePlus } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, Check, CirclePlus } from 'lucide-react'
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
-import { Button, Input } from '../../components/ui'
+import { Button, Input, SelectPicker } from '../../components/ui'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
 import { TaskFilters } from './TaskFilters'
 import { EMPTY_TASK_FILTERS, filterTasks, type TaskFiltersState } from './filterTasks'
 import { TaskRow } from './TaskRow'
+import { DEFAULT_TASK_ORGANIZATION, groupTasksByStatus, readTaskOrganization, sortTasks, TASK_ORGANIZATION_STORAGE_KEY, type TaskOrganization } from './organizeTasks'
 
 export function TaskWorkspace({
   onOpenAppearance
@@ -23,7 +24,10 @@ export function TaskWorkspace({
   const [tracker, setTracker] = useState<TimeTrackerState>({ active: null, totals: {} })
   const [trackerBusy, setTrackerBusy] = useState(false)
   const [filters, setFilters] = useState<TaskFiltersState>({ ...EMPTY_TASK_FILTERS })
+  const [organization, setOrganization] = useState<TaskOrganization>(readTaskOrganization)
   const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
+  const organizedTasks = sortTasks(filteredTasks, organization, tracker, currentTime)
+  const taskGroups = organization.groupByStatus ? groupTasksByStatus(organizedTasks, statuses) : []
   const hasFilters = Boolean(
     filters.query.trim() ||
     filters.statuses.length ||
@@ -37,6 +41,10 @@ export function TaskWorkspace({
     filters.trackedMin.trim() ||
     filters.trackedMax.trim()
   )
+
+  useEffect(() => {
+    try { localStorage.setItem(TASK_ORGANIZATION_STORAGE_KEY, JSON.stringify(organization)) } catch { /* preferencia local opcional */ }
+  }, [organization])
 
   useEffect(() => {
     window.api.statuses
@@ -157,6 +165,23 @@ export function TaskWorkspace({
     }
   }
 
+  function renderTaskRow(task: Task): React.JSX.Element {
+    return <TaskRow
+      key={task.id}
+      task={task}
+      currentTime={currentTime}
+      onUpdate={(operation) => updateTask(task, operation)}
+      onDelete={() => void removeTask(task)}
+      onOpenDetails={() => setSelectedTask(task)}
+      statuses={statuses}
+      trackerActive={tracker.active?.taskId === task.id}
+      trackerStartedAt={tracker.active?.taskId === task.id ? tracker.active.startedAt : null}
+      trackedSeconds={tracker.totals[task.id] ?? 0}
+      onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
+      trackerDisabled={trackerBusy}
+    />
+  }
+
   return (
     <div className="task-workspace">
       <div className="section-caption-row task-section-heading">
@@ -167,6 +192,29 @@ export function TaskWorkspace({
               ? `${filteredTasks.length} de ${tasks.length} tarefas`
               : `${tasks.length} ${tasks.length === 1 ? 'tarefa' : 'tarefas'}`}
           </p>
+        </div>
+        <div className="task-organization" aria-label="Ordenação e agrupamento">
+          <SelectPicker
+            label="Ordenar por"
+            value={organization.field}
+            options={[
+              { value: 'title', label: 'Título' }, { value: 'priority', label: 'Prioridade' },
+              { value: 'startAt', label: 'Data de início' }, { value: 'dueAt', label: 'Data de conclusão' },
+              { value: 'estimatedSeconds', label: 'Estimativa' }, { value: 'tracked', label: 'Tempo gasto' },
+              { value: 'createdAt', label: 'Criação' }
+            ]}
+            onChange={(field) => setOrganization((current) => ({ ...current, field: field as TaskOrganization['field'] }))}
+          />
+          <Button variant="ghost" className="task-sort-direction" type="button" aria-label={organization.direction === 'asc' ? 'Ordenação crescente' : 'Ordenação decrescente'} title={organization.direction === 'asc' ? 'Crescente' : 'Decrescente'} onClick={() => setOrganization((current) => ({ ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' }))}>
+            {organization.direction === 'asc' ? <ArrowUpWideNarrow size={15} /> : <ArrowDownWideNarrow size={15} />}
+          </Button>
+          <SelectPicker
+            label="Agrupar tarefas"
+            value={organization.groupByStatus ? 'status' : 'none'}
+            options={[{ value: 'none', label: 'Sem agrupamento' }, { value: 'status', label: 'Status' }]}
+            onChange={(value) => setOrganization((current) => ({ ...current, groupByStatus: value === 'status' }))}
+          />
+          {(organization.field !== DEFAULT_TASK_ORGANIZATION.field || organization.direction !== DEFAULT_TASK_ORGANIZATION.direction || organization.groupByStatus) && <Button variant="ghost" className="task-organization-reset" type="button" onClick={() => setOrganization({ ...DEFAULT_TASK_ORGANIZATION })}>Redefinir</Button>}
         </div>
       </div>
 
@@ -226,24 +274,12 @@ export function TaskWorkspace({
             </Button>
           </div>
         ) : (
-          filteredTasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              currentTime={currentTime}
-              onUpdate={(operation) => updateTask(task, operation)}
-              onDelete={() => void removeTask(task)}
-              onOpenDetails={() => setSelectedTask(task)}
-              statuses={statuses}
-              trackerActive={tracker.active?.taskId === task.id}
-              trackerStartedAt={
-                tracker.active?.taskId === task.id ? tracker.active.startedAt : null
-              }
-              trackedSeconds={tracker.totals[task.id] ?? 0}
-              onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
-              trackerDisabled={trackerBusy}
-            />
-          ))
+          organization.groupByStatus ? taskGroups.map((group) => (
+            <section className="task-status-group" key={group.name} aria-label={`Status ${group.name}`}>
+              <h3 className="task-status-group-heading"><span>{group.name}</span><span className="task-status-group-count">{group.tasks.length}</span></h3>
+              {group.tasks.map((task) => renderTaskRow(task))}
+            </section>
+          )) : organizedTasks.map((task) => renderTaskRow(task))
         )}
       </div>
       {selectedTask && (

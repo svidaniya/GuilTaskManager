@@ -1110,6 +1110,30 @@ button:focus-visible {
   display: grid;
   margin-top: 10px;
 }
+.task-organization {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-organization .ui-select-trigger { min-width: 112px; }
+.task-sort-direction { width: 32px; min-width: 32px; height: 32px; padding: 0; }
+.task-organization-reset { min-height: 32px; padding: 0 8px; color: var(--muted); font-size: 10px; }
+.task-status-group { display: grid; }
+.task-status-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 5px;
+  padding: 0 2px 7px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 590;
+}
+.task-status-group-count { color: var(--muted); font-size: 10px; font-weight: 500; }
+.task-organization .ui-select-trigger:focus-visible,
+.task-sort-direction:focus-visible,
+.task-organization-reset:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .task-list-message {
   padding: 17px 4px;
   color: var(--muted);
