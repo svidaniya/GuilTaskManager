@@ -1,0 +1,481 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, Search, X } from 'lucide-react'
+import type { CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { Tag } from '../../../shared/task'
+
+export function Button({
+  variant = 'secondary',
+  className = '',
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive'
+}): React.JSX.Element {
+  return (
+    <button className={`ui-button ui-button-${variant} ${className}`} {...props}>
+      {children}
+    </button>
+  )
+}
+
+export function Input(props: InputHTMLAttributes<HTMLInputElement>): React.JSX.Element {
+  return <input {...props} className={`ui-input ${props.className ?? ''}`} />
+}
+
+export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>): React.JSX.Element {
+  return <textarea {...props} className={`ui-textarea ${props.className ?? ''}`} />
+}
+
+export function SelectPicker({
+  value,
+  options,
+  label,
+  onChange
+}: {
+  value: string
+  options: { value: string; label: string }[]
+  label: string
+  onChange: (value: string) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismissPopover(ref, () => setOpen(false))
+  const selected = options.find((option) => option.value === value)?.label ?? value
+  return (
+    <div className="ui-select" ref={ref}>
+      <button
+        className="ui-select-trigger"
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span>{selected}</span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="ui-select-menu" role="listbox" aria-label={label}>
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="option"
+              aria-selected={option.value === value}
+              className={`ui-select-option${option.value === value ? ' selected' : ''}`}
+              onClick={() => {
+                onChange(option.value)
+                setOpen(false)
+              }}
+            >
+              <span>{option.label}</span>
+              {option.value === value && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const palette = [
+  '#8b7cf6',
+  '#5a9ee8',
+  '#42b8a0',
+  '#57a66c',
+  '#d19b45',
+  '#e07878',
+  '#ce72ad',
+  '#9b83bd',
+  '#8892a3',
+  '#d5d9e2'
+]
+
+export function ColorPicker({
+  value,
+  label,
+  onChange
+}: {
+  value: string
+  label: string
+  onChange: (color: string) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState(value)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismissPopover(ref, () => setOpen(false))
+  function commit(next: string): void {
+    setDraft(next)
+    if (/^#[0-9a-f]{6}$/i.test(next)) onChange(next.toLowerCase())
+  }
+  return (
+    <div className="ui-color-picker" ref={ref}>
+      <button
+        type="button"
+        className="ui-color-trigger"
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        onClick={() => {
+          setDraft(value)
+          setOpen(!open)
+        }}
+      >
+        <i style={{ backgroundColor: value }} />
+        <ChevronDown size={12} />
+      </button>
+      {open && (
+        <div className="ui-color-popover">
+          <span className="ui-popover-label">Cor</span>
+          <div className="ui-color-swatches">
+            {palette.map((color) => (
+              <button
+                key={color}
+                type="button"
+                className={`ui-color-swatch${color === value ? ' selected' : ''}`}
+                style={{ backgroundColor: color }}
+                aria-label={color}
+                aria-pressed={color === value}
+                onClick={() => commit(color)}
+              />
+            ))}
+          </div>
+          <label className="ui-color-hex">
+            <span>HEX</span>
+            <Input
+              value={draft}
+              maxLength={7}
+              onChange={(event) => setDraft(event.target.value)}
+              onBlur={() => commit(draft)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commit(draft)
+              }}
+            />
+          </label>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function TagMultiSelect({
+  tags,
+  value,
+  onChange
+}: {
+  tags: Tag[]
+  value: string[]
+  onChange: (ids: string[]) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
+  useDismissPopover(ref, () => setOpen(false))
+  const selectedTags = tags.filter((tag) => value.includes(tag.id))
+  const filtered = useMemo(
+    () =>
+      tags.filter((tag) => tag.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
+    [tags, query]
+  )
+  function toggle(id: string): void {
+    onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])
+  }
+  return (
+    <div className="ui-tag-select" ref={ref}>
+      <button
+        type="button"
+        className={`ui-tag-select-trigger${open ? ' open' : ''}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="ui-tag-selected-preview">
+          {selectedTags.length ? (
+            selectedTags.map((tag) => (
+              <span
+                className="ui-tag-chip"
+                style={{ '--tag-color': tag.color } as CSSProperties}
+                key={tag.id}
+              >
+                {tag.name}
+              </span>
+            ))
+          ) : (
+            <span className="ui-tag-placeholder">Adicionar tags...</span>
+          )}
+        </span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="ui-tag-popover" role="dialog" aria-label="Selecionar tags">
+          <label className="ui-tag-search">
+            <Search size={14} />
+            <input
+              autoFocus
+              value={query}
+              placeholder="Buscar tags"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <button type="button" aria-label="Fechar seletor" onClick={() => setOpen(false)}>
+              <X size={13} />
+            </button>
+          </label>
+          {selectedTags.length > 0 && (
+            <div className="ui-tag-selected-list" aria-label="Tags selecionadas">
+              {selectedTags.map((tag) => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  className="ui-tag-chip removable"
+                  style={{ '--tag-color': tag.color } as CSSProperties}
+                  onClick={() => toggle(tag.id)}
+                >
+                  {tag.name}
+                  <X size={11} />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="ui-tag-options" role="listbox" aria-multiselectable="true">
+            {filtered.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                role="option"
+                aria-selected={value.includes(tag.id)}
+                className="ui-tag-option"
+                onClick={() => toggle(tag.id)}
+              >
+                <span className="ui-tag-check">
+                  {value.includes(tag.id) && <Check size={12} />}
+                </span>
+                <span className="ui-tag-chip" style={{ '--tag-color': tag.color } as CSSProperties}>
+                  {tag.name}
+                </span>
+              </button>
+            ))}
+            {filtered.length === 0 && <p className="ui-tag-empty">Nenhuma tag encontrada.</p>}
+          </div>
+          <div className="ui-tag-footer">
+            {selectedTags.length} selecionada{selectedTags.length === 1 ? '' : 's'}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NumberStepper({
+  value,
+  min,
+  max,
+  label,
+  onChange
+}: {
+  value: number
+  min: number
+  max: number
+  label: string
+  onChange: (value: number) => void
+}): React.JSX.Element {
+  function set(raw: string): void {
+    if (!/^\d{0,2}$/.test(raw)) return
+    if (raw === '') return
+    onChange(Math.max(min, Math.min(max, Number(raw))))
+  }
+  const format = (number: number): string => String(number).padStart(2, '0')
+  return (
+    <div className="ui-number-stepper">
+      <button
+        type="button"
+        aria-label={`Diminuir ${label}`}
+        onClick={() => onChange((value - 1 + max + 1) % (max + 1))}
+      >
+        <Minus size={11} />
+      </button>
+      <input
+        aria-label={label}
+        inputMode="numeric"
+        value={format(value)}
+        onChange={(event) => set(event.target.value)}
+      />
+      <button
+        type="button"
+        aria-label={`Aumentar ${label}`}
+        onClick={() => onChange((value + 1) % (max + 1))}
+      >
+        <Plus size={11} />
+      </button>
+    </div>
+  )
+}
+
+export function DateTimePicker({
+  value,
+  label,
+  onChange
+}: {
+  value: string
+  label: string
+  onChange: (value: string) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [month, setMonth] = useState(() =>
+    value ? new Date(`${value.slice(0, 10)}T12:00:00`) : new Date()
+  )
+  const ref = useRef<HTMLDivElement>(null)
+  useDismissPopover(ref, () => setOpen(false))
+  const [datePart, timePart] = value ? value.split('T') : ['', '']
+  const [hour, minute] = (timePart || '09:00').split(':').map(Number)
+  const selected = datePart ? new Date(`${datePart}T12:00:00`) : null
+  const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const cells: (number | null)[] = [
+    ...Array(firstWeekday).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, index) => index + 1)
+  ]
+  while (cells.length % 7) cells.push(null)
+  function chooseDay(day: number): void {
+    const date = new Date(month.getFullYear(), month.getMonth(), day)
+    const dateText = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    onChange(`${dateText}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`)
+  }
+  function chooseTime(nextHour: number, nextMinute: number): void {
+    if (!datePart) return
+    onChange(
+      `${datePart}T${String(nextHour).padStart(2, '0')}:${String(nextMinute).padStart(2, '0')}`
+    )
+  }
+  const labelText = selected
+    ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(selected)
+    : 'Selecionar data'
+  return (
+    <div className="ui-datetime" ref={ref}>
+      <button
+        type="button"
+        className={`ui-datetime-trigger${open ? ' open' : ''}`}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span>
+          {labelText}
+          {selected && (
+            <small>
+              {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
+            </small>
+          )}
+        </span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="ui-calendar-popover" role="dialog" aria-label={label}>
+          <header className="ui-calendar-header">
+            <button
+              type="button"
+              aria-label="Mês anterior"
+              onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <strong>
+              {new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(month)}
+            </strong>
+            <button
+              type="button"
+              aria-label="Próximo mês"
+              onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            >
+              <ChevronRight size={14} />
+            </button>
+          </header>
+          <div className="ui-calendar-grid">
+            {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, index) => (
+              <span className="ui-calendar-weekday" key={`${day}${index}`}>
+                {day}
+              </span>
+            ))}
+            {cells.map((day, index) =>
+              day ? (
+                <button
+                  type="button"
+                  key={`${month.getMonth()}-${day}`}
+                  className={`ui-calendar-day${selected?.getDate() === day && selected.getMonth() === month.getMonth() && selected.getFullYear() === month.getFullYear() ? ' selected' : ''}${new Date().toDateString() === new Date(month.getFullYear(), month.getMonth(), day).toDateString() ? ' today' : ''}`}
+                  onClick={() => chooseDay(day)}
+                >
+                  {day}
+                </button>
+              ) : (
+                <span key={`empty-${index}`} />
+              )
+            )}
+          </div>
+          <div className="ui-calendar-time">
+            <span>Horário</span>
+            <NumberStepper
+              label="hora"
+              value={hour}
+              min={0}
+              max={23}
+              onChange={(next) => chooseTime(next, minute)}
+            />
+            <b>:</b>
+            <NumberStepper
+              label="minutos"
+              value={minute}
+              min={0}
+              max={59}
+              onChange={(next) => chooseTime(hour, next)}
+            />
+          </div>
+          <footer className="ui-calendar-footer">
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => {
+                onChange('')
+                setOpen(false)
+              }}
+            >
+              Limpar
+            </Button>
+            <Button
+              variant="primary"
+              type="button"
+              onClick={() => {
+                if (!datePart) {
+                  const today = new Date()
+                  onChange(
+                    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+                  )
+                }
+                setOpen(false)
+              }}
+            >
+              Concluir
+            </Button>
+          </footer>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function useDismissPopover(ref: { current: HTMLElement | null }, dismiss: () => void): void {
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent): void {
+      if (ref.current && event.target instanceof Node && !ref.current.contains(event.target))
+        dismiss()
+    }
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') dismiss()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [ref, dismiss])
+}

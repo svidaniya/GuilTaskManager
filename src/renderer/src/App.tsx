@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -18,7 +20,24 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import type { Task, TaskPriority, TaskStatus, UpdateTaskInput, TaskStatusDefinition, Tag, TagInput } from '../../shared/task'
+import type {
+  Task,
+  TaskPriority,
+  TaskStatus,
+  UpdateTaskInput,
+  TaskStatusDefinition,
+  Tag,
+  TagInput
+} from '../../shared/task'
+import {
+  Button,
+  ColorPicker,
+  DateTimePicker,
+  Input,
+  SelectPicker,
+  TagMultiSelect,
+  Textarea
+} from './components/ui'
 
 type Section = 'home' | 'appearance'
 type Theme = 'dark' | 'light'
@@ -198,8 +217,18 @@ function TaskWorkspace(): React.JSX.Element {
   const [tags, setTags] = useState<Tag[]>([])
 
   useEffect(() => {
-    window.api.statuses.list().then(setStatuses).catch(() => setStatuses([]))
-    window.api.tags.list().then(setTags).catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tags.'))
+    window.api.statuses
+      .list()
+      .then(setStatuses)
+      .catch(() => setStatuses([]))
+    window.api.tags
+      .list()
+      .then(setTags)
+      .catch((loadError: unknown) =>
+        setError(
+          loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tags.'
+        )
+      )
   }, [])
 
   useEffect(() => {
@@ -288,7 +317,7 @@ function TaskWorkspace(): React.JSX.Element {
 
       <form className="task-create-form" onSubmit={createTask}>
         <CirclePlus size={17} aria-hidden="true" />
-        <input
+        <Input
           aria-label="Título da nova tarefa"
           maxLength={500}
           placeholder="Adicionar uma tarefa..."
@@ -296,9 +325,14 @@ function TaskWorkspace(): React.JSX.Element {
           value={newTitle}
           onChange={(event) => setNewTitle(event.target.value)}
         />
-        <button className="create-task-button" type="submit" disabled={!newTitle.trim()}>
+        <Button
+          variant="outline"
+          className="create-task-button"
+          type="submit"
+          disabled={!newTitle.trim()}
+        >
           Adicionar
-        </button>
+        </Button>
       </form>
 
       {error && !selectedTask && (
@@ -417,7 +451,15 @@ function TaskRow({
                 {task.priority}
               </span>
             )}
-            {task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>)}
+            {task.tags.map((tag) => (
+              <span
+                className="task-tag-chip"
+                key={tag.id}
+                style={{ '--tag-color': tag.color } as React.CSSProperties}
+              >
+                {tag.name}
+              </span>
+            ))}
           </div>
         </div>
         <div className="task-actions">
@@ -502,7 +544,24 @@ function StatusPicker({
         <i />
       </summary>
       <div className="status-menu" role="menu">
-        {statuses.map((item) => <button key={item.name} className={`status-menu-item${status === item.name ? ' selected' : ''}${item.isCancelled ? ' status-cancelled' : ''}`} type="button" role="menuitemradio" aria-checked={status === item.name} style={{ '--status-color': item.color } as React.CSSProperties} onClick={(event) => { onChange(item.name); event.currentTarget.closest('details')?.removeAttribute('open') }}><i /><span>{item.name}</span>{status === item.name && <Check size={14} />}</button>)}
+        {statuses.map((item) => (
+          <button
+            key={item.name}
+            className={`status-menu-item${status === item.name ? ' selected' : ''}${item.isCancelled ? ' status-cancelled' : ''}`}
+            type="button"
+            role="menuitemradio"
+            aria-checked={status === item.name}
+            style={{ '--status-color': item.color } as React.CSSProperties}
+            onClick={(event) => {
+              onChange(item.name)
+              event.currentTarget.closest('details')?.removeAttribute('open')
+            }}
+          >
+            <i />
+            <span>{item.name}</span>
+            {status === item.name && <Check size={14} />}
+          </button>
+        ))}
       </div>
     </details>
   )
@@ -597,7 +656,7 @@ function TaskDetailsDialog({
         <form className="task-details-form" onSubmit={submit}>
           <label className="form-field full-field">
             <span>Título</span>
-            <input
+            <Input
               autoFocus
               maxLength={500}
               required
@@ -609,7 +668,7 @@ function TaskDetailsDialog({
             <span>
               Descrição <small>Opcional</small>
             </span>
-            <textarea
+            <Textarea
               maxLength={10000}
               rows={4}
               placeholder="Adicione contexto ou informações úteis..."
@@ -634,7 +693,7 @@ function TaskDetailsDialog({
               Estimativa de duração <small>Opcional</small>
             </legend>
             <p>Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.</p>
-            <input
+            <Input
               aria-label="Estimativa de duração"
               className="duration-input"
               type="text"
@@ -659,8 +718,14 @@ function TaskDetailsDialog({
             <PriorityPicker priority={priority} onChange={setPriority} />
           </label>
           <fieldset className="form-field full-field tag-select-field">
-            <legend>Tags <small>Opcional</small></legend>
-            {tags.length ? <div className="tag-options">{tags.map((tag) => <label className="tag-option" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}><input type="checkbox" checked={selectedTagIds.includes(tag.id)} onChange={(event) => setSelectedTagIds((current) => event.target.checked ? [...current, tag.id] : current.filter((id) => id !== tag.id))}/><span>{tag.name}</span></label>)}</div> : <p>Crie tags nas configurações para organizá-las por tarefa.</p>}
+            <legend>
+              Tags <small>Opcional</small>
+            </legend>
+            {tags.length ? (
+              <TagMultiSelect tags={tags} value={selectedTagIds} onChange={setSelectedTagIds} />
+            ) : (
+              <p>Crie tags nas configurações para organizá-las por tarefa.</p>
+            )}
           </fieldset>
           {error && (
             <p className="task-error dialog-error" role="alert">
@@ -668,12 +733,12 @@ function TaskDetailsDialog({
             </p>
           )}
           <footer className="task-dialog-footer">
-            <button className="dialog-cancel" type="button" onClick={onClose}>
+            <Button variant="secondary" className="dialog-cancel" type="button" onClick={onClose}>
               Cancelar
-            </button>
-            <button className="dialog-save" type="submit" disabled={isSaving}>
+            </Button>
+            <Button variant="primary" className="dialog-save" type="submit" disabled={isSaving}>
               {isSaving ? 'Salvando...' : 'Salvar alterações'}
-            </button>
+            </Button>
           </footer>
         </form>
       </section>
@@ -753,12 +818,7 @@ function DateTimeField({
       <span>
         {label} <small>Opcional</small>
       </span>
-      <input
-        aria-label={label}
-        type="datetime-local"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <DateTimePicker label={label} value={value} onChange={onChange} />
       <div className="date-field-actions">
         <details ref={pickerRef} className="quick-date-picker">
           <summary>Datas rápidas</summary>
@@ -777,11 +837,6 @@ function DateTimeField({
             ))}
           </div>
         </details>
-        {value && (
-          <button className="clear-date-button" type="button" onClick={() => onChange('')}>
-            Limpar
-          </button>
-        )}
       </div>
     </div>
   )
@@ -972,30 +1027,164 @@ function StatusSettings(): React.JSX.Element {
   const [name, setName] = useState('')
   const [color, setColor] = useState('#8b7cf6')
   const [error, setError] = useState('')
-  useEffect(() => { window.api.statuses.list().then(setStatuses).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar status.')) }, [])
-  async function save(input: { name: string; color: string; position?: number; isInitial?: boolean; isCompleted?: boolean; isCancelled?: boolean }, previous?: string): Promise<void> {
-    try { setStatuses(await window.api.statuses.save(input, previous)); setError('') }
-    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar o status.') }
+  useEffect(() => {
+    window.api.statuses
+      .list()
+      .then(setStatuses)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar status.'))
+  }, [])
+  async function save(
+    input: {
+      name: string
+      color: string
+      position?: number
+      isInitial?: boolean
+      isCompleted?: boolean
+      isCancelled?: boolean
+    },
+    previous?: string
+  ): Promise<void> {
+    try {
+      setStatuses(await window.api.statuses.save(input, previous))
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível salvar o status.')
+    }
   }
   async function remove(item: TaskStatusDefinition): Promise<void> {
     const replacement = statuses.find((other) => other.name !== item.name)?.name
     if (!replacement) return
-    if (!window.confirm(`Excluir o status “${item.name}”? As tarefas associadas serão mantidas e movidas para “${replacement}”.`)) return
-    try { setStatuses(await window.api.statuses.delete(item.name, replacement)); setError('') }
-    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível excluir o status.') }
+    if (
+      !window.confirm(
+        `Excluir o status “${item.name}”? As tarefas associadas serão mantidas e movidas para “${replacement}”.`
+      )
+    )
+      return
+    try {
+      setStatuses(await window.api.statuses.delete(item.name, replacement))
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível excluir o status.')
+    }
   }
-  return <div className="settings-card status-settings">
-    <div className="setting-heading"><div className="setting-icon"><Layers3 size={17}/></div><div><h2>Status das tarefas</h2><p>Personalize nomes, cores, ordem e as funções especiais.</p></div></div>
-    {statuses.map((item, index) => <div className="status-setting-row" key={item.name}>
-      <input aria-label={`Nome do status ${item.name}`} maxLength={40} defaultValue={item.name} onBlur={(e) => { if (e.target.value.trim() !== item.name) void save({ ...item, name: e.target.value.trim() }, item.name) }}/>
-      <input aria-label={`Cor de ${item.name}`} type="color" value={item.color} onChange={(e) => void save({ ...item, color: e.target.value }, item.name)}/>
-      <select aria-label={`Função de ${item.name}`} value={item.isInitial ? 'initial' : item.isCompleted ? 'completed' : item.isCancelled ? 'cancelled' : 'normal'} onChange={(e) => void save({ ...item, isInitial: e.target.value === 'initial', isCompleted: e.target.value === 'completed', isCancelled: e.target.value === 'cancelled' }, item.name)}><option value="normal">Normal</option><option value="initial">Inicial</option><option value="completed">Conclusão</option><option value="cancelled">Cancelamento</option></select>
-      <button type="button" aria-label={`Mover ${item.name} para cima`} disabled={index === 0} onClick={() => void save({ ...item, position: index - 1 }, item.name)}>↑</button><button type="button" aria-label={`Mover ${item.name} para baixo`} disabled={index === statuses.length - 1} onClick={() => void save({ ...item, position: index + 1 }, item.name)}>↓</button>
-      <button type="button" aria-label={`Excluir status ${item.name}`} disabled={item.isInitial || item.isCompleted || item.isCancelled} onClick={() => void remove(item)}><Trash2 size={14}/></button>
-    </div>)}
-    <form className="status-create-row" onSubmit={(e) => { e.preventDefault(); void save({ name, color, position: statuses.length }).then(() => setName('')) }}><input aria-label="Nome do novo status" placeholder="Novo status" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required/><input aria-label="Cor do novo status" type="color" value={color} onChange={(e) => setColor(e.target.value)}/><button className="dialog-save" type="submit"><CirclePlus size={14}/> Adicionar</button></form>
-    {error && <p className="task-error" role="alert">{error}</p>}
-  </div>
+  return (
+    <div className="settings-card status-settings">
+      <div className="setting-heading">
+        <div className="setting-icon">
+          <Layers3 size={17} />
+        </div>
+        <div>
+          <h2>Status das tarefas</h2>
+          <p>Personalize nomes, cores, ordem e as funções especiais.</p>
+        </div>
+      </div>
+      {statuses.map((item, index) => (
+        <div className="status-setting-row" key={item.name}>
+          <Input
+            aria-label={`Nome do status ${item.name}`}
+            maxLength={40}
+            defaultValue={item.name}
+            onBlur={(e) => {
+              if (e.target.value.trim() !== item.name)
+                void save({ ...item, name: e.target.value.trim() }, item.name)
+            }}
+          />
+          <ColorPicker
+            label={`Cor de ${item.name}`}
+            value={item.color}
+            onChange={(color) => void save({ ...item, color }, item.name)}
+          />
+          <SelectPicker
+            label={`Função de ${item.name}`}
+            value={
+              item.isInitial
+                ? 'initial'
+                : item.isCompleted
+                  ? 'completed'
+                  : item.isCancelled
+                    ? 'cancelled'
+                    : 'normal'
+            }
+            onChange={(next) =>
+              void save(
+                {
+                  ...item,
+                  isInitial: next === 'initial',
+                  isCompleted: next === 'completed',
+                  isCancelled: next === 'cancelled'
+                },
+                item.name
+              )
+            }
+            options={[
+              { value: 'normal', label: 'Normal' },
+              { value: 'initial', label: 'Inicial' },
+              { value: 'completed', label: 'Conclusão' },
+              { value: 'cancelled', label: 'Cancelamento' }
+            ]}
+          />
+          <Button
+            variant="ghost"
+            className="settings-icon-button"
+            type="button"
+            aria-label={`Mover ${item.name} para cima`}
+            title="Mover para cima"
+            disabled={index === 0}
+            onClick={() => void save({ ...item, position: index - 1 }, item.name)}
+          >
+            <ArrowUp size={14} />
+          </Button>
+          <Button
+            variant="ghost"
+            className="settings-icon-button"
+            type="button"
+            aria-label={`Mover ${item.name} para baixo`}
+            title="Mover para baixo"
+            disabled={index === statuses.length - 1}
+            onClick={() => void save({ ...item, position: index + 1 }, item.name)}
+          >
+            <ArrowDown size={14} />
+          </Button>
+          <Button
+            variant="destructive"
+            className="settings-icon-button"
+            type="button"
+            aria-label={`Excluir status ${item.name}`}
+            title="Excluir status"
+            disabled={item.isInitial || item.isCompleted || item.isCancelled}
+            onClick={() => void remove(item)}
+          >
+            <Trash2 size={14} />
+          </Button>
+        </div>
+      ))}
+      <form
+        className="status-create-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save({ name, color, position: statuses.length }).then(() => setName(''))
+        }}
+      >
+        <Input
+          aria-label="Nome do novo status"
+          placeholder="Novo status"
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        <ColorPicker label="Cor do novo status" value={color} onChange={setColor} />
+        <Button variant="primary" className="settings-add-button" type="submit">
+          <CirclePlus size={14} /> Adicionar
+        </Button>
+      </form>
+      {error && (
+        <p className="task-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function TagSettings(): React.JSX.Element {
@@ -1003,26 +1192,96 @@ function TagSettings(): React.JSX.Element {
   const [name, setName] = useState('')
   const [color, setColor] = useState('#5a9ee8')
   const [error, setError] = useState('')
-  useEffect(() => { window.api.tags.list().then(setTags).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar tags.')) }, [])
+  useEffect(() => {
+    window.api.tags
+      .list()
+      .then(setTags)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar tags.'))
+  }, [])
   async function save(input: TagInput, id?: string): Promise<void> {
-    try { setTags(await window.api.tags.save(input, id)); setError('') }
-    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a tag.') }
+    try {
+      setTags(await window.api.tags.save(input, id))
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível salvar a tag.')
+    }
   }
   async function remove(tag: Tag): Promise<void> {
-    if (!window.confirm(`Excluir a tag “${tag.name}”? Ela será removida das tarefas associadas.`)) return
-    try { setTags(await window.api.tags.delete(tag.id)); setError('') }
-    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível excluir a tag.') }
+    if (!window.confirm(`Excluir a tag “${tag.name}”? Ela será removida das tarefas associadas.`))
+      return
+    try {
+      setTags(await window.api.tags.delete(tag.id))
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível excluir a tag.')
+    }
   }
-  return <div className="settings-card status-settings tag-settings">
-    <div className="setting-heading"><div className="setting-icon"><TagIcon size={17}/></div><div><h2>Tags</h2><p>Crie tags reutilizáveis para organizar as tarefas.</p></div></div>
-    {tags.map((tag) => <div className="status-setting-row" key={tag.id}>
-      <input aria-label={`Nome da tag ${tag.name}`} maxLength={40} defaultValue={tag.name} onBlur={(e) => { if (e.target.value.trim() !== tag.name) void save({ name: e.target.value.trim(), color: tag.color }, tag.id) }}/>
-      <input aria-label={`Cor da tag ${tag.name}`} type="color" value={tag.color} onChange={(e) => void save({ name: tag.name, color: e.target.value }, tag.id)}/>
-      <button type="button" aria-label={`Excluir tag ${tag.name}`} onClick={() => void remove(tag)}><Trash2 size={14}/></button>
-    </div>)}
-    <form className="status-create-row" onSubmit={(e) => { e.preventDefault(); void save({ name, color }).then(() => setName('')) }}><input aria-label="Nome da nova tag" placeholder="Nova tag" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required/><input aria-label="Cor da nova tag" type="color" value={color} onChange={(e) => setColor(e.target.value)}/><button className="dialog-save" type="submit"><CirclePlus size={14}/> Adicionar</button></form>
-    {error && <p className="task-error" role="alert">{error}</p>}
-  </div>
+  return (
+    <div className="settings-card status-settings tag-settings">
+      <div className="setting-heading">
+        <div className="setting-icon">
+          <TagIcon size={17} />
+        </div>
+        <div>
+          <h2>Tags</h2>
+          <p>Crie tags reutilizáveis para organizar as tarefas.</p>
+        </div>
+      </div>
+      {tags.map((tag) => (
+        <div className="status-setting-row" key={tag.id}>
+          <Input
+            aria-label={`Nome da tag ${tag.name}`}
+            maxLength={40}
+            defaultValue={tag.name}
+            onBlur={(e) => {
+              if (e.target.value.trim() !== tag.name)
+                void save({ name: e.target.value.trim(), color: tag.color }, tag.id)
+            }}
+          />
+          <ColorPicker
+            label={`Cor da tag ${tag.name}`}
+            value={tag.color}
+            onChange={(color) => void save({ name: tag.name, color }, tag.id)}
+          />
+          <Button
+            variant="destructive"
+            className="settings-icon-button"
+            type="button"
+            aria-label={`Excluir tag ${tag.name}`}
+            title="Excluir tag"
+            onClick={() => void remove(tag)}
+          >
+            <Trash2 size={14} />
+          </Button>
+        </div>
+      ))}
+      <form
+        className="status-create-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save({ name, color }).then(() => setName(''))
+        }}
+      >
+        <Input
+          aria-label="Nome da nova tag"
+          placeholder="Nova tag"
+          maxLength={40}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        <ColorPicker label="Cor da nova tag" value={color} onChange={setColor} />
+        <Button variant="primary" className="settings-add-button" type="submit">
+          <CirclePlus size={14} /> Adicionar
+        </Button>
+      </form>
+      {error && (
+        <p className="task-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 function ThemeOption({
