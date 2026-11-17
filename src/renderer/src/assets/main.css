@@ -1659,7 +1659,7 @@ button:focus-visible {
   backdrop-filter: blur(5px);
 }
 .task-dialog {
-  width: min(100%, 650px);
+  width: min(100%, 750px);
   max-height: min(92vh, 780px);
   overflow: auto;
   border: 1px solid var(--border);
@@ -2365,4 +2365,103 @@ button:focus-visible {
 }
 .ui-tag-option:disabled:hover {
   background: transparent;
+}
+.content-section-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.content-section-toggle .content-section-title {
+  margin: 0;
+}
+.content-section-toggle:hover .content-section-title {
+  color: color-mix(in srgb, var(--primary) 82%, white);
+}
+.content-section-toggle:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.content-section-chevron {
+  flex: 0 0 auto;
+  color: var(--primary);
+  transition: transform .16s ease;
+}
+.content-section-toggle[aria-expanded='true'] .content-section-chevron {
+  transform: rotate(180deg);
+}
+.content-section-content[hidden] {
+  display: none;
+}
+.content-section-panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms cubic-bezier(.2, .7, .2, 1),
+    opacity 180ms ease,
+    visibility 0s linear 0s;
+}
+.content-section-panel.collapsed {
+  grid-template-rows: minmax(0, 0fr);
+  opacity: 0;
+  visibility: hidden;
+  display: none;
+  transition:
+    grid-template-rows 220ms cubic-bezier(.2, .7, .2, 1),
+    opacity 180ms ease,
+    visibility 0s linear 220ms;
+}
+.content-section-panel > .content-section-content {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .content-section-panel,
+  .content-section-panel.collapsed {
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
+  }
+  .content-section-toggle .content-section-chevron {
+    transition-duration: 0.01ms;
+  }
+}
+.content-section-panel {
+  overflow: visible;
+}
+.content-section-panel.animating {
+  overflow: hidden;
+}
+.content-section-panel > .content-section-content {
+  overflow: visible;
+}
+.content-section-toggle {
+  transition: margin-bottom 180ms ease;
+}
+.subtasks-section {
+  row-gap: 9px;
+  transition: row-gap 180ms ease;
+}
+.subtasks-section .content-section-toggle {
+  margin-bottom: 12px;
+}
+.subtasks-section.is-collapsed {
+  row-gap: 0;
+}
+.subtasks-section.is-collapsed .content-section-toggle {
+  margin-bottom: 0;
+}
+.task-details-form:has(.subtasks-section.is-collapsed) .task-dialog-footer {
+  margin-top: -8px;
+  transition: margin-top 180ms ease;
 }

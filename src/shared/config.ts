@@ -60,7 +60,7 @@ export const DEFAULT_TASK_STATUSES: readonly Required<TaskStatusInput>[] = [
 
 export const MIN_TASK_STATUSES = DEFAULT_TASK_STATUSES.length
 
-if (MAX_TASK_STATUSES !== 0 && MAX_TASK_STATUSES < MIN_TASK_STATUSES) {
+if (Number(MAX_TASK_STATUSES) !== 0 && Number(MAX_TASK_STATUSES) < Number(MIN_TASK_STATUSES)) {
   throw new Error(`MAX_TASK_STATUSES não pode ser menor que ${MIN_TASK_STATUSES}.`)
 }
 

@@ -129,7 +129,7 @@ export function TaskDetailsDialog({
       }}
     >
       <section
-        className="task-dialog"
+        className="task-dialog p-3"
         role="dialog"
         aria-modal="true"
         aria-labelledby="task-dialog-title"
@@ -163,7 +163,7 @@ export function TaskDetailsDialog({
                 onChange={(event) => setTitle(event.target.value)}
               />
             </label>
-            <label className="form-field">
+            <label className="form-field mt-4">
               <span>
                 Descrição <small>Opcional</small>
               </span>
@@ -249,6 +249,8 @@ export function TaskDetailsDialog({
           <ContentSection
             title="Subtarefas"
             className="form-field full-field task-form-section subtasks-section"
+            collapsible
+            defaultCollapsed
           >
             <p className="subtasks-progress-label">
               {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
@@ -259,7 +261,7 @@ export function TaskDetailsDialog({
               )}
             </p>
             <div
-              className="subtask-progress"
+              className="subtask-progress mb-2"
               role="progressbar"
               aria-label="Progresso das subtarefas"
               aria-valuenow={task.subtaskProgress.completed}
@@ -348,7 +350,7 @@ export function TaskDetailsDialog({
                 {subtaskError}
               </span>
             )}
-            <div className="mt-2">
+            <div className="mt-4">
               <Checkbox
                 checked={completeWhenSubtasksComplete}
                 onChange={setCompleteWhenSubtasksComplete}

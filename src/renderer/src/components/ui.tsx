@@ -7,19 +7,59 @@ import { COLOR_PICKER_COLORS, MAX_TAGS_PER_TASK, isLimitReached } from '../../..
 export function ContentSection({
   title,
   children,
-  className = ''
+  className = '',
+  collapsible = false,
+  defaultCollapsed = false
 }: {
   title: string
   children: React.ReactNode
   className?: string
+  collapsible?: boolean
+  defaultCollapsed?: boolean
 }): React.JSX.Element {
   const titleId = useId()
+  const contentId = useId()
+  const [collapsed, setCollapsed] = useState(collapsible && defaultCollapsed)
+  const [isAnimating, setIsAnimating] = useState(false)
   return (
-    <section className={`content-section ${className}`} aria-labelledby={titleId}>
-      <h2 className="content-section-title" id={titleId}>
-        {title}
-      </h2>
-      <div className="content-section-content">{children}</div>
+    <section
+      className={`content-section ${className}${collapsible && collapsed ? ' is-collapsed' : ''}`}
+      aria-labelledby={titleId}
+    >
+      {collapsible ? (
+        <button
+          className="content-section-toggle"
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls={contentId}
+          onClick={() => {
+            setIsAnimating(true)
+            setCollapsed((current) => !current)
+          }}
+        >
+          <span className="content-section-title" id={titleId} role="heading" aria-level={2}>
+            {title}
+          </span>
+          <ChevronDown className="content-section-chevron" size={14} aria-hidden="true" />
+        </button>
+      ) : (
+        <h2 className="content-section-title" id={titleId}>
+          {title}
+        </h2>
+      )}
+      <div
+        className={`content-section-panel${collapsible && collapsed ? ' collapsed' : ''}${isAnimating ? ' animating' : ''}`}
+        id={contentId}
+        aria-hidden={collapsible && collapsed}
+        inert={collapsible && collapsed}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && event.propertyName === 'grid-template-rows') {
+            setIsAnimating(false)
+          }
+        }}
+      >
+        <div className="content-section-content">{children}</div>
+      </div>
     </section>
   )
 }
