@@ -38,6 +38,8 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 900,
     height: 670,
+    minWidth: 500,
+    minHeight: 500,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -47,6 +49,11 @@ function createWindow(): void {
       sandbox: true,
       nodeIntegration: false
     }
+  })
+
+  mainWindow.on('resize', () => {
+    const [width, height] = mainWindow.getSize()
+    console.log(`Janela redimensionada para: ${width}x${height}`)
   })
 
   mainWindow.on('ready-to-show', () => {
