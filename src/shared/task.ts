@@ -46,11 +46,15 @@ export interface Task {
   dueAt: string | null
   estimatedSeconds: number | null
   priority: TaskPriority | null
+  completeWhenSubtasksComplete: boolean
   tags: Tag[]
+  subtasks: Task[]
+  subtaskProgress: { completed: number; total: number }
 }
 
 export interface CreateTaskInput {
   title: string
+  parentTaskId?: string
 }
 
 export interface UpdateTaskInput {
@@ -61,4 +65,5 @@ export interface UpdateTaskInput {
   estimatedSeconds?: number | null
   priority?: TaskPriority | null
   tagIds?: string[]
+  completeWhenSubtasksComplete?: boolean
 }

@@ -2071,7 +2071,9 @@ button:focus-visible {
   text-decoration: none;
   text-underline-offset: 3px;
   cursor: pointer;
-  transition: color 140ms ease, text-decoration-color 140ms ease;
+  transition:
+    color 140ms ease,
+    text-decoration-color 140ms ease;
 }
 
 .subtle-link:hover,
@@ -2085,4 +2087,156 @@ button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
   border-radius: 2px;
+}
+
+.subtasks-section {
+  display: grid;
+  gap: 9px;
+  padding-top: 2px;
+}
+.subtasks-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.subtasks-heading h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+.subtasks-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 9px;
+}
+.subtasks-heading strong {
+  color: var(--primary);
+  font-size: 10px;
+}
+.subtask-progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border-soft);
+}
+.subtask-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.18s ease;
+}
+.subtask-row,
+.subtask-create-form {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 7px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.subtask-row > input,
+.subtask-create-form > input {
+  min-width: 0;
+  flex: 1;
+  min-height: 27px;
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+}
+.subtask-row.completed > input {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.subtask-check {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: white;
+  background: transparent;
+  cursor: pointer;
+}
+.subtask-check:hover:not(:disabled),
+.subtask-row.completed .subtask-check {
+  border-color: var(--success);
+  background: var(--success);
+}
+.subtask-check:focus-visible,
+.subtask-row .task-icon-action:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.subtask-check:disabled,
+.subtask-row .task-icon-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.subtask-create-form > svg {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+.subtask-create-form .ui-button {
+  min-height: 25px;
+  padding: 3px 8px;
+  font-size: 9px;
+}
+.task-subtask-summary {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.ui-checkbox {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border: 0;
+  color: var(--foreground);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: 10px;
+}
+.ui-checkbox:hover:not(:disabled) .ui-checkbox-indicator {
+  border-color: var(--primary);
+}
+.ui-checkbox:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.ui-checkbox:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.ui-checkbox-indicator {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: white;
+  background: var(--surface);
+  transition: background .14s ease, border-color .14s ease;
+}
+.ui-checkbox-indicator.checked {
+  border-color: var(--primary);
+  background: var(--primary);
 }

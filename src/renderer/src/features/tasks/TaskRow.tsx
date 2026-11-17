@@ -86,6 +86,14 @@ export function TaskRow({
                 {tag.name}
               </span>
             ))}
+            {task.subtaskProgress.total > 0 && (
+              <span
+                className="task-subtask-summary"
+                aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluídas`}
+              >
+                {task.subtaskProgress.completed}/{task.subtaskProgress.total} subtarefas
+              </span>
+            )}
           </div>
         </div>
         <div className="task-actions">

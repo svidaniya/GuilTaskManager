@@ -18,6 +18,34 @@ export function Button({
   )
 }
 
+export function Checkbox({
+  checked,
+  onChange,
+  children,
+  disabled = false
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  children: React.ReactNode
+  disabled?: boolean
+}): React.JSX.Element {
+  return (
+    <button
+      className="ui-checkbox"
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <span className={`ui-checkbox-indicator${checked ? ' checked' : ''}`} aria-hidden="true">
+        {checked && <Check size={12} />}
+      </span>
+      <span>{children}</span>
+    </button>
+  )
+}
+
 export function Input(props: InputHTMLAttributes<HTMLInputElement>): React.JSX.Element {
   return <input {...props} className={`ui-input ${props.className ?? ''}`} />
 }

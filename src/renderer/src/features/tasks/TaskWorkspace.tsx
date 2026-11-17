@@ -177,6 +177,11 @@ export function TaskWorkspace({
           tags={tags}
           error={error}
           onOpenAppearance={onOpenAppearance}
+          onRefresh={async () => {
+            const refreshed = await window.api.tasks.list()
+            setTasks(refreshed)
+            setSelectedTask(refreshed.find((item) => item.id === selectedTask.id) ?? null)
+          }}
           onClose={() => setSelectedTask(null)}
           onSave={async (input) => {
             const saved = await updateTask(selectedTask, () =>

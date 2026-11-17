@@ -109,6 +109,16 @@ const migrations: Migration[] = [
       PRIMARY KEY(task_id, tag_id)
     );
     CREATE INDEX idx_task_tags_tag_id ON task_tags(tag_id);`
+  },
+  {
+    version: 10,
+    sql: `ALTER TABLE tasks ADD COLUMN parent_task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE;
+      CREATE INDEX idx_tasks_parent ON tasks(parent_task_id, position, created_at);`
+  },
+  {
+    version: 11,
+    sql: `ALTER TABLE tasks ADD COLUMN complete_when_subtasks_complete INTEGER NOT NULL DEFAULT 0
+      CHECK (complete_when_subtasks_complete IN (0, 1));`
   }
 ]
 
@@ -203,11 +213,12 @@ export function listTasks(): Task[] {
       `SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
               completed_at AS completedAt,
               description, start_at AS startAt, due_at AS dueAt,
-              estimated_seconds AS estimatedSeconds, priority
-       FROM tasks ORDER BY position ASC, created_at ASC, id ASC`
+              estimated_seconds AS estimatedSeconds, priority,
+              complete_when_subtasks_complete AS completeWhenSubtasksComplete
+       FROM tasks WHERE parent_task_id IS NULL ORDER BY position ASC, created_at ASC, id ASC`
     )
     .all() as unknown as Omit<Task, 'tags'>[]
-  return attachTags(tasks)
+  return attachSubtasks(attachTags(tasks))
 }
 
 export function listTags(): Tag[] {
@@ -368,8 +379,15 @@ export function resetTaskStatuses(): TaskStatusDefinition[] {
 export function createTask(input: CreateTaskInput): Task {
   const title = validateTaskTitle(input?.title)
   const connection = getDatabase()
+  const parentTaskId = input?.parentTaskId === undefined ? null : input.parentTaskId
+  if (parentTaskId) {
+    validateTaskId(parentTaskId)
+    const parent = connection.prepare('SELECT parent_task_id AS parentTaskId FROM tasks WHERE id=?').get(parentTaskId) as { parentTaskId: string | null } | undefined
+    if (!parent) throw new Error('A tarefa principal não foi encontrada.')
+    if (parent.parentTaskId) throw new Error('Subtarefas não podem conter outras subtarefas.')
+  }
   const position = (
-    connection.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM tasks').get() as {
+    connection.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM tasks WHERE parent_task_id IS ?').get(parentTaskId) as {
       next: number
     }
   ).next
@@ -387,15 +405,18 @@ export function createTask(input: CreateTaskInput): Task {
     dueAt: null,
     estimatedSeconds: null,
     priority: null,
-    tags: []
+    completeWhenSubtasksComplete: false,
+    tags: [],
+    subtasks: [],
+    subtaskProgress: { completed: 0, total: 0 }
   }
   connection
     .prepare(
-      `INSERT INTO tasks (id, title, status, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO tasks (id, title, status, position, created_at, updated_at, parent_task_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(task.id, task.title, task.status, task.position, task.createdAt, task.updatedAt)
-  return task
+    .run(task.id, task.title, task.status, task.position, task.createdAt, task.updatedAt, parentTaskId)
+  return parentTaskId ? getTask(parentTaskId) : getTask(task.id)
 }
 
 export function updateTask(id: string, input: UpdateTaskInput): Task {
@@ -430,9 +451,13 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
   const result = db
     .prepare(
       `UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?,
-       estimated_seconds = ?, priority = ?, updated_at = ? WHERE id = ?`
+       estimated_seconds = ?, priority = ?, complete_when_subtasks_complete = ?, updated_at = ? WHERE id = ?`
     )
-    .run(title, description, startAt, dueAt, estimatedSeconds, priority, updatedAt, id)
+    .run(title, description, startAt, dueAt, estimatedSeconds, priority,
+      input.completeWhenSubtasksComplete === undefined
+        ? Number(currentTask.completeWhenSubtasksComplete)
+        : Number(validateAutoCompleteSetting(input.completeWhenSubtasksComplete)),
+      updatedAt, id)
   if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
   if (tagIds !== undefined) replaceTaskTags(id, tagIds)
   db.exec('COMMIT')
@@ -480,6 +505,24 @@ function updateStatus(id: string, status: TaskStatus): Task {
     .prepare('UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?')
     .run(status, completedAt, updatedAt, id)
   if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
+  const completionStatus = listTaskStatuses().find((item) => item.isCompleted)
+  if (completionStatus?.name === status) {
+    const db = getDatabase()
+    const child = db.prepare('SELECT parent_task_id AS parentTaskId FROM tasks WHERE id=?').get(id) as { parentTaskId: string | null } | undefined
+    if (child?.parentTaskId) {
+      const parent = db.prepare(`SELECT status, complete_when_subtasks_complete AS autoComplete
+        FROM tasks WHERE id=?`).get(child.parentTaskId) as { status: string; autoComplete: number } | undefined
+      if (parent?.autoComplete) {
+        const remaining = (db.prepare(`SELECT COUNT(*) AS count FROM tasks
+          WHERE parent_task_id=? AND status<>?`).get(child.parentTaskId, completionStatus.name) as { count: number }).count
+        const parentStatus = listTaskStatuses().find((item) => item.name === parent.status)
+        if (remaining === 0 && !parentStatus?.isCompleted && !parentStatus?.isCancelled) {
+          db.prepare('UPDATE tasks SET status=?, completed_at=?, updated_at=? WHERE id=?')
+            .run(completionStatus.name, updatedAt, updatedAt, child.parentTaskId)
+        }
+      }
+    }
+  }
   return getTask(id)
 }
 
@@ -489,12 +532,38 @@ function getTask(id: string): Task {
       `SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
          completed_at AS completedAt,
          description, start_at AS startAt, due_at AS dueAt,
-         estimated_seconds AS estimatedSeconds, priority
+         estimated_seconds AS estimatedSeconds, priority,
+         complete_when_subtasks_complete AS completeWhenSubtasksComplete
        FROM tasks WHERE id = ?`
     )
     .get(id) as Task | undefined
   if (!task) throw new Error('A tarefa não foi encontrada.')
-  return { ...task, tags: readTaskTags(id) }
+  const base = { ...task, completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete), tags: readTaskTags(id), subtasks: [], subtaskProgress: { completed: 0, total: 0 } }
+  const isSubtask = Boolean((getDatabase().prepare('SELECT parent_task_id FROM tasks WHERE id=?').get(id) as { parent_task_id: string | null }).parent_task_id)
+  return isSubtask ? base : attachSubtasks([base])[0]
+}
+
+function attachSubtasks(tasks: Task[]): Task[] {
+  if (!tasks.length) return tasks
+  const ids = tasks.map((task) => task.id)
+  const rows = getDatabase().prepare(`SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
+    completed_at AS completedAt, description, start_at AS startAt, due_at AS dueAt,
+    estimated_seconds AS estimatedSeconds, priority,
+    complete_when_subtasks_complete AS completeWhenSubtasksComplete,
+    parent_task_id AS parentTaskId
+    FROM tasks WHERE parent_task_id IN (${ids.map(() => '?').join(',')}) ORDER BY position, created_at, id`).all(...ids) as unknown as (Omit<Task, 'tags' | 'subtasks' | 'subtaskProgress'> & { parentTaskId: string })[]
+  const withTags = attachTags(rows as unknown as Omit<Task, 'tags'>[]) as (Task & { parentTaskId: string })[]
+  const byParent = new Map<string, Task[]>()
+  for (const subtask of withTags) {
+    const list = byParent.get(subtask.parentTaskId) ?? []
+    list.push({ ...subtask, subtasks: [], subtaskProgress: { completed: 0, total: 0 } })
+    byParent.set(subtask.parentTaskId, list)
+  }
+  return tasks.map((task) => {
+    const subtasks = byParent.get(task.id) ?? []
+    const completed = subtasks.filter((item) => listTaskStatuses().find((status) => status.name === item.status)?.isCompleted).length
+    return { ...task, subtasks, subtaskProgress: { completed, total: subtasks.length } }
+  })
 }
 
 function attachTags(tasks: Omit<Task, 'tags'>[]): Task[] {
@@ -507,7 +576,7 @@ function attachTags(tasks: Omit<Task, 'tags'>[]): Task[] {
     list.push({ id: row.id, name: row.name, color: row.color })
     byTask.set(row.taskId, list)
   }
-  return tasks.map((task) => ({ ...task, tags: byTask.get(task.id) ?? [] }))
+  return tasks.map((task) => ({ ...task, completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete), tags: byTask.get(task.id) ?? [] }))
 }
 
 function readTaskTags(taskId: string): Tag[] {
@@ -543,6 +612,11 @@ function validateEstimatedSeconds(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new Error('A estimativa de duração é inválida.')
   }
+  return value
+}
+
+function validateAutoCompleteSetting(value: unknown): boolean {
+  if (typeof value !== 'boolean') throw new Error('A opção de conclusão automática é inválida.')
   return value
 }
 

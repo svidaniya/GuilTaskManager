@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { Check, ChevronDown, Flag, X } from 'lucide-react'
+import { Check, ChevronDown, Flag, Plus, Trash2, X } from 'lucide-react'
 import type { Task, TaskPriority, Tag, UpdateTaskInput } from '../../../../shared/task'
-import { Button, DateTimePicker, Input, TagMultiSelect, Textarea } from '../../components/ui'
+import { Button, Checkbox, DateTimePicker, Input, TagMultiSelect, Textarea } from '../../components/ui'
 import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
 import {
   formatEstimate,
@@ -16,6 +16,7 @@ export function TaskDetailsDialog({
   tags,
   error,
   onOpenAppearance,
+  onRefresh,
   onClose,
   onSave
 }: {
@@ -23,6 +24,7 @@ export function TaskDetailsDialog({
   tags: Tag[]
   error: string
   onOpenAppearance: () => void
+  onRefresh: () => Promise<void>
   onClose: () => void
   onSave: (input: UpdateTaskInput) => Promise<boolean>
 }): React.JSX.Element {
@@ -35,6 +37,12 @@ export function TaskDetailsDialog({
   const [priority, setPriority] = useState<TaskPriority | null>(task.priority)
   const [isSaving, setIsSaving] = useState(false)
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(task.tags.map((tag) => tag.id))
+  const [completeWhenSubtasksComplete, setCompleteWhenSubtasksComplete] = useState(
+    task.completeWhenSubtasksComplete
+  )
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
+  const [subtaskError, setSubtaskError] = useState('')
+  const [subtaskBusy, setSubtaskBusy] = useState(false)
 
   function changeStartAt(value: string): void {
     setStartAt(value)
@@ -65,10 +73,43 @@ export function TaskDetailsDialog({
         dueAt: toIsoDateTime(dueAt),
         estimatedSeconds,
         priority,
-        tagIds: selectedTagIds
+        tagIds: selectedTagIds,
+        completeWhenSubtasksComplete
       })
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function addSubtask(): Promise<void> {
+    if (!newSubtaskTitle.trim()) return
+    setSubtaskBusy(true)
+    try {
+      await window.api.tasks.create({ title: newSubtaskTitle, parentTaskId: task.id })
+      setNewSubtaskTitle('')
+      setSubtaskError('')
+      await onRefresh()
+    } catch (error) {
+      setSubtaskError(
+        error instanceof Error ? error.message : 'Não foi possível criar a subtarefa.'
+      )
+    } finally {
+      setSubtaskBusy(false)
+    }
+  }
+
+  async function mutateSubtask(operation: () => Promise<unknown>): Promise<void> {
+    setSubtaskBusy(true)
+    try {
+      await operation()
+      await onRefresh()
+      setSubtaskError('')
+    } catch (error) {
+      setSubtaskError(
+        error instanceof Error ? error.message : 'Não foi possível atualizar a subtarefa.'
+      )
+    } finally {
+      setSubtaskBusy(false)
     }
   }
 
@@ -182,6 +223,122 @@ export function TaskDetailsDialog({
               </a>
             )}
           </fieldset>
+          <section
+            className="form-field full-field subtasks-section"
+            aria-labelledby="subtasks-title"
+          >
+            <div className="subtasks-heading">
+              <div>
+                <h3 id="subtasks-title">Subtarefas</h3>
+                <p>
+                  {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
+                </p>
+              </div>
+              {task.subtaskProgress.total > 0 && (
+                <strong>
+                  {Math.round((task.subtaskProgress.completed / task.subtaskProgress.total) * 100)}%
+                </strong>
+              )}
+            </div>
+            <div
+              className="subtask-progress"
+              role="progressbar"
+              aria-label="Progresso das subtarefas"
+              aria-valuenow={task.subtaskProgress.completed}
+              aria-valuemin={0}
+              aria-valuemax={task.subtaskProgress.total}
+            >
+              <span
+                style={{
+                  width: `${task.subtaskProgress.total ? (task.subtaskProgress.completed / task.subtaskProgress.total) * 100 : 0}%`
+                }}
+              />
+            </div>
+            {task.subtasks.map((subtask) => {
+              const completed = subtask.completedAt !== null
+              return (
+                <div className={`subtask-row${completed ? ' completed' : ''}`} key={subtask.id}>
+                  <button
+                    className="subtask-check"
+                    type="button"
+                    aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
+                    disabled={subtaskBusy}
+                    onClick={() =>
+                      void mutateSubtask(() =>
+                        completed
+                          ? window.api.tasks.reopen(subtask.id)
+                          : window.api.tasks.complete(subtask.id)
+                      )
+                    }
+                  >
+                    {completed && <Check size={12} />}
+                  </button>
+                  <Input
+                    aria-label="Nome da subtarefa"
+                    defaultValue={subtask.title}
+                    maxLength={500}
+                    onBlur={(event) => {
+                      const title = event.target.value.trim()
+                      if (title && title !== subtask.title)
+                        void mutateSubtask(() => window.api.tasks.update(subtask.id, { title }))
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        event.currentTarget.blur()
+                      }
+                    }}
+                  />
+                  <button
+                    className="task-icon-action delete-action"
+                    type="button"
+                    aria-label={`Excluir ${subtask.title}`}
+                    disabled={subtaskBusy}
+                    onClick={() => void mutateSubtask(() => window.api.tasks.delete(subtask.id))}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              )
+            })}
+            <div className="subtask-create-form">
+              <Plus size={14} aria-hidden="true" />
+              <Input
+                aria-label="Título da nova subtarefa"
+                placeholder="Adicionar subtarefa..."
+                maxLength={500}
+                value={newSubtaskTitle}
+                onChange={(event) => setNewSubtaskTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    void addSubtask()
+                  }
+                }}
+              />
+              <Button
+                variant="outline"
+                type="button"
+                disabled={!newSubtaskTitle.trim() || subtaskBusy}
+                onClick={() => void addSubtask()}
+              >
+                Adicionar
+              </Button>
+            </div>
+            {subtaskError && (
+              <span className="field-error" role="alert">
+                {subtaskError}
+              </span>
+            )}
+            <div className="mt-2">
+              <Checkbox
+                checked={completeWhenSubtasksComplete}
+                onChange={setCompleteWhenSubtasksComplete}
+              >
+                Concluir tarefa ao finalizar subtarefas
+              </Checkbox>
+            </div>
+          </section>
           {error && (
             <p className="task-error dialog-error" role="alert">
               {error}
@@ -195,6 +352,7 @@ export function TaskDetailsDialog({
               {isSaving ? 'Salvando...' : 'Salvar alterações'}
             </Button>
           </footer>
+
         </form>
       </section>
     </div>
