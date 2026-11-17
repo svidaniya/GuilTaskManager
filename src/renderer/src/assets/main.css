@@ -13,6 +13,8 @@
   --subtle: #696b75;
   --border: #292a30;
   --border-soft: #222328;
+  --scrollbar-thumb: #45464f;
+  --scrollbar-thumb-hover: #686a78;
   --primary: #9a8cff;
   --primary-soft: #8b7cf61c;
   --primary-border: #9989ff4a;
@@ -51,6 +53,8 @@
   --subtle: #92939d;
   --border: #e2e2e8;
   --border-soft: #e9e9ee;
+  --scrollbar-thumb: #c5c5ce;
+  --scrollbar-thumb-hover: #9b9ca8;
   --primary: #6856dd;
   --primary-soft: #7460e914;
   --primary-border: #7460e94d;
@@ -65,6 +69,26 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
 }
 body {
   min-width: 320px;
