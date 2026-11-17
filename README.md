@@ -11,6 +11,48 @@ npm run dev
 
 O Electron-Vite inicia os processos Main, Preload e Renderer. Alterações no Renderer são atualizadas pelo Vite durante o desenvolvimento.
 
+## Compilar para Windows
+
+Use Windows 10/11 de 64 bits, Node.js 22.13 ou superior (Node.js 24 recomendado)
+e npm. Abra o PowerShell na pasta `GuiL`, onde está o `package.json`:
+
+```powershell
+npm ci
+npm run build:win
+```
+
+O comando verifica o TypeScript, compila a aplicação e gera o executável portátil
+`dist/windows/GuiL-1.0.0-windows-x64-portable.exe`, que dispensa instalação. O número acompanha
+a versão do `package.json`. O comando `npm run build:win:portable` é um atalho para
+essa mesma operação. A versão portátil usa o mesmo armazenamento local de perfis
+do aplicativo instalado; não leva os dados dentro do executável. Use a exportação
+de backup para transferir os dados.
+
+Para gerar um instalador:
+
+```powershell
+npm run build:win:installer
+```
+
+Resultado: `dist/windows/GuiL-1.0.0-windows-x64-setup.exe`. O instalador está em português,
+permite escolher a pasta e cria atalhos na área de trabalho e no menu Iniciar.
+A instalação padrão é por usuário; a desinstalação preserva os perfis e os dados.
+
+Para gerar apenas a pasta do aplicativo, use `npm run build:win:unpack` e execute
+`dist/windows/win-unpacked/guil.exe` (mantenha os demais arquivos dessa pasta juntos).
+
+A primeira compilação precisa de internet para baixar as ferramentas e o Electron.
+O aplicativo gerado funciona offline, e os comandos não publicam arquivos.
+Os executáveis são gerados sem assinatura digital. O ícone do Windows fica em
+`build/icon.ico`; a configuração de empacotamento está em `electron-builder.yml`.
+As pastas `out/` e `dist/` são geradas automaticamente; altere o código em `src/`.
+
+Se a criação do instalador falhar com `spawn UNKNOWN`, confira o histórico do
+Controle de Aplicativos do Windows: o NSIS executa um auxiliar local para gerar o
+desinstalador. Neste ambiente, esse auxiliar foi bloqueado pela política do Windows.
+Nesse caso, gere a versão portátil ou a pasta executável; para gerar o instalador,
+use um ambiente de compilação cuja política permita o auxiliar do NSIS.
+
 ## Verificações
 
 ```bash

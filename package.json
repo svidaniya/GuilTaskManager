@@ -4,6 +4,9 @@
   "description": "Gerenciador pessoal de tarefas",
   "main": "./out/main/index.js",
   "author": "GuiL",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "format": "prettier --write .",
@@ -16,7 +19,10 @@
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
-    "build:win": "npm run build && electron-builder --win",
+    "build:win": "npm run build && electron-builder --win portable --x64 --publish never",
+    "build:win:portable": "npm run build:win",
+    "build:win:installer": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "build:win:unpack": "npm run build && electron-builder --win --x64 --dir --publish never",
     "build:mac": "electron-vite build && electron-builder --mac",
     "build:linux": "electron-vite build && electron-builder --linux"
   },
@@ -29,13 +35,13 @@
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
     "@electron-toolkit/eslint-config-ts": "^4.0.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
+    "@tailwindcss/vite": "^4.1.11",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@tailwindcss/vite": "^4.1.11",
     "@vitejs/plugin-react": "^6.1.2",
     "electron": "^44.7.2",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
@@ -44,8 +50,8 @@
     "prettier": "^3.9.10",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "tailwindcss": "^4.1.11",
     "typescript": "^5.9.3",
-    "vite": "^8.3.4",
-    "tailwindcss": "^4.1.11"
+    "vite": "^8.3.4"
   }
 }
