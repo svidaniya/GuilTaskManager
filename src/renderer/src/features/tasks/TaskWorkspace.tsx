@@ -2,6 +2,7 @@
 import { ArrowDownWideNarrow, ArrowUpWideNarrow, Check, CirclePlus } from 'lucide-react'
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { Button, Input, SelectPicker } from '../../components/ui'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
 import { TaskFilters } from './TaskFilters'
 import { EMPTY_TASK_FILTERS, filterTasks, type TaskFiltersState } from './filterTasks'
@@ -23,6 +24,7 @@ export function TaskWorkspace({
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
   const [tags, setTags] = useState<Tag[]>([])
@@ -155,10 +157,6 @@ export function TaskWorkspace({
   }
 
   async function removeTask(task: Task): Promise<void> {
-    if (
-      !window.confirm(`Excluir “${task.title}” permanentemente? Esta ação não pode ser desfeita.`)
-    )
-      return
     try {
       await window.api.tasks.delete(task.id)
       setTasks((current) => current.filter((item) => item.id !== task.id))
@@ -176,7 +174,7 @@ export function TaskWorkspace({
       task={task}
       currentTime={currentTime}
       onUpdate={(operation) => updateTask(task, operation)}
-      onDelete={() => void removeTask(task)}
+      onDelete={() => setPendingDelete(task)}
       onOpenDetails={() => setSelectedTask(task)}
       statuses={statuses}
       trackerActive={tracker.active?.taskId === task.id}
@@ -292,7 +290,7 @@ export function TaskWorkspace({
             }))}
             onStatusChange={(task, status) => void updateTask(task, () => window.api.tasks.setStatus(task.id, status))}
             onOpenDetails={(task) => setSelectedTask(task)}
-            onDelete={(task) => void removeTask(task)}
+            onDelete={(task) => setPendingDelete(task)}
             statuses={statuses}
             tracker={tracker}
             currentTime={currentTime}
@@ -358,6 +356,19 @@ export function TaskWorkspace({
             )
             if (saved) setSelectedTask(null)
             return saved
+          }}
+        />
+      )}
+      {pendingDelete && (
+        <ConfirmationDialog
+          title="Excluir tarefa?"
+          message={`Excluir “${pendingDelete.title}” permanentemente? Esta ação não pode ser desfeita.`}
+          confirmLabel="Excluir tarefa"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            const task = pendingDelete
+            setPendingDelete(null)
+            void removeTask(task)
           }}
         />
       )}

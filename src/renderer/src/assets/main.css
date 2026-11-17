@@ -3557,6 +3557,42 @@ button:focus-visible {
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
+.confirmation-dialog-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.confirmation-dialog-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid var(--primary-border);
+  border-radius: 50%;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.confirmation-dialog-body.is-destructive .confirmation-dialog-icon {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.confirmation-dialog-message {
+  margin: 0 !important;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.confirmation-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
 .profile-form {
   border: 0;
   padding: 0;

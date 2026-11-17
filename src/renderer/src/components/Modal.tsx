@@ -6,12 +6,14 @@ export function Modal({
   title,
   children,
   onClose,
-  busy = false
+  busy = false,
+  descriptionId
 }: {
   title: string
   children: React.ReactNode
   onClose: () => void
   busy?: boolean
+  descriptionId?: string
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -33,6 +35,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
+        aria-describedby={descriptionId}
         aria-busy={busy}
         tabIndex={-1}
         onKeyDown={(e) => {

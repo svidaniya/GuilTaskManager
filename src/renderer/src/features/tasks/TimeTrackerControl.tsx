@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import { Button } from '../../components/ui'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 
 export function TimeTrackerControl({
   taskId,
@@ -24,6 +26,7 @@ export function TimeTrackerControl({
   compact?: boolean
   onReset?: () => Promise<void>
 }): React.JSX.Element {
+  const [confirmReset, setConfirmReset] = useState(false)
   const elapsed =
     totalSeconds +
     (active && startedAt ? Math.floor((currentTime - new Date(startedAt).getTime()) / 1000) : 0)
@@ -60,19 +63,24 @@ export function TimeTrackerControl({
             aria-label={`Reiniciar rastreamento de ${taskTitle}`}
             title="Reiniciar rastreamento e apagar sessões"
             disabled={disabled}
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Reiniciar o rastreamento apagará o tempo acumulado e todas as sessões desta tarefa. Esta ação não pode ser desfeita. Deseja continuar?'
-                )
-              )
-                void onReset()
-            }}
+            onClick={() => setConfirmReset(true)}
           >
             <RotateCcw size={14} />
           </Button>
         )}
       </span>
+      {confirmReset && (
+        <ConfirmationDialog
+          title="Reiniciar rastreamento?"
+          message="Reiniciar o rastreamento apagará o tempo acumulado e todas as sessões desta tarefa. Esta ação não pode ser desfeita. Deseja continuar?"
+          confirmLabel="Reiniciar rastreamento"
+          onCancel={() => setConfirmReset(false)}
+          onConfirm={() => {
+            setConfirmReset(false)
+            if (onReset) void onReset()
+          }}
+        />
+      )}
     </div>
   )
 }

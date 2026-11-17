@@ -11,6 +11,7 @@ import {
   Trash2,
   X
 } from 'lucide-react'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import type {
   Task,
   TaskPriority,
@@ -98,6 +99,7 @@ export function TaskDetailsDialog({
   const [editingSession, setEditingSession] = useState<TimeSession | null>(null)
   const [sessionError, setSessionError] = useState('')
   const [sessionBusy, setSessionBusy] = useState(false)
+  const [pendingSessionDelete, setPendingSessionDelete] = useState<TimeSession | null>(null)
   const [sessionPage, setSessionPage] = useState(1)
   const previousTaskIdRef = useRef(task.id)
   const sessionPageCount = Math.max(1, Math.ceil(sessions.length / TIME_SESSION_PAGE_SIZE))
@@ -206,7 +208,6 @@ export function TaskDetailsDialog({
   }
 
   async function removeSession(session: TimeSession): Promise<void> {
-    if (!window.confirm('Excluir esta sessão de trabalho? Esta ação não pode ser desfeita.')) return
     setSessionBusy(true)
     try {
       await onTimeMutation(() => window.api.tracker.sessions.delete(session.id))
@@ -696,7 +697,7 @@ export function TaskDetailsDialog({
                           type="button"
                           aria-label="Excluir sessão"
                           disabled={sessionBusy || trackerRunning}
-                          onClick={() => void removeSession(session)}
+                          onClick={() => setPendingSessionDelete(session)}
                         >
                           <Trash2 size={13} />
                         </Button>
@@ -759,6 +760,19 @@ export function TaskDetailsDialog({
           </footer>
         </form>
       </section>
+      {pendingSessionDelete && (
+        <ConfirmationDialog
+          title="Excluir sessão?"
+          message="Excluir esta sessão de trabalho? Esta ação não pode ser desfeita."
+          confirmLabel="Excluir sessão"
+          onCancel={() => setPendingSessionDelete(null)}
+          onConfirm={() => {
+            const session = pendingSessionDelete
+            setPendingSessionDelete(null)
+            void removeSession(session)
+          }}
+        />
+      )}
     </div>
   )
 }
