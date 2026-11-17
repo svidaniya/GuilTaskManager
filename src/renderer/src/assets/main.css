@@ -2061,3 +2061,28 @@ button:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+.subtle-link {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 140ms ease, text-decoration-color 140ms ease;
+}
+
+.subtle-link:hover,
+.subtle-link:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+
+.subtle-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 2px;
+}

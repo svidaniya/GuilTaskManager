@@ -201,12 +201,12 @@ function HomePage({
         <div className="welcome-decoration" aria-hidden="true" />
       </div>
 
-      <TaskWorkspace />
+      <TaskWorkspace onOpenAppearance={onOpenAppearance} />
     </section>
   )
 }
 
-function TaskWorkspace(): React.JSX.Element {
+function TaskWorkspace({ onOpenAppearance }: { onOpenAppearance: () => void }): React.JSX.Element {
   const [tasks, setTasks] = useState<Task[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [newTitle, setNewTitle] = useState('')
@@ -373,6 +373,7 @@ function TaskWorkspace(): React.JSX.Element {
           task={selectedTask}
           tags={tags}
           error={error}
+          onOpenAppearance={onOpenAppearance}
           onClose={() => setSelectedTask(null)}
           onSave={async (input) => {
             const saved = await updateTask(selectedTask, () =>
@@ -571,12 +572,14 @@ function TaskDetailsDialog({
   task,
   tags,
   error,
+  onOpenAppearance,
   onClose,
   onSave
 }: {
   task: Task
   tags: Tag[]
   error: string
+  onOpenAppearance: () => void
   onClose: () => void
   onSave: (input: UpdateTaskInput) => Promise<boolean>
 }): React.JSX.Element {
@@ -724,7 +727,16 @@ function TaskDetailsDialog({
             {tags.length ? (
               <TagMultiSelect tags={tags} value={selectedTagIds} onChange={setSelectedTagIds} />
             ) : (
-              <p>Crie tags nas configurações para organizá-las por tarefa.</p>
+              <a
+                className="subtle-link"
+                href="#preferencias"
+                onClick={(event) => {
+                  event.preventDefault()
+                  onOpenAppearance()
+                }}
+              >
+                Cadastre uma tag aqui
+              </a>
             )}
           </fieldset>
           {error && (
