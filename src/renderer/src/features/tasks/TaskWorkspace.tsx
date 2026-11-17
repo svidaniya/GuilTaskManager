@@ -7,6 +7,7 @@ import { TaskFilters } from './TaskFilters'
 import { EMPTY_TASK_FILTERS, filterTasks, type TaskFiltersState } from './filterTasks'
 import { TaskRow } from './TaskRow'
 import { KanbanBoard } from './KanbanBoard'
+import { GanttBoard } from './GanttBoard'
 import { DEFAULT_TASK_ORGANIZATION, groupTasksByStatus, readTaskOrganization, sortTasks, TASK_ORGANIZATION_STORAGE_KEY, type TaskOrganization } from './organizeTasks'
 import { TaskTable } from './TaskTable'
 
@@ -15,7 +16,7 @@ export function TaskWorkspace({
   view
 }: {
   onOpenAppearance: () => void
-  view: 'list' | 'table' | 'kanban'
+  view: 'list' | 'table' | 'kanban' | 'gantt'
 }): React.JSX.Element {
   const [tasks, setTasks] = useState<Task[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -253,7 +254,7 @@ export function TaskWorkspace({
       <div className="task-list" aria-live="polite">
         {isLoading ? (
           <p className="task-list-message">Carregando tarefas...</p>
-        ) : tasks.length === 0 && view !== 'kanban' ? (
+        ) : tasks.length === 0 && view !== 'kanban' && view !== 'gantt' ? (
           <div className="task-empty-state">
             <span className="empty-icon">
               <Check size={19} />
@@ -263,7 +264,7 @@ export function TaskWorkspace({
               <p>Adicione uma tarefa acima para começar a organizar suas atividades.</p>
             </div>
           </div>
-        ) : filteredTasks.length === 0 && !(view === 'kanban' && tasks.length === 0) ? (
+        ) : filteredTasks.length === 0 && !((view === 'kanban' || view === 'gantt') && tasks.length === 0) ? (
           <div className="task-filter-empty">
             <div>
               <h3>Nenhuma tarefa encontrada</h3>
@@ -302,6 +303,12 @@ export function TaskWorkspace({
             statuses={statuses}
             currentTime={currentTime}
             onMoveTask={(task, status) => void updateTask(task, () => window.api.tasks.setStatus(task.id, status))}
+            onOpenDetails={(task) => setSelectedTask(task)}
+          /> : view === 'gantt' ? <GanttBoard
+            tasks={organizedTasks}
+            statuses={statuses}
+            onUpdateTask={(task, dates) => updateTask(task, () => window.api.tasks.update(task.id, { title: task.title, ...dates }))}
+            onUpdateStatus={(task, status) => updateTask(task, () => window.api.tasks.setStatus(task.id, status))}
             onOpenDetails={(task) => setSelectedTask(task)}
           /> : organization.groupByStatus ? taskGroups.map((group) => (
             <section className="task-status-group" key={group.name} aria-label={`Status ${group.name}`}>
