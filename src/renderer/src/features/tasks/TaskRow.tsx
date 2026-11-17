@@ -1,0 +1,194 @@
+import { useRef } from 'react'
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Flag,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  X
+} from 'lucide-react'
+import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
+import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
+import { formatDateTime, formatEstimate } from './taskUtils'
+
+export function TaskRow({
+  task,
+  currentTime,
+  onUpdate,
+  onDelete,
+  onOpenDetails,
+  statuses
+}: {
+  task: Task
+  currentTime: number
+  onUpdate: (operation: () => Promise<Task>) => Promise<boolean>
+  onDelete: () => void
+  onOpenDetails: () => void
+  statuses: TaskStatusDefinition[]
+}): React.JSX.Element {
+  const statusDefinition = statuses.find((item) => item.name === task.status)
+  const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
+  const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
+  const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
+  const completedLate = Boolean(
+    statusDefinition?.isCompleted &&
+    task.completedAt &&
+    dueTime < new Date(task.completedAt).getTime()
+  )
+
+  function changeStatus(status: TaskStatus): void {
+    void onUpdate(() => window.api.tasks.setStatus(task.id, status))
+  }
+
+  return (
+    <article
+      className={`task-row${isClosed ? ' task-row-closed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
+    >
+      <>
+        <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
+        <div className="task-row-copy">
+          <span className="task-title">{task.title}</span>
+          <div className="task-row-subtitle">
+            {task.startAt && (
+              <span className="task-meta-item">Início {formatDateTime(task.startAt)}</span>
+            )}
+            {task.dueAt && (
+              <span
+                className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
+                aria-label={`${completedLate ? 'Concluída fora do prazo' : isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt)}`}
+              >
+                {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
+                {isOverdue ? 'Vencida' : 'Prazo'}{' '}
+                <time className={completedLate ? 'late-date' : undefined} dateTime={task.dueAt}>
+                  {formatDateTime(task.dueAt)}
+                </time>
+              </span>
+            )}
+            {task.estimatedSeconds !== null && (
+              <span className="task-meta-item">
+                Estimativa {formatEstimate(task.estimatedSeconds)}
+              </span>
+            )}
+            {task.priority && (
+              <span className={`task-priority priority-${task.priority.toLowerCase()}`}>
+                <Flag size={11} fill="currentColor" />
+                {task.priority}
+              </span>
+            )}
+            {task.tags.map((tag) => (
+              <span
+                className="task-tag-chip"
+                key={tag.id}
+                style={{ '--tag-color': tag.color } as React.CSSProperties}
+              >
+                {tag.name}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="task-actions">
+          {isClosed ? (
+            <button
+              className="task-icon-action"
+              type="button"
+              aria-label={`Reabrir ${task.title}`}
+              title="Reabrir tarefa"
+              onClick={() => void onUpdate(() => window.api.tasks.reopen(task.id))}
+            >
+              <RotateCcw size={15} />
+            </button>
+          ) : (
+            <>
+              <button
+                className="task-icon-action complete-action"
+                type="button"
+                aria-label={`Concluir ${task.title}`}
+                title="Concluir tarefa"
+                onClick={() => void onUpdate(() => window.api.tasks.complete(task.id))}
+              >
+                <CheckCircle2 size={16} />
+              </button>
+              <button
+                className="task-icon-action"
+                type="button"
+                aria-label={`Cancelar ${task.title}`}
+                title="Cancelar tarefa"
+                onClick={() => void onUpdate(() => window.api.tasks.cancel(task.id))}
+              >
+                <X size={16} />
+              </button>
+            </>
+          )}
+          <button
+            className="task-icon-action"
+            type="button"
+            aria-label={`Editar ${task.title}`}
+            title="Ver detalhes da tarefa"
+            onClick={onOpenDetails}
+          >
+            <Pencil size={14} />
+          </button>
+          <button
+            className="task-icon-action delete-action"
+            type="button"
+            aria-label={`Excluir ${task.title}`}
+            title="Excluir permanentemente"
+            onClick={onDelete}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </>
+    </article>
+  )
+}
+
+export function StatusPicker({
+  status,
+  statuses,
+  onChange
+}: {
+  status: TaskStatus
+  statuses: TaskStatusDefinition[]
+  onChange: (status: TaskStatus) => void
+}): React.JSX.Element {
+  const pickerRef = useRef<HTMLDetailsElement>(null)
+  useDismissDetailsOnOutsideClick(pickerRef)
+  const definition = statuses.find((item) => item.name === status)
+  const colorStyle = { '--status-color': definition?.color ?? '#8d909b' } as React.CSSProperties
+
+  return (
+    <details ref={pickerRef} className="status-picker">
+      <summary
+        className={`status-dot-trigger${definition?.isCancelled ? ' status-cancelled' : ''}`}
+        style={colorStyle}
+        aria-label={`Status: ${status}`}
+        title={`Status: ${status}`}
+      >
+        <i />
+      </summary>
+      <div className="status-menu" role="menu">
+        {statuses.map((item) => (
+          <button
+            key={item.name}
+            className={`status-menu-item${status === item.name ? ' selected' : ''}${item.isCancelled ? ' status-cancelled' : ''}`}
+            type="button"
+            role="menuitemradio"
+            aria-checked={status === item.name}
+            style={{ '--status-color': item.color } as React.CSSProperties}
+            onClick={(event) => {
+              onChange(item.name)
+              event.currentTarget.closest('details')?.removeAttribute('open')
+            }}
+          >
+            <i />
+            <span>{item.name}</span>
+            {status === item.name && <Check size={14} />}
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
