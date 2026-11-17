@@ -23,7 +23,11 @@ import {
   saveTag,
   deleteTag,
   updateTask,
-  writeSetting
+  writeSetting,
+  getTimeTrackerState,
+  startTaskTimer,
+  pauseTaskTimer,
+  adjustTaskTime
 } from './database'
 
 function registerPersistenceHandlers(): void {
@@ -42,6 +46,16 @@ function registerPersistenceHandlers(): void {
 }
 
 function registerTaskHandlers(): void {
+  ipcMain.handle('tracker:get', () => handleStorageOperation(getTimeTrackerState))
+  ipcMain.handle('tracker:start', (_event, id: unknown) =>
+    handleStorageOperation(() => startTaskTimer(id as string))
+  )
+  ipcMain.handle('tracker:pause', (_event, id: unknown) =>
+    handleStorageOperation(() => pauseTaskTimer(id as string))
+  )
+  ipcMain.handle('tracker:adjust', (_event, id: unknown, seconds: unknown) =>
+    handleStorageOperation(() => adjustTaskTime(id as string, seconds as number))
+  )
   ipcMain.handle('tags:list', () => handleStorageOperation(listTags))
   ipcMain.handle('tags:save', (_event, input: unknown, id: unknown) =>
     handleStorageOperation(() =>

@@ -7,7 +7,8 @@ import type {
   TaskStatusDefinition,
   TaskStatusInput,
   Tag,
-  TagInput
+  TagInput,
+  TimeTrackerState
 } from '../shared/task'
 
 type StorageResult<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -38,6 +39,13 @@ const api = {
     reopen: (id: string): Promise<Task> => invokeStorage('tasks:reopen', id),
     cancel: (id: string): Promise<Task> => invokeStorage('tasks:cancel', id),
     delete: (id: string): Promise<boolean> => invokeStorage('tasks:delete', id)
+  },
+  tracker: {
+    get: (): Promise<TimeTrackerState> => invokeStorage('tracker:get'),
+    start: (taskId: string): Promise<TimeTrackerState> => invokeStorage('tracker:start', taskId),
+    pause: (taskId: string): Promise<TimeTrackerState> => invokeStorage('tracker:pause', taskId),
+    adjust: (taskId: string, seconds: number): Promise<TimeTrackerState> =>
+      invokeStorage('tracker:adjust', taskId, seconds)
   },
   statuses: {
     list: (): Promise<TaskStatusDefinition[]> => invokeStorage('statuses:list'),

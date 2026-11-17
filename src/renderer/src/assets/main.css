@@ -1019,6 +1019,101 @@ button:focus-visible {
   flex: 1 1 auto;
   gap: 4px;
 }
+
+.time-tracker-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: max-content;
+  color: var(--muted);
+}
+.time-tracker-time {
+  min-width: 5.5rem;
+  color: var(--foreground);
+  font: 600 12px/1.2 var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.time-tracker-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.55;
+}
+.time-tracker-control.is-running .time-tracker-indicator {
+  background: var(--success, #4ade80);
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #4ade80) 18%, transparent);
+}
+.time-tracker-control.is-running .time-tracker-time {
+  color: var(--success);
+}
+.time-tracker-button {
+  min-height: 30px;
+  padding-inline: 8px;
+  gap: 5px;
+  font-size: 11px;
+}
+.task-dialog-tracker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius, 6px);
+  background: var(--surface-raised, var(--card));
+}
+.time-tracker-control.compact {
+  gap: 5px;
+}
+.time-tracker-control.compact .time-tracker-time {
+  min-width: 3.4rem;
+  font-size: 9px;
+}
+.time-tracker-button.compact {
+  width: 27px;
+  min-width: 27px;
+  min-height: 27px;
+  height: 27px;
+  padding: 0;
+  justify-content: center;
+}
+.task-tracker-total-label {
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+.task-time-adjust {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.task-time-adjust-input {
+  width: 148px;
+  min-width: 148px;
+}
+.task-time-adjust-field {
+  width: 100%;
+  min-width: 0;
+}
+.task-time-adjust-actions {
+  display: flex;
+  gap: 5px;
+}
+.task-time-adjust-actions .ui-button {
+  min-height: 30px;
+  padding-inline: 8px;
+  font-size: 10px;
+}
+.task-time-adjust .field-error {
+  flex-basis: 100%;
+}
+@media (max-width: 640px) {
+  .task-time-adjust-actions {
+    flex-wrap: wrap;
+  }
+}
 .task-row-subtitle {
   display: flex;
   flex-wrap: wrap;
@@ -1645,7 +1740,8 @@ button:focus-visible {
   transition: opacity 0.14s ease;
 }
 .task-row:hover .task-actions,
-.task-actions:focus-within {
+.task-actions:focus-within,
+.task-actions:has(.time-tracker-control.is-running) {
   opacity: 1;
 }
 .task-icon-action {

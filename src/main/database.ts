@@ -85,6 +85,28 @@ const migrations: Migration[] = [
       PRIMARY KEY (task_id, tag_id)
     );
     CREATE INDEX idx_task_tags_tag_id ON task_tags(tag_id);`
+  },
+  {
+    version: 2,
+    sql: `CREATE TABLE time_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      started_at TEXT NOT NULL,
+      ended_at TEXT,
+      CHECK (ended_at IS NULL OR ended_at >= started_at)
+    );
+    CREATE INDEX idx_time_entries_task ON time_entries(task_id, started_at);
+    CREATE UNIQUE INDEX idx_time_entries_single_active ON time_entries((1)) WHERE ended_at IS NULL;`
+  },
+  {
+    version: 3,
+    sql: `CREATE TABLE time_adjustments (
+      id TEXT PRIMARY KEY NOT NULL,
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      seconds INTEGER NOT NULL CHECK (seconds <> 0),
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_time_adjustments_task ON time_adjustments(task_id, created_at);`
   }
 ]
 
@@ -171,6 +193,104 @@ export function writeSetting(key: string, value: unknown): void {
 export function removeSetting(key: string): boolean {
   validateKey(key)
   return getDatabase().prepare('DELETE FROM app_settings WHERE key = ?').run(key).changes > 0
+}
+
+export function getTimeTrackerState(): import('../shared/task').TimeTrackerState {
+  const db = getDatabase()
+  const active = db
+    .prepare(
+      'SELECT task_id AS taskId, started_at AS startedAt FROM time_entries WHERE ended_at IS NULL'
+    )
+    .get() as { taskId: string; startedAt: string } | undefined
+  const rows = db
+    .prepare(
+      'SELECT task_id AS taskId, SUM(ROUND((julianday(ended_at) - julianday(started_at)) * 86400)) AS seconds FROM time_entries WHERE ended_at IS NOT NULL GROUP BY task_id'
+    )
+    .all() as { taskId: string; seconds: number }[]
+  const adjustments = db
+    .prepare(
+      'SELECT task_id AS taskId, SUM(seconds) AS seconds FROM time_adjustments GROUP BY task_id'
+    )
+    .all() as { taskId: string; seconds: number }[]
+  const totals = new Map<string, number>()
+  rows.forEach((row) => totals.set(row.taskId, row.seconds ?? 0))
+  adjustments.forEach((row) => totals.set(row.taskId, (totals.get(row.taskId) ?? 0) + row.seconds))
+  return {
+    active: active ?? null,
+    totals: Object.fromEntries(totals)
+  }
+}
+
+export function adjustTaskTime(
+  taskId: string,
+  seconds: number
+): import('../shared/task').TimeTrackerState {
+  validateTaskId(taskId)
+  if (!Number.isSafeInteger(seconds) || seconds === 0)
+    throw new Error('Informe um ajuste de tempo válido.')
+  const db = getDatabase()
+  if (!db.prepare('SELECT 1 FROM tasks WHERE id=?').get(taskId))
+    throw new Error('A tarefa não foi encontrada.')
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    if (db.prepare('SELECT 1 FROM time_entries WHERE ended_at IS NULL').get()) {
+      throw new Error('Pause o cronômetro antes de ajustar o tempo.')
+    }
+    const row = db
+      .prepare(
+        `SELECT
+      COALESCE((SELECT SUM(ROUND((julianday(ended_at)-julianday(started_at))*86400)) FROM time_entries WHERE task_id=? AND ended_at IS NOT NULL),0)
+      + COALESCE((SELECT SUM(seconds) FROM time_adjustments WHERE task_id=?),0) AS total`
+      )
+      .get(taskId, taskId) as { total: number }
+    if (row.total + seconds < 0)
+      throw new Error('O ajuste não pode deixar o tempo rastreado abaixo de zero.')
+    db.prepare('INSERT INTO time_adjustments(id,task_id,seconds,created_at) VALUES(?,?,?,?)').run(
+      randomUUID(),
+      taskId,
+      seconds,
+      new Date().toISOString()
+    )
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+  return getTimeTrackerState()
+}
+
+export function startTaskTimer(taskId: string): import('../shared/task').TimeTrackerState {
+  validateTaskId(taskId)
+  const db = getDatabase()
+  if (!db.prepare('SELECT 1 FROM tasks WHERE id=?').get(taskId))
+    throw new Error('A tarefa não foi encontrada.')
+  const now = new Date().toISOString()
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.prepare('UPDATE time_entries SET ended_at=? WHERE ended_at IS NULL').run(now)
+    if (
+      !db.prepare('SELECT 1 FROM time_entries WHERE task_id=? AND ended_at IS NULL').get(taskId)
+    ) {
+      db.prepare('INSERT INTO time_entries(id,task_id,started_at) VALUES(?,?,?)').run(
+        randomUUID(),
+        taskId,
+        now
+      )
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+  return getTimeTrackerState()
+}
+
+export function pauseTaskTimer(taskId: string): import('../shared/task').TimeTrackerState {
+  validateTaskId(taskId)
+  getDatabase()
+    .prepare('UPDATE time_entries SET ended_at=? WHERE task_id=? AND ended_at IS NULL')
+    .run(new Date().toISOString(), taskId)
+  return getTimeTrackerState()
 }
 
 export function listTasks(): Task[] {

@@ -67,3 +67,8 @@ export interface UpdateTaskInput {
   tagIds?: string[]
   completeWhenSubtasksComplete?: boolean
 }
+
+export interface TimeTrackerState {
+  active: { taskId: string; startedAt: string } | null
+  totals: Record<string, number>
+}

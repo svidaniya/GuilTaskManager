@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, CirclePlus } from 'lucide-react'
-import type { Tag, Task, TaskStatusDefinition } from '../../../../shared/task'
+import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { Button, Input } from '../../components/ui'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
 import { TaskRow } from './TaskRow'
@@ -18,6 +18,8 @@ export function TaskWorkspace({
   const [currentTime, setCurrentTime] = useState(0)
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
   const [tags, setTags] = useState<Tag[]>([])
+  const [tracker, setTracker] = useState<TimeTrackerState>({ active: null, totals: {} })
+  const [trackerBusy, setTrackerBusy] = useState(false)
 
   useEffect(() => {
     window.api.statuses
@@ -35,9 +37,40 @@ export function TaskWorkspace({
   }, [])
 
   useEffect(() => {
-    const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000)
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 1000)
     return () => window.clearInterval(interval)
   }, [])
+
+  useEffect(() => {
+    window.api.tracker
+      .get()
+      .then(setTracker)
+      .catch((loadError: unknown) =>
+        setError(
+          loadError instanceof Error ? loadError.message : 'Não foi possível carregar o cronômetro.'
+        )
+      )
+  }, [])
+
+  async function toggleTracker(taskId: string, active: boolean): Promise<void> {
+    if (trackerBusy) return
+    setTrackerBusy(true)
+    try {
+      setTracker(
+        await (active ? window.api.tracker.pause(taskId) : window.api.tracker.start(taskId))
+      )
+      setCurrentTime(Date.now())
+      setError('')
+    } catch (trackerError) {
+      setError(
+        trackerError instanceof Error
+          ? trackerError.message
+          : 'Não foi possível atualizar o cronômetro.'
+      )
+    } finally {
+      setTrackerBusy(false)
+    }
+  }
 
   useEffect(() => {
     let ignore = false
@@ -167,6 +200,13 @@ export function TaskWorkspace({
               onDelete={() => void removeTask(task)}
               onOpenDetails={() => setSelectedTask(task)}
               statuses={statuses}
+              trackerActive={tracker.active?.taskId === task.id}
+              trackerStartedAt={
+                tracker.active?.taskId === task.id ? tracker.active.startedAt : null
+              }
+              trackedSeconds={tracker.totals[task.id] ?? 0}
+              onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
+              trackerDisabled={trackerBusy}
             />
           ))
         )}
@@ -174,6 +214,29 @@ export function TaskWorkspace({
       {selectedTask && (
         <TaskDetailsDialog
           task={selectedTask}
+          trackerActive={tracker.active?.taskId === selectedTask.id}
+          trackerStartedAt={
+            tracker.active?.taskId === selectedTask.id ? tracker.active.startedAt : null
+          }
+          trackedSeconds={tracker.totals[selectedTask.id] ?? 0}
+          currentTime={currentTime}
+          onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
+          trackerDisabled={trackerBusy}
+          trackerUnavailable={Boolean(
+            statuses.find((status) => status.name === selectedTask.status)?.isCompleted ||
+            statuses.find((status) => status.name === selectedTask.status)?.isCancelled
+          )}
+          trackerRunning={tracker.active !== null}
+          onAdjustTime={async (taskId, seconds) => {
+            if (tracker.active) throw new Error('Pause o cronômetro antes de ajustar o tempo.')
+            setTrackerBusy(true)
+            try {
+              setTracker(await window.api.tracker.adjust(taskId, seconds))
+              setCurrentTime(Date.now())
+            } finally {
+              setTrackerBusy(false)
+            }
+          }}
           tags={tags}
           error={error}
           onOpenAppearance={onOpenAppearance}

@@ -6,7 +6,8 @@ import type {
   TaskStatusDefinition,
   TaskStatusInput,
   Tag,
-  TagInput
+  TagInput,
+  TimeTrackerState
 } from '../shared/task'
 
 export {}
@@ -29,6 +30,12 @@ declare global {
         reopen: (id: string) => Promise<Task>
         cancel: (id: string) => Promise<Task>
         delete: (id: string) => Promise<boolean>
+      }
+      tracker: {
+        get: () => Promise<TimeTrackerState>
+        start: (taskId: string) => Promise<TimeTrackerState>
+        pause: (taskId: string) => Promise<TimeTrackerState>
+        adjust: (taskId: string, seconds: number) => Promise<TimeTrackerState>
       }
       statuses: {
         list: () => Promise<TaskStatusDefinition[]>

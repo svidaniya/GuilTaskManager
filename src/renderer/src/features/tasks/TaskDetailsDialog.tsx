@@ -18,6 +18,7 @@ import {
   toIsoDateTime,
   toLocalDateTime
 } from './taskUtils'
+import { TimeTrackerControl } from './TimeTrackerControl'
 
 export function TaskDetailsDialog({
   task,
@@ -26,7 +27,16 @@ export function TaskDetailsDialog({
   onOpenAppearance,
   onRefresh,
   onClose,
-  onSave
+  onSave,
+  trackerActive,
+  trackerStartedAt,
+  trackedSeconds,
+  currentTime,
+  onTrackerToggle,
+  trackerDisabled,
+  trackerUnavailable,
+  trackerRunning,
+  onAdjustTime
 }: {
   task: Task
   tags: Tag[]
@@ -35,6 +45,15 @@ export function TaskDetailsDialog({
   onRefresh: () => Promise<void>
   onClose: () => void
   onSave: (input: UpdateTaskInput) => Promise<boolean>
+  trackerActive: boolean
+  trackerStartedAt: string | null
+  trackedSeconds: number
+  currentTime: number
+  onTrackerToggle: (taskId: string, active: boolean) => void
+  trackerDisabled: boolean
+  trackerUnavailable: boolean
+  trackerRunning: boolean
+  onAdjustTime: (taskId: string, seconds: number) => Promise<void>
 }): React.JSX.Element {
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(task.description)
@@ -51,6 +70,9 @@ export function TaskDetailsDialog({
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
   const [subtaskError, setSubtaskError] = useState('')
   const [subtaskBusy, setSubtaskBusy] = useState(false)
+  const [adjustDuration, setAdjustDuration] = useState('')
+  const [adjustError, setAdjustError] = useState('')
+  const [adjustBusy, setAdjustBusy] = useState(false)
 
   function changeStartAt(value: string): void {
     setStartAt(value)
@@ -118,6 +140,28 @@ export function TaskDetailsDialog({
       )
     } finally {
       setSubtaskBusy(false)
+    }
+  }
+
+  async function adjustTime(direction: 1 | -1): Promise<void> {
+    let seconds: number
+    try {
+      const parsed = parseDuration(adjustDuration)
+      if (!parsed) throw new Error('Informe um tempo maior que zero.')
+      seconds = parsed * direction
+    } catch (error) {
+      setAdjustError(error instanceof Error ? error.message : 'Duração inválida.')
+      return
+    }
+    setAdjustBusy(true)
+    try {
+      await onAdjustTime(task.id, seconds)
+      setAdjustDuration('')
+      setAdjustError('')
+    } catch (error) {
+      setAdjustError(error instanceof Error ? error.message : 'Não foi possível ajustar o tempo.')
+    } finally {
+      setAdjustBusy(false)
     }
   }
 
@@ -357,6 +401,76 @@ export function TaskDetailsDialog({
               >
                 Concluir tarefa ao finalizar subtarefas
               </Checkbox>
+            </div>
+          </ContentSection>
+          <ContentSection
+            collapsible={true}
+            defaultCollapsed={true}
+            title="Rastreamento de tempo"
+            className="form-field full-field task-form-section"
+          >
+            <div className="task-time-adjust">
+              <div className="flex flex-row gap-2 items-center">
+                <label className="form-field task-time-adjust-input">
+                  <span>
+                    Ajuste manual
+                  </span>
+
+
+                  <div className="task-time-adjust-actions flex flex-row h-10 items-center">
+                    <Input
+                      aria-label="Tempo para adicionar ou retirar"
+                      className="duration-input task-time-adjust-field"
+                      placeholder="Ex.: 1h 20m"
+                      value={adjustDuration}
+                      disabled={trackerRunning || adjustBusy}
+                      onChange={(event) => {
+                        setAdjustDuration(event.target.value)
+                        setAdjustError('')
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      type="button"
+                      disabled={trackerRunning || adjustBusy || !adjustDuration.trim()}
+                      onClick={() => void adjustTime(-1)}
+                    >
+                      Retirar
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      disabled={trackerRunning || adjustBusy || !adjustDuration.trim()}
+                      onClick={() => void adjustTime(1)}
+                    >
+                      Adicionar
+                    </Button>
+                  </div>
+
+
+                </label>
+
+              </div>
+
+              <div className="task-dialog-tracker">
+                <span className="task-tracker-total-label">Tempo</span>
+                <TimeTrackerControl
+                  taskId={task.id}
+                  taskTitle={task.title}
+                  active={trackerActive}
+                  startedAt={trackerStartedAt}
+                  totalSeconds={trackedSeconds}
+                  currentTime={currentTime}
+                  onToggle={onTrackerToggle}
+                  compact
+                  disabled={trackerDisabled || (trackerUnavailable && !trackerActive)}
+                />
+              </div>
+              {adjustError && (
+                <span className="field-error" role="alert">
+                  {adjustError}
+                </span>
+              )}
             </div>
           </ContentSection>
           {error && (

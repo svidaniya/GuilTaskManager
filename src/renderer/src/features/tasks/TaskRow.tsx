@@ -12,6 +12,7 @@ import {
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
 import { formatDateTime, formatEstimate } from './taskUtils'
+import { TimeTrackerControl } from './TimeTrackerControl'
 
 export function TaskRow({
   task,
@@ -19,7 +20,12 @@ export function TaskRow({
   onUpdate,
   onDelete,
   onOpenDetails,
-  statuses
+  statuses,
+  trackerActive,
+  trackerStartedAt,
+  trackedSeconds,
+  onTrackerToggle,
+  trackerDisabled
 }: {
   task: Task
   currentTime: number
@@ -27,6 +33,11 @@ export function TaskRow({
   onDelete: () => void
   onOpenDetails: () => void
   statuses: TaskStatusDefinition[]
+  trackerActive: boolean
+  trackerStartedAt: string | null
+  trackedSeconds: number
+  onTrackerToggle: (taskId: string, active: boolean) => void
+  trackerDisabled: boolean
 }): React.JSX.Element {
   const statusDefinition = statuses.find((item) => item.name === task.status)
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
@@ -101,6 +112,17 @@ export function TaskRow({
           )}
         </div>
         <div className="task-actions">
+          <TimeTrackerControl
+            taskId={task.id}
+            taskTitle={task.title}
+            active={trackerActive}
+            startedAt={trackerStartedAt}
+            totalSeconds={trackedSeconds}
+            currentTime={currentTime}
+            disabled={(isClosed && !trackerActive) || trackerDisabled}
+            onToggle={onTrackerToggle}
+            compact
+          />
           {isClosed ? (
             <button
               className="task-icon-action"
