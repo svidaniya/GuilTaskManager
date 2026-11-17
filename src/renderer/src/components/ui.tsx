@@ -167,6 +167,81 @@ export function SelectPicker({
   )
 }
 
+export function MultiSelectPicker({
+  value,
+  options,
+  label,
+  placeholder = 'Selecionar...',
+  onChange
+}: {
+  value: string[]
+  options: { value: string; label: string }[]
+  label: string
+  placeholder?: string
+  onChange: (value: string[]) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismissPopover(ref, () => setOpen(false))
+  const selected = options.filter((option) => value.includes(option.value))
+  const selectedLabel = selected.length
+    ? selected.length <= 2
+      ? selected.map((option) => option.label).join(', ')
+      : `${selected.length} selecionados`
+    : placeholder
+
+  function toggle(optionValue: string): void {
+    onChange(
+      value.includes(optionValue)
+        ? value.filter((item) => item !== optionValue)
+        : [...value, optionValue]
+    )
+  }
+
+  return (
+    <div className="ui-select ui-multi-select" ref={ref}>
+      <button
+        className="ui-select-trigger"
+        type="button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className={selected.length ? '' : 'ui-select-placeholder'}>{selectedLabel}</span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div
+          className="ui-select-menu"
+          role="listbox"
+          aria-label={label}
+          aria-multiselectable="true"
+        >
+          {options.map((option) => {
+            const selectedOption = value.includes(option.value)
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={selectedOption}
+                className={`ui-select-option${selectedOption ? ' selected' : ''}`}
+                onClick={() => toggle(option.value)}
+              >
+                <span className="ui-multi-select-check" aria-hidden="true">
+                  {selectedOption && <Check size={12} />}
+                </span>
+                <span>{option.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function ColorPicker({
   value,
   label,
@@ -238,12 +313,14 @@ export function TagMultiSelect({
   tags,
   value,
   onChange,
-  maxSelected = MAX_TAGS_PER_TASK
+  maxSelected = MAX_TAGS_PER_TASK,
+  label = 'Selecionar tags'
 }: {
   tags: Tag[]
   value: string[]
   onChange: (ids: string[]) => void
   maxSelected?: number
+  label?: string
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -264,6 +341,7 @@ export function TagMultiSelect({
       <button
         type="button"
         className={`ui-tag-select-trigger${open ? ' open' : ''}`}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}

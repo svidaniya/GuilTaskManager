@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Check, CirclePlus } from 'lucide-react'
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { Button, Input } from '../../components/ui'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
+import { TaskFilters } from './TaskFilters'
+import { EMPTY_TASK_FILTERS, filterTasks, type TaskFiltersState } from './filterTasks'
 import { TaskRow } from './TaskRow'
 
 export function TaskWorkspace({
@@ -20,6 +22,21 @@ export function TaskWorkspace({
   const [tags, setTags] = useState<Tag[]>([])
   const [tracker, setTracker] = useState<TimeTrackerState>({ active: null, totals: {} })
   const [trackerBusy, setTrackerBusy] = useState(false)
+  const [filters, setFilters] = useState<TaskFiltersState>({ ...EMPTY_TASK_FILTERS })
+  const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
+  const hasFilters = Boolean(
+    filters.query.trim() ||
+    filters.statuses.length ||
+    filters.priorities.length ||
+    filters.tagIds.length ||
+    filters.duePresets.length ||
+    filters.dueFrom ||
+    filters.dueTo ||
+    filters.estimateMin.trim() ||
+    filters.estimateMax.trim() ||
+    filters.trackedMin.trim() ||
+    filters.trackedMax.trim()
+  )
 
   useEffect(() => {
     window.api.statuses
@@ -146,7 +163,9 @@ export function TaskWorkspace({
         <div>
           <h2 className="subheading">Todas as tarefas</h2>
           <p className="subheading-description">
-            {tasks.length} {tasks.length === 1 ? 'tarefa' : 'tarefas'}
+            {hasFilters
+              ? `${filteredTasks.length} de ${tasks.length} tarefas`
+              : `${tasks.length} ${tasks.length === 1 ? 'tarefa' : 'tarefas'}`}
           </p>
         </div>
       </div>
@@ -171,6 +190,8 @@ export function TaskWorkspace({
         </Button>
       </form>
 
+      <TaskFilters value={filters} onChange={setFilters} statuses={statuses} tags={tags} />
+
       {error && !selectedTask && (
         <p className="task-error" role="alert">
           {error}
@@ -190,8 +211,22 @@ export function TaskWorkspace({
               <p>Adicione uma tarefa acima para começar a organizar suas atividades.</p>
             </div>
           </div>
+        ) : filteredTasks.length === 0 ? (
+          <div className="task-filter-empty">
+            <div>
+              <h3>Nenhuma tarefa encontrada</h3>
+              <p>Ajuste ou limpe os filtros para ver outras tarefas.</p>
+            </div>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => setFilters({ ...EMPTY_TASK_FILTERS })}
+            >
+              Limpar filtros
+            </Button>
+          </div>
         ) : (
-          tasks.map((task) => (
+          filteredTasks.map((task) => (
             <TaskRow
               key={task.id}
               task={task}
