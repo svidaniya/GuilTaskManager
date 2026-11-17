@@ -401,7 +401,7 @@ function validateTagIds(value: unknown): string[] {
   if (!Array.isArray(value) || value.some((id) => typeof id !== 'string'))
     throw new Error('A seleção de tags é inválida.')
   const ids = [...new Set(value as string[])]
-  if (isLimitReached(MAX_TAGS_PER_TASK, ids.length)) {
+  if (MAX_TAGS_PER_TASK > 0 && ids.length > MAX_TAGS_PER_TASK) {
     throw new Error(`Uma tarefa pode ter no máximo ${MAX_TAGS_PER_TASK} tags.`)
   }
   ids.forEach((id) => validateUuid(id, 'tag'))

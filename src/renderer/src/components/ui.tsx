@@ -332,9 +332,14 @@ export function TagMultiSelect({
       tags.filter((tag) => tag.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
     [tags, query]
   )
+  const selectedIds = selectedTags.map((tag) => tag.id)
   function toggle(id: string): void {
-    if (!value.includes(id) && isLimitReached(maxSelected, value.length)) return
-    onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((item) => item !== id))
+      return
+    }
+    if (isLimitReached(maxSelected, selectedIds.length)) return
+    onChange([...selectedIds, id])
   }
   return (
     <div className="ui-tag-select" ref={ref}>
@@ -399,13 +404,13 @@ export function TagMultiSelect({
                 key={tag.id}
                 type="button"
                 role="option"
-                aria-selected={value.includes(tag.id)}
-                disabled={!value.includes(tag.id) && isLimitReached(maxSelected, value.length)}
+                aria-selected={selectedIds.includes(tag.id)}
+                disabled={!selectedIds.includes(tag.id) && isLimitReached(maxSelected, selectedIds.length)}
                 className="ui-tag-option"
                 onClick={() => toggle(tag.id)}
               >
                 <span className="ui-tag-check">
-                  {value.includes(tag.id) && <Check size={12} />}
+                  {selectedIds.includes(tag.id) && <Check size={12} />}
                 </span>
                 <span className="ui-tag-chip" style={{ '--tag-color': tag.color } as CSSProperties}>
                   {tag.name}
