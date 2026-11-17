@@ -26,6 +26,7 @@ declare global {
         deactivate: () => Promise<AISettings>
         chat: () => Promise<AIChatState>
         send: (text: string) => Promise<AIChatState>
+        transcribe: (audioBase64: string, mimeType: string) => Promise<string>
         cancel: () => Promise<void>
         clear: () => Promise<AIChatState>
       }

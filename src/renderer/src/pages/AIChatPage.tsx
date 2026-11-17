@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Check, LoaderCircle, Send, Settings2, Square, UserRound, Plus } from 'lucide-react'
+import { Bot, Check, LoaderCircle, Mic, Send, Settings2, Square, UserRound, Plus } from 'lucide-react'
 import { Button, Textarea } from '../components/ui'
 import type { AIChatState, AISettings } from '../../../shared/ai'
 
@@ -9,12 +9,18 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
   const [error, setError] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
   const busyRef = useRef(false)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
   const ready = settings?.enabled && settings.configured && settings.secureStorageAvailable
-  const busy = sending || chat.busy
+  const busy = sending || chat.busy || transcribing
+  const interactionBusy = busy || recording
   useEffect(() => {
     alive.current = true
     Promise.all([window.api.ai.settings(), window.api.ai.chat()])
@@ -51,7 +57,7 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [chat.messages.length, busy])
   async function send(text: string): Promise<void> {
-    if (busyRef.current || busy || !ready || !text.trim()) return
+    if (busyRef.current || busy || recording || !ready || !text.trim()) return
     busyRef.current = true
     setSending(true)
     setError('')
@@ -91,6 +97,89 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
         setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a ação.')
     }
   }
+  async function startRecording(): Promise<void> {
+    if (busy || recording || !ready) return
+    setError('')
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('A gravação de áudio não está disponível neste dispositivo.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!alive.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) =>
+        MediaRecorder.isTypeSupported(type)
+      )
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      streamRef.current = stream
+      recorderRef.current = recorder
+      audioChunksRef.current = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) audioChunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+        recorderRef.current = null
+        setRecording(false)
+        if (!alive.current) return
+        const audio = new Blob(audioChunksRef.current, { type: recorder.mimeType })
+        audioChunksRef.current = []
+        if (!audio.size) {
+          setError('A gravação ficou vazia. Tente gravar novamente.')
+          return
+        }
+        if (audio.size > 24 * 1024 * 1024) {
+          setError('A gravação excede o limite de 24 MB. Faça uma gravação mais curta.')
+          return
+        }
+        void (async () => {
+          setTranscribing(true)
+          setError('')
+          try {
+            const bytes = new Uint8Array(await audio.arrayBuffer())
+            let binary = ''
+            const chunkSize = 0x8000
+            for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+              binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
+            }
+            const text = await window.api.ai.transcribe(btoa(binary), audio.type)
+            if (alive.current) await send(text)
+          } catch (cause) {
+            if (alive.current)
+              setError(cause instanceof Error ? cause.message : 'Não foi possível transcrever o áudio.')
+          } finally {
+            if (alive.current) setTranscribing(false)
+          }
+        })()
+      }
+      recorder.onerror = () => {
+        if (alive.current) setError('A gravação de áudio foi interrompida.')
+      }
+      recorder.start()
+      setRecording(true)
+    } catch (cause) {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+      setError(
+        cause instanceof Error && cause.name === 'NotAllowedError'
+          ? 'A permissão para usar o microfone foi negada. Verifique as permissões do sistema.'
+          : cause instanceof Error
+            ? cause.message
+            : 'Não foi possível iniciar a gravação de áudio.'
+      )
+    }
+  }
+  useEffect(
+    () => () => {
+      recorderRef.current?.stop()
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+    },
+    []
+  )
   return (
     <section className="page-section ai-chat-page" aria-labelledby="page-title">
       <div className="page-heading">
@@ -103,7 +192,7 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
         </div>
         <div className="ai-chat-heading-actions">
           <Button
-            disabled={busy || !chat.messages.length}
+            disabled={interactionBusy || !chat.messages.length}
             onClick={() =>
               void action(async () => {
                 const state = await window.api.ai.clear()
@@ -169,7 +258,7 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
                 <Button
                   key={text}
                   variant="outline"
-                  disabled={!ready || busy}
+                  disabled={!ready || interactionBusy}
                   onClick={() => setDraft(text)}
                 >
                   {text}
@@ -249,7 +338,7 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
           aria-label="Mensagem para a IA"
           placeholder="Consulte suas tarefas, cadastre uma atividade ou peça uma alteração…"
           value={draft}
-          disabled={loading || !ready || busy}
+          disabled={loading || !ready || interactionBusy}
           maxLength={4000}
           rows={3}
           onChange={(e) => setDraft(e.target.value)}
@@ -261,23 +350,60 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
           }}
         />
         <div className="ai-chat-composer-footer">
-          <span>Enter para enviar · Shift + Enter para nova linha</span>
-          {busy ? (
-            <Button type="button" onClick={() => void action(() => window.api.ai.cancel())}>
-              <Square size={14} />
-              Interromper
-            </Button>
-          ) : (
-            <Button type="submit" variant="primary" disabled={loading || !ready || !draft.trim()}>
-              <Send size={16} />
-              Enviar
-            </Button>
-          )}
+          <span role={recording || transcribing ? 'status' : undefined}>
+            {recording
+              ? 'Gravando áudio…'
+              : transcribing
+                ? 'Transcrevendo áudio…'
+                : 'Enter para enviar · Shift + Enter para nova linha'}
+          </span>
+          <div className="ai-chat-composer-actions">
+            {recording ? (
+              <Button
+                type="button"
+                variant="destructive"
+                aria-label="Parar gravação e enviar áudio"
+                onClick={() => recorderRef.current?.stop()}
+              >
+                <Square size={14} />
+                Parar e enviar
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Gravar mensagem de áudio"
+                title="Gravar mensagem de áudio"
+                disabled={loading || !ready || interactionBusy}
+                onClick={() => void startRecording()}
+              >
+                <Mic size={15} />
+                Áudio
+              </Button>
+            )}
+            {busy ? (
+              <Button type="button" onClick={() => void action(() => window.api.ai.cancel())}>
+                <Square size={14} />
+                Interromper
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={loading || !ready || recording || !draft.trim()}
+              >
+                <Send size={16} />
+                Enviar
+              </Button>
+            )}
+          </div>
         </div>
       </form>
       <p className="ai-chat-disclosure">
         A IA pode errar. Confira os dados das tarefas criadas ou alteradas. As mensagens e tarefas
-        consultadas são enviadas à OpenAI; a conversa fica disponível apenas nesta sessão do app.
+        consultadas são enviadas à OpenAI. Ao gravar áudio, a gravação também é enviada para
+        transcrição antes do envio da mensagem; a conversa fica disponível apenas nesta sessão do
+        app.
       </p>
     </section>
   )

@@ -32,6 +32,16 @@ const api = {
     deactivate: (): Promise<AISettings> => invokeStorage('ai:deactivate'),
     chat: (): Promise<AIChatState> => invokeStorage('ai:chat'),
     send: (text: string): Promise<AIChatState> => invokeStorage('ai:send', text),
+    transcribe: async (audioBase64: string, mimeType: string): Promise<string> => {
+      const payload = (await ipcRenderer.invoke(
+        'ai:transcribe',
+        audioBase64,
+        mimeType
+      )) as string
+      const result = JSON.parse(payload) as StorageResult<string>
+      if (!result.ok) throw new Error(result.error)
+      return result.value
+    },
     cancel: (): Promise<void> => invokeStorage('ai:cancel'),
     clear: (): Promise<AIChatState> => invokeStorage('ai:clear')
   },

@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
 import { readFile, writeFile, stat } from 'node:fs/promises'
 import {
   listProfiles,
@@ -18,6 +18,7 @@ import {
   sendAIMessage,
   cancelAIChat,
   clearAIChat,
+  transcribeAIMessage,
   interruptAIChats,
   forgetAIProfile
 } from './ai'
@@ -206,6 +207,37 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.guil.desktop')
+  session.defaultSession.setPermissionRequestHandler(
+    (webContents, permission, callback, details) => {
+      const requestingUrl = (() => {
+        try {
+          return new URL(details.requestingUrl)
+        } catch {
+          return null
+        }
+      })()
+      if (!requestingUrl) {
+        callback(false)
+        return
+      }
+      const trustedRenderer =
+        requestingUrl.protocol === 'file:' ||
+        (is.dev &&
+          requestingUrl.protocol === 'http:' &&
+          ['localhost', '127.0.0.1'].includes(requestingUrl.hostname))
+      const audioOnly =
+        'mediaTypes' in details &&
+        details.mediaTypes?.includes('audio') === true &&
+        !details.mediaTypes.includes('video')
+      callback(
+        webContents === BrowserWindow.getAllWindows()[0]?.webContents &&
+          details.isMainFrame &&
+          trustedRenderer &&
+          permission === 'media' &&
+          audioOnly
+      )
+    }
+  )
 
   ipcMain.handle('profiles:list', () => handleStorageOperation(listProfiles, false))
   ipcMain.handle('profiles:delete', (_event, id) =>
@@ -249,6 +281,31 @@ app.whenReady().then(() => {
   ipcMain.handle('ai:deactivate', () => handleStorageOperation(deactivateAI))
   ipcMain.handle('ai:remove-key', () => handleStorageOperation(removeAIKey))
   ipcMain.handle('ai:chat', () => handleStorageOperation(getAIChat))
+  ipcMain.handle('ai:transcribe', async (_event, audioBase64: unknown, mimeType: unknown) => {
+    try {
+      const maxBase64Length = Math.ceil((24 * 1024 * 1024) / 3) * 4
+      if (
+        typeof audioBase64 !== 'string' ||
+        audioBase64.length === 0 ||
+        audioBase64.length > maxBase64Length ||
+        audioBase64.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(audioBase64)
+      )
+        throw new Error('A gravação de áudio está inválida ou excede o limite de 24 MB.')
+      if (typeof mimeType !== 'string') throw new Error('O formato da gravação está inválido.')
+      const audio = Buffer.from(audioBase64, 'base64')
+      if (audio.length === 0 || audio.length > 24 * 1024 * 1024 || audio.toString('base64') !== audioBase64)
+        throw new Error('A gravação de áudio está inválida ou excede o limite de 24 MB.')
+      // A primitive response avoids Electron structured-clone failures for
+      // values originating in platform APIs used during fetch/transcription.
+      return JSON.stringify({ ok: true, value: await transcribeAIMessage(audio, mimeType) })
+    } catch (error) {
+      return JSON.stringify({
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível transcrever o áudio.'
+      })
+    }
+  })
   ipcMain.handle('ai:cancel', () => handleStorageOperation(cancelAIChat))
   ipcMain.handle('ai:clear', () => handleStorageOperation(clearAIChat))
   ipcMain.handle('ai:send', async (_event, text) => {
