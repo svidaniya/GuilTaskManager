@@ -14,10 +14,11 @@ import {
   RotateCcw,
   Settings2,
   Sun,
+  Tag as TagIcon,
   Trash2,
   X
 } from 'lucide-react'
-import type { Task, TaskPriority, TaskStatus, UpdateTaskInput, TaskStatusDefinition } from '../../shared/task'
+import type { Task, TaskPriority, TaskStatus, UpdateTaskInput, TaskStatusDefinition, Tag, TagInput } from '../../shared/task'
 
 type Section = 'home' | 'appearance'
 type Theme = 'dark' | 'light'
@@ -194,9 +195,11 @@ function TaskWorkspace(): React.JSX.Element {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
+  const [tags, setTags] = useState<Tag[]>([])
 
   useEffect(() => {
     window.api.statuses.list().then(setStatuses).catch(() => setStatuses([]))
+    window.api.tags.list().then(setTags).catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tags.'))
   }, [])
 
   useEffect(() => {
@@ -334,6 +337,7 @@ function TaskWorkspace(): React.JSX.Element {
       {selectedTask && (
         <TaskDetailsDialog
           task={selectedTask}
+          tags={tags}
           error={error}
           onClose={() => setSelectedTask(null)}
           onSave={async (input) => {
@@ -413,6 +417,7 @@ function TaskRow({
                 {task.priority}
               </span>
             )}
+            {task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>)}
           </div>
         </div>
         <div className="task-actions">
@@ -505,11 +510,13 @@ function StatusPicker({
 
 function TaskDetailsDialog({
   task,
+  tags,
   error,
   onClose,
   onSave
 }: {
   task: Task
+  tags: Tag[]
   error: string
   onClose: () => void
   onSave: (input: UpdateTaskInput) => Promise<boolean>
@@ -522,6 +529,7 @@ function TaskDetailsDialog({
   const [estimateError, setEstimateError] = useState('')
   const [priority, setPriority] = useState<TaskPriority | null>(task.priority)
   const [isSaving, setIsSaving] = useState(false)
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(task.tags.map((tag) => tag.id))
 
   function changeStartAt(value: string): void {
     setStartAt(value)
@@ -551,7 +559,8 @@ function TaskDetailsDialog({
         startAt: toIsoDateTime(startAt),
         dueAt: toIsoDateTime(dueAt),
         estimatedSeconds,
-        priority
+        priority,
+        tagIds: selectedTagIds
       })
     } finally {
       setIsSaving(false)
@@ -649,6 +658,10 @@ function TaskDetailsDialog({
             </span>
             <PriorityPicker priority={priority} onChange={setPriority} />
           </label>
+          <fieldset className="form-field full-field tag-select-field">
+            <legend>Tags <small>Opcional</small></legend>
+            {tags.length ? <div className="tag-options">{tags.map((tag) => <label className="tag-option" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}><input type="checkbox" checked={selectedTagIds.includes(tag.id)} onChange={(event) => setSelectedTagIds((current) => event.target.checked ? [...current, tag.id] : current.filter((id) => id !== tag.id))}/><span>{tag.name}</span></label>)}</div> : <p>Crie tags nas configurações para organizá-las por tarefa.</p>}
+          </fieldset>
           {error && (
             <p className="task-error dialog-error" role="alert">
               {error}
@@ -949,6 +962,7 @@ function AppearancePage({
         </p>
       </div>
       <StatusSettings />
+      <TagSettings />
     </section>
   )
 }
@@ -980,6 +994,33 @@ function StatusSettings(): React.JSX.Element {
       <button type="button" aria-label={`Excluir status ${item.name}`} disabled={item.isInitial || item.isCompleted || item.isCancelled} onClick={() => void remove(item)}><Trash2 size={14}/></button>
     </div>)}
     <form className="status-create-row" onSubmit={(e) => { e.preventDefault(); void save({ name, color, position: statuses.length }).then(() => setName('')) }}><input aria-label="Nome do novo status" placeholder="Novo status" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required/><input aria-label="Cor do novo status" type="color" value={color} onChange={(e) => setColor(e.target.value)}/><button className="dialog-save" type="submit"><CirclePlus size={14}/> Adicionar</button></form>
+    {error && <p className="task-error" role="alert">{error}</p>}
+  </div>
+}
+
+function TagSettings(): React.JSX.Element {
+  const [tags, setTags] = useState<Tag[]>([])
+  const [name, setName] = useState('')
+  const [color, setColor] = useState('#5a9ee8')
+  const [error, setError] = useState('')
+  useEffect(() => { window.api.tags.list().then(setTags).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar tags.')) }, [])
+  async function save(input: TagInput, id?: string): Promise<void> {
+    try { setTags(await window.api.tags.save(input, id)); setError('') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a tag.') }
+  }
+  async function remove(tag: Tag): Promise<void> {
+    if (!window.confirm(`Excluir a tag “${tag.name}”? Ela será removida das tarefas associadas.`)) return
+    try { setTags(await window.api.tags.delete(tag.id)); setError('') }
+    catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível excluir a tag.') }
+  }
+  return <div className="settings-card status-settings tag-settings">
+    <div className="setting-heading"><div className="setting-icon"><TagIcon size={17}/></div><div><h2>Tags</h2><p>Crie tags reutilizáveis para organizar as tarefas.</p></div></div>
+    {tags.map((tag) => <div className="status-setting-row" key={tag.id}>
+      <input aria-label={`Nome da tag ${tag.name}`} maxLength={40} defaultValue={tag.name} onBlur={(e) => { if (e.target.value.trim() !== tag.name) void save({ name: e.target.value.trim(), color: tag.color }, tag.id) }}/>
+      <input aria-label={`Cor da tag ${tag.name}`} type="color" value={tag.color} onChange={(e) => void save({ name: tag.name, color: e.target.value }, tag.id)}/>
+      <button type="button" aria-label={`Excluir tag ${tag.name}`} onClick={() => void remove(tag)}><Trash2 size={14}/></button>
+    </div>)}
+    <form className="status-create-row" onSubmit={(e) => { e.preventDefault(); void save({ name, color }).then(() => setName('')) }}><input aria-label="Nome da nova tag" placeholder="Nova tag" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} required/><input aria-label="Cor da nova tag" type="color" value={color} onChange={(e) => setColor(e.target.value)}/><button className="dialog-save" type="submit"><CirclePlus size={14}/> Adicionar</button></form>
     {error && <p className="task-error" role="alert">{error}</p>}
   </div>
 }

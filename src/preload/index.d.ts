@@ -1,4 +1,4 @@
-import type { CreateTaskInput, Task, TaskStatus, UpdateTaskInput, TaskStatusDefinition, TaskStatusInput } from '../shared/task'
+import type { CreateTaskInput, Task, TaskStatus, UpdateTaskInput, TaskStatusDefinition, TaskStatusInput, Tag, TagInput } from '../shared/task'
 
 export {}
 
@@ -25,6 +25,11 @@ declare global {
         list: () => Promise<TaskStatusDefinition[]>
         save: (input: TaskStatusInput, previousName?: string) => Promise<TaskStatusDefinition[]>
         delete: (name: string, replacement: string) => Promise<TaskStatusDefinition[]>
+      }
+      tags: {
+        list: () => Promise<Tag[]>
+        save: (input: TagInput, id?: string) => Promise<Tag[]>
+        delete: (id: string) => Promise<Tag[]>
       }
     }
   }

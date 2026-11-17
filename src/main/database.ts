@@ -10,6 +10,8 @@ import type {
   TaskStatus,
   TaskStatusDefinition,
   TaskStatusInput,
+  Tag,
+  TagInput,
   UpdateTaskInput
 } from '../shared/task'
 
@@ -93,6 +95,20 @@ const migrations: Migration[] = [
     version: 8,
     sql: `UPDATE task_statuses SET color = '#858a99'
       WHERE name = 'Cancelada' AND color = '#dd7373';`
+  },
+  {
+    version: 9,
+    sql: `CREATE TABLE tags (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) > 0),
+      color TEXT NOT NULL CHECK(color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]')
+    );
+    CREATE TABLE task_tags (
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+      PRIMARY KEY(task_id, tag_id)
+    );
+    CREATE INDEX idx_task_tags_tag_id ON task_tags(tag_id);`
   }
 ]
 
@@ -182,7 +198,7 @@ export function removeSetting(key: string): boolean {
 }
 
 export function listTasks(): Task[] {
-  return getDatabase()
+  const tasks = getDatabase()
     .prepare(
       `SELECT id, title, status, position, created_at AS createdAt, updated_at AS updatedAt,
               completed_at AS completedAt,
@@ -190,7 +206,59 @@ export function listTasks(): Task[] {
               estimated_seconds AS estimatedSeconds, priority
        FROM tasks ORDER BY position ASC, created_at ASC, id ASC`
     )
-    .all() as unknown as Task[]
+    .all() as unknown as Omit<Task, 'tags'>[]
+  return attachTags(tasks)
+}
+
+export function listTags(): Tag[] {
+  return getDatabase().prepare('SELECT id, name, color FROM tags ORDER BY name COLLATE NOCASE').all() as unknown as Tag[]
+}
+
+export function saveTag(input: TagInput, id?: string): Tag[] {
+  const name = validateTagName(input?.name)
+  const color = validateTagColor(input?.color)
+  const db = getDatabase()
+  const tagId = id ?? randomUUID()
+  if (id) validateUuid(id, 'tag')
+  try {
+    db.prepare('INSERT INTO tags(id,name,color) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,color=excluded.color').run(tagId, name, color)
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('unique')) throw new Error('Já existe uma tag com esse nome.')
+    throw error
+  }
+  return listTags()
+}
+
+export function deleteTag(id: string): Tag[] {
+  validateUuid(id, 'tag')
+  getDatabase().prepare('DELETE FROM tags WHERE id=?').run(id)
+  return listTags()
+}
+
+function validateTagIds(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 100 || value.some((id) => typeof id !== 'string')) throw new Error('A seleção de tags é inválida.')
+  const ids = [...new Set(value as string[])]
+  ids.forEach((id) => validateUuid(id, 'tag'))
+  const count = ids.length ? (getDatabase().prepare(`SELECT COUNT(*) AS count FROM tags WHERE id IN (${ids.map(() => '?').join(',')})`).get(...ids) as { count: number }).count : 0
+  if (count !== ids.length) throw new Error('Uma ou mais tags não existem.')
+  return ids
+}
+
+function replaceTaskTags(taskId: string, tagIds: string[]): void {
+  const db = getDatabase()
+  db.prepare('DELETE FROM task_tags WHERE task_id=?').run(taskId)
+  const insert = db.prepare('INSERT INTO task_tags(task_id,tag_id) VALUES(?,?)')
+  tagIds.forEach((id) => insert.run(taskId, id))
+}
+
+export function setTaskTags(taskId: string, tagIds: string[]): Task {
+  validateTaskId(taskId)
+  const ids = validateTagIds(tagIds)
+  const db = getDatabase()
+  db.exec('BEGIN')
+  try { replaceTaskTags(taskId, ids); db.exec('COMMIT') }
+  catch (error) { db.exec('ROLLBACK'); throw error }
+  return getTask(taskId)
 }
 
 export function listTaskStatuses(): TaskStatusDefinition[] {
@@ -271,7 +339,8 @@ export function createTask(input: CreateTaskInput): Task {
     startAt: null,
     dueAt: null,
     estimatedSeconds: null,
-    priority: null
+    priority: null,
+    tags: []
   }
   connection
     .prepare(
@@ -306,14 +375,21 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
       : validateEstimatedSeconds(input.estimatedSeconds)
   const priority =
     input.priority === undefined ? currentTask.priority : validatePriority(input.priority)
+  const tagIds = input.tagIds === undefined ? undefined : validateTagIds(input.tagIds)
   const updatedAt = new Date().toISOString()
-  const result = getDatabase()
+  const db = getDatabase()
+  db.exec('BEGIN')
+  try {
+  const result = db
     .prepare(
       `UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?,
        estimated_seconds = ?, priority = ?, updated_at = ? WHERE id = ?`
     )
     .run(title, description, startAt, dueAt, estimatedSeconds, priority, updatedAt, id)
   if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
+  if (tagIds !== undefined) replaceTaskTags(id, tagIds)
+  db.exec('COMMIT')
+  } catch (error) { db.exec('ROLLBACK'); throw error }
   return getTask(id)
 }
 
@@ -371,7 +447,25 @@ function getTask(id: string): Task {
     )
     .get(id) as Task | undefined
   if (!task) throw new Error('A tarefa não foi encontrada.')
-  return task
+  return { ...task, tags: readTaskTags(id) }
+}
+
+function attachTags(tasks: Omit<Task, 'tags'>[]): Task[] {
+  if (!tasks.length) return []
+  const tagRows = getDatabase().prepare(`SELECT task_tags.task_id AS taskId, tags.id, tags.name, tags.color
+    FROM task_tags JOIN tags ON tags.id=task_tags.tag_id ORDER BY tags.name COLLATE NOCASE`).all() as unknown as (Tag & { taskId: string })[]
+  const byTask = new Map<string, Tag[]>()
+  for (const row of tagRows) {
+    const list = byTask.get(row.taskId) ?? []
+    list.push({ id: row.id, name: row.name, color: row.color })
+    byTask.set(row.taskId, list)
+  }
+  return tasks.map((task) => ({ ...task, tags: byTask.get(task.id) ?? [] }))
+}
+
+function readTaskTags(taskId: string): Tag[] {
+  return getDatabase().prepare(`SELECT tags.id, tags.name, tags.color FROM task_tags
+    JOIN tags ON tags.id=task_tags.tag_id WHERE task_tags.task_id=? ORDER BY tags.name COLLATE NOCASE`).all(taskId) as unknown as Tag[]
 }
 
 function validateTaskTitle(title: unknown): string {
@@ -416,6 +510,20 @@ function validatePriority(priority: unknown): TaskPriority | null {
     throw new Error('A prioridade selecionada é inválida.')
   }
   return priority
+}
+
+function validateTagName(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > 40) throw new Error('O nome da tag deve ter entre 1 e 40 caracteres.')
+  return value.trim()
+}
+
+function validateTagColor(value: unknown): string {
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error('Selecione uma cor válida para a tag.')
+  return value.toLowerCase()
+}
+
+function validateUuid(id: unknown, label: string): asserts id is string {
+  if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) throw new Error(`Identificador de ${label} inválido.`)
 }
 
 function validateTaskId(id: unknown): asserts id is string {

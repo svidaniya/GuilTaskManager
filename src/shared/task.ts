@@ -18,6 +18,17 @@ export interface TaskStatusInput {
   isCancelled?: boolean
 }
 
+export interface Tag {
+  id: string
+  name: string
+  color: string
+}
+
+export interface TagInput {
+  name: string
+  color: string
+}
+
 export const taskPriorities = ['Urgente', 'Alta', 'Normal', 'Baixa'] as const
 
 export type TaskPriority = (typeof taskPriorities)[number]
@@ -35,6 +46,7 @@ export interface Task {
   dueAt: string | null
   estimatedSeconds: number | null
   priority: TaskPriority | null
+  tags: Tag[]
 }
 
 export interface CreateTaskInput {
@@ -48,4 +60,5 @@ export interface UpdateTaskInput {
   dueAt?: string | null
   estimatedSeconds?: number | null
   priority?: TaskPriority | null
+  tagIds?: string[]
 }

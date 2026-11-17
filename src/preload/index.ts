@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { CreateTaskInput, Task, TaskStatus, UpdateTaskInput, TaskStatusDefinition, TaskStatusInput } from '../shared/task'
+import type { CreateTaskInput, Task, TaskStatus, UpdateTaskInput, TaskStatusDefinition, TaskStatusInput, Tag, TagInput } from '../shared/task'
 
 type StorageResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -34,6 +34,11 @@ const api = {
     list: (): Promise<TaskStatusDefinition[]> => invokeStorage('statuses:list'),
     save: (input: TaskStatusInput, previousName?: string): Promise<TaskStatusDefinition[]> => invokeStorage('statuses:save', input, previousName),
     delete: (name: string, replacement: string): Promise<TaskStatusDefinition[]> => invokeStorage('statuses:delete', name, replacement)
+  },
+  tags: {
+    list: (): Promise<Tag[]> => invokeStorage('tags:list'),
+    save: (input: TagInput, id?: string): Promise<Tag[]> => invokeStorage('tags:save', input, id),
+    delete: (id: string): Promise<Tag[]> => invokeStorage('tags:delete', id)
   }
 }
 
