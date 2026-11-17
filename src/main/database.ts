@@ -609,6 +609,11 @@ export function resetTaskStatuses(): TaskStatusDefinition[] {
 
 export function createTask(input: CreateTaskInput): Task {
   const title = validateTaskTitle(input?.title)
+  const description = input.description === undefined ? '' : validateDescription(input.description)
+  const startAt = input.startAt == null ? null : validateDate(input.startAt, 'início')
+  const dueAt = input.dueAt == null ? null : validateDate(input.dueAt, 'prazo')
+  const priority = input.priority == null ? null : validatePriority(input.priority)
+  if (startAt && dueAt && startAt > dueAt) throw new Error('O prazo deve ser posterior ao início.')
   const connection = getDatabase()
   const parentTaskId = input?.parentTaskId === undefined ? null : input.parentTaskId
   if (parentTaskId) {
@@ -637,11 +642,11 @@ export function createTask(input: CreateTaskInput): Task {
     createdAt: now,
     updatedAt: now,
     completedAt: null,
-    description: '',
-    startAt: null,
-    dueAt: null,
+    description,
+    startAt,
+    dueAt,
     estimatedSeconds: null,
-    priority: null,
+    priority,
     completeWhenSubtasksComplete: false,
     tags: [],
     subtasks: [],
@@ -649,8 +654,8 @@ export function createTask(input: CreateTaskInput): Task {
   }
   connection
     .prepare(
-      `INSERT INTO tasks (id, title, status, position, created_at, updated_at, parent_task_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO tasks (id, title, status, position, created_at, updated_at, parent_task_id, description, start_at, due_at, priority)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       task.id,
@@ -659,7 +664,11 @@ export function createTask(input: CreateTaskInput): Task {
       task.position,
       task.createdAt,
       task.updatedAt,
-      parentTaskId
+      parentTaskId,
+      task.description,
+      task.startAt,
+      task.dueAt,
+      task.priority
     )
   return parentTaskId ? getTask(parentTaskId) : getTask(task.id)
 }
@@ -668,6 +677,8 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
   validateTaskId(id)
   const title = validateTaskTitle(input?.title)
   const currentTask = getTask(id)
+  if (input.status !== undefined && !listTaskStatuses().some((item) => item.name === input.status))
+    throw new Error('O status selecionado não existe.')
   const description =
     input.description === undefined
       ? currentTask.description
@@ -713,6 +724,8 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
       )
     if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
     if (tagIds !== undefined) replaceTaskTags(id, tagIds)
+    if (input.status !== undefined && input.status !== currentTask.status)
+      updateStatus(id, input.status)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

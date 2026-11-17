@@ -55,10 +55,15 @@ export interface Task {
 export interface CreateTaskInput {
   title: string
   parentTaskId?: string
+  description?: string
+  startAt?: string | null
+  dueAt?: string | null
+  priority?: TaskPriority | null
 }
 
 export interface UpdateTaskInput {
   title: string
+  status?: TaskStatus
   description?: string
   startAt?: string | null
   dueAt?: string | null

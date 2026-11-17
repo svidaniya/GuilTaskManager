@@ -1,4 +1,6 @@
 import { BackupSettings } from '../features/settings/BackupSettings'
+import { AISettings } from '../features/settings/AISettings'
+import { useEffect } from 'react'
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
 import { ContentSection, SelectPicker, Switch } from '../components/ui'
@@ -8,7 +10,16 @@ import { PrioritySettings } from '../features/settings/PrioritySettings'
 import { StatusSettings } from '../features/settings/StatusSettings'
 import { TagSettings } from '../features/settings/TagSettings'
 
-export function SettingsPage(): React.JSX.Element {
+export function SettingsPage({
+  focusAI = false,
+  onAIEnabledChange
+}: {
+  focusAI?: boolean
+  onAIEnabledChange?: (enabled: boolean) => void
+}): React.JSX.Element {
+  useEffect(() => {
+    if (focusAI) document.getElementById('ai-settings')?.scrollIntoView({ block: 'start' })
+  }, [focusAI])
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   function update(patch: Partial<Preferences>): void {
@@ -102,6 +113,9 @@ export function SettingsPage(): React.JSX.Element {
       <StatusSettings />
       <TagSettings />
       <BackupSettings />
+      <div id="ai-settings">
+        <AISettings onEnabledChange={onAIEnabledChange} />
+      </div>
     </section>
   )
 }

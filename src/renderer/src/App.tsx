@@ -1,7 +1,18 @@
 import type { Profile } from '../../shared/profile'
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useEffect, useState } from 'react'
-import { Check, ChartGantt, Columns3, ListTodo, Moon, Settings2, Sun, Table2 } from 'lucide-react'
+import {
+  Check,
+  ChartGantt,
+  Columns3,
+  ListTodo,
+  Moon,
+  Settings2,
+  Sun,
+  Table2,
+  Bot
+} from 'lucide-react'
+import { AIChatPage } from './pages/AIChatPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
 import { TaskTablePage } from './pages/TaskTablePage'
@@ -10,13 +21,14 @@ import { TaskGanttPage } from './pages/TaskGanttPage'
 import { Button } from './components/ui'
 import { usePreferences } from './features/settings/preferencesContext'
 
-type Section = 'home' | 'table' | 'kanban' | 'gantt' | 'appearance'
+type Section = 'home' | 'table' | 'kanban' | 'gantt' | 'appearance' | 'ai'
 
 const sections = [
   { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
   { id: 'table' as const, label: 'Tabela', icon: Table2 },
   { id: 'kanban' as const, label: 'Kanban', icon: Columns3 },
   { id: 'gantt' as const, label: 'Gantt', icon: ChartGantt },
+  { id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
 ]
 
@@ -52,13 +64,29 @@ function AppContent({
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>(preferences.initialView)
+  const [focusAISettings, setFocusAISettings] = useState(false)
   const [version, setVersion] = useState('')
+  const [assistantEnabled, setAssistantEnabled] = useState(false)
 
   useEffect(() => {
     window.api
       .getAppVersion()
       .then(setVersion)
       .catch(() => setVersion(''))
+  }, [])
+  useEffect(() => {
+    let alive = true
+    window.api.ai
+      .settings()
+      .then((value) => {
+        if (alive) setAssistantEnabled(value.enabled)
+      })
+      .catch(() => {
+        if (alive) setAssistantEnabled(false)
+      })
+    return () => {
+      alive = false
+    }
   }, [])
 
   function selectTheme(nextTheme: 'dark' | 'light'): void {
@@ -82,20 +110,25 @@ function AppContent({
 
         <div className="sidebar-section-label">ESPAÇO DE TRABALHO</div>
         <nav className="primary-nav">
-          {sections.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className={`nav-item${section === id ? ' active' : ''}`}
-              type="button"
-              aria-label={label}
-              title={label}
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => setSection(id)}
-            >
-              <Icon size={17} strokeWidth={1.8} />
-              <span>{label}</span>
-            </button>
-          ))}
+          {sections
+            .filter(({ id }) => id !== 'ai' || assistantEnabled)
+            .map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                className={`nav-item${section === id ? ' active' : ''}`}
+                type="button"
+                aria-label={label}
+                title={label}
+                aria-current={section === id ? 'page' : undefined}
+                onClick={() => {
+                  setFocusAISettings(false)
+                  setSection(id)
+                }}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{label}</span>
+              </button>
+            ))}
         </nav>
 
         <div className="sidebar-bottom">
@@ -160,8 +193,15 @@ function AppContent({
             <TaskKanbanPage onOpenAppearance={() => setSection('appearance')} />
           ) : section === 'gantt' ? (
             <TaskGanttPage onOpenAppearance={() => setSection('appearance')} />
+          ) : section === 'ai' && assistantEnabled ? (
+            <AIChatPage
+              onOpenSettings={() => {
+                setFocusAISettings(true)
+                setSection('appearance')
+              }}
+            />
           ) : (
-            <SettingsPage />
+            <SettingsPage focusAI={focusAISettings} onAIEnabledChange={setAssistantEnabled} />
           )}
         </div>
       </main>

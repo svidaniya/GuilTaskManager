@@ -107,6 +107,58 @@ cancelamento e confirmação de restauração, preservação das preferências e
 à seleção ao recarregar a aplicação. As caixas de escolha de arquivos são
 substituídas por caminhos temporários durante esse teste automatizado.
 
+## IA experimental
+
+Em **Configurações → Assistente GuiL · Experimental**, informe uma API key
+da OpenAI, escolha o modelo (padrão: `gpt-4.1-mini`) e clique em
+**Ativar assistente GuiL**. A chave e a conexão são validadas antes da ativação.
+Se a validação falhar, nenhuma alteração é salva. Crie uma chave em
+[OpenAI API keys](https://platform.openai.com/api-keys). O uso da API pode consumir
+créditos da conta; o restante do aplicativo continua disponível offline.
+
+A aba **Assistente GuiL** aparece apenas nos perfis com a integração ativada.
+**Desativar assistente** oculta a aba e mantém a chave salva; ao reativar, a conexão
+é validada novamente. **Remover chave** desativa a integração e apaga a credencial.
+Configurações antigas sem validação precisam ser reativadas uma vez.
+
+Na página **Assistente GuiL**, pergunte “atividades pra hoje”, “o que tenho para amanhã?”
+ou peça “amanhã tenho que fazer uma atividade da escola, com prazo até segunda”.
+O agente consulta as tarefas reais do perfil aberto e pode criar tarefas com título,
+descrição, início, prazo e prioridade. Também edita nome, descrição, status, tags,
+início e prazo (com horários), prioridade, estimativa de tempo e conclusão automática
+por subtarefas. Pode associar/desassociar tags e criar tags solicitadas que ainda
+não existem, respeitando os limites do app. A exclusão fica exclusivamente com o
+usuário na interface; nenhuma ferramenta de exclusão é disponibilizada ao modelo.
+Antes de editar, o agente consulta a tarefa atual e preserva os campos não pedidos.
+Status e demais propriedades são salvos juntos, com validação e transação.
+Exemplos: “marque a tarefa de matemática como concluída”, “troque o prazo da
+atividade para segunda” e “adicione a tag Escola e altere a descrição”.
+As criações aparecem no chat com os dados efetivamente gravados e nas visualizações
+do aplicativo ao abri-las. Confira as datas, pois a IA pode interpretar pedidos errado.
+
+O assistente se limita a consultas, cadastros e edições de tarefas. Perguntas gerais, como
+“como fazer um for em Python?”, recebem um redirecionamento para as funções do
+aplicativo. Pedidos como “crie uma tarefa para estudar Python amanhã” continuam
+permitidos. As respostas de redirecionamento e esclarecimento são textos fixos do app.
+
+Também é permitido pedir conteúdo de planejamento na descrição. Por exemplo,
+“cria uma atividade de estudar Python, com alguns assuntos na descrição” cadastra
+“Estudar Python” com tópicos sugeridos, sem exigir datas ou prioridade. Uma atividade
+identificável já é suficiente para criar a tarefa; campos opcionais ficam vazios.
+
+A integração usa a [Responses API e ferramentas](https://developers.openai.com/api/docs/guides/function-calling)
+da OpenAI. Mensagens e tarefas consultadas são enviadas somente ao usar o chat.
+As datas relativas usam o calendário e o fuso local do computador. Sem horário
+informado, um prazo termina no fim do dia. **Interromper** cancela a solicitação;
+cadastros e edições já concluídos permanecem salvos e são indicados no chat.
+
+A chave é criptografada com o `safeStorage` do Electron e armazenada por perfil em
+`userData/data/credentials/`, fora do SQLite e dos backups JSON. Não é devolvida à
+interface após salvar. Sem armazenamento seguro, a chave não é salva nem utilizada.
+A exclusão do perfil também remove sua credencial. O histórico do chat fica apenas
+na memória durante a sessão; **Nova conversa** limpa esse histórico sem apagar tarefas.
+Os pedidos usam `store: false`; isso não altera as políticas de retenção da OpenAI.
+
 ## Perfis locais e backup
 
 Ao abrir o GuiL, selecione um perfil ou use **Adicionar perfil**. Cada perfil possui

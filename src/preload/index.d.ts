@@ -13,11 +13,22 @@ import type {
 } from '../shared/task'
 
 import type { Profile, BackupPreview } from '../shared/profile'
+import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
 export {}
 
 declare global {
   interface Window {
     api: {
+      ai: {
+        settings: () => Promise<AISettings>
+        save: (input: AISettingsInput) => Promise<AISettings>
+        removeKey: () => Promise<AISettings>
+        deactivate: () => Promise<AISettings>
+        chat: () => Promise<AIChatState>
+        send: (text: string) => Promise<AIChatState>
+        cancel: () => Promise<void>
+        clear: () => Promise<AIChatState>
+      }
       profiles: {
         delete: (id: string) => Promise<void>
         list: () => Promise<Profile[]>

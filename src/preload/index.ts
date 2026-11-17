@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Profile, BackupPreview } from '../shared/profile'
+import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
 import type {
   CreateTaskInput,
   Task,
@@ -24,6 +25,16 @@ async function invokeStorage<T>(channel: string, ...args: unknown[]): Promise<T>
 
 // Custom APIs for renderer
 const api = {
+  ai: {
+    settings: (): Promise<AISettings> => invokeStorage('ai:settings'),
+    save: (input: AISettingsInput): Promise<AISettings> => invokeStorage('ai:save', input),
+    removeKey: (): Promise<AISettings> => invokeStorage('ai:remove-key'),
+    deactivate: (): Promise<AISettings> => invokeStorage('ai:deactivate'),
+    chat: (): Promise<AIChatState> => invokeStorage('ai:chat'),
+    send: (text: string): Promise<AIChatState> => invokeStorage('ai:send', text),
+    cancel: (): Promise<void> => invokeStorage('ai:cancel'),
+    clear: (): Promise<AIChatState> => invokeStorage('ai:clear')
+  },
   profiles: {
     delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),
     list: (): Promise<Profile[]> => invokeStorage('profiles:list'),

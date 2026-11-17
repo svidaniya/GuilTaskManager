@@ -9,6 +9,18 @@ import {
   requireProfile
 } from './profiles'
 import { exportBackup, inspectBackup, restoreBackup } from './backup'
+import {
+  getAISettings,
+  saveAISettings,
+  removeAIKey,
+  deactivateAI,
+  getAIChat,
+  sendAIMessage,
+  cancelAIChat,
+  clearAIChat,
+  interruptAIChats,
+  forgetAIProfile
+} from './ai'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -197,18 +209,58 @@ app.whenReady().then(() => {
 
   ipcMain.handle('profiles:list', () => handleStorageOperation(listProfiles, false))
   ipcMain.handle('profiles:delete', (_event, id) =>
-    handleStorageOperation(() => deleteProfile(id), false)
+    handleStorageOperation(() => {
+      deleteProfile(id)
+      forgetAIProfile(id)
+    }, false)
   )
   ipcMain.handle('profiles:save', (_event, input, id) =>
     handleStorageOperation(() => saveProfile(input, id), false)
   )
   ipcMain.handle('profiles:activate', (_event, id) =>
-    handleStorageOperation(() => activateProfile(id), false)
+    handleStorageOperation(() => {
+      interruptAIChats()
+      return activateProfile(id)
+    }, false)
   )
-  ipcMain.handle('profiles:leave', () => handleStorageOperation(leaveProfile))
+  ipcMain.handle('profiles:leave', () =>
+    handleStorageOperation(() => {
+      interruptAIChats()
+      leaveProfile()
+    })
+  )
   ipcMain.handle('backup:restore', (_event, token) =>
-    handleStorageOperation(() => restoreBackup(token))
+    handleStorageOperation(() => {
+      interruptAIChats()
+      return restoreBackup(token)
+    })
   )
+  ipcMain.handle('ai:settings', () => handleStorageOperation(getAISettings))
+  ipcMain.handle('ai:save', async (_event, input) => {
+    try {
+      return { ok: true, value: await saveAISettings(input) }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível ativar o assistente.'
+      }
+    }
+  })
+  ipcMain.handle('ai:deactivate', () => handleStorageOperation(deactivateAI))
+  ipcMain.handle('ai:remove-key', () => handleStorageOperation(removeAIKey))
+  ipcMain.handle('ai:chat', () => handleStorageOperation(getAIChat))
+  ipcMain.handle('ai:cancel', () => handleStorageOperation(cancelAIChat))
+  ipcMain.handle('ai:clear', () => handleStorageOperation(clearAIChat))
+  ipcMain.handle('ai:send', async (_event, text) => {
+    try {
+      return { ok: true, value: await sendAIMessage(text) }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.'
+      }
+    }
+  })
   ipcMain.handle('backup:export', async () => {
     try {
       const content = exportBackup()
@@ -275,6 +327,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', closeDatabase)
+app.on('before-quit', interruptAIChats)
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.

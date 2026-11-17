@@ -6,6 +6,10 @@ import { getDatabase, selectDatabase } from './database'
 import type { Profile } from '../shared/profile'
 
 let active: Profile | null = null
+let session = 0
+export function getProfileSession(): number {
+  return session
+}
 const root = (): string => join(app.getPath('userData'), 'data')
 function writeProfiles(profiles: Profile[]): void {
   mkdirSync(root(), { recursive: true })
@@ -78,7 +82,8 @@ export function deleteProfile(id: string): void {
     database,
     `${database}-wal`,
     `${database}-shm`,
-    join(directory, 'recovery', profile.id)
+    join(directory, 'recovery', profile.id),
+    join(directory, 'credentials', `${profile.id}.json`)
   ]
   const moved: { source: string; target: string }[] = []
   try {
@@ -103,6 +108,7 @@ export function activateProfile(id: string): Profile {
   selectDatabase(join(root(), profile.legacy ? 'guil.sqlite' : `profile-${profile.id}.sqlite`))
   getDatabase()
   active = profile
+  session++
   return profile
 }
 export function requireProfile(): Profile {
@@ -111,6 +117,7 @@ export function requireProfile(): Profile {
 }
 export function leaveProfile(): void {
   requireProfile()
+  session++
   getDatabase()
     .prepare(
       "UPDATE time_entries SET ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE ended_at IS NULL"
