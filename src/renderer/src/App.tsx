@@ -1067,16 +1067,40 @@ function StatusSettings(): React.JSX.Element {
       setError(e instanceof Error ? e.message : 'Não foi possível excluir o status.')
     }
   }
+  async function reset(): Promise<void> {
+    if (
+      !window.confirm(
+        'Restaurar os status padr\u00e3o? Status personalizados comuns ir\u00e3o para Pendente; status personalizados de conclus\u00e3o ou cancelamento ser\u00e3o mapeados para os equivalentes padr\u00e3o. Tarefas e demais dados ser\u00e3o mantidos.'
+      )
+    )
+      return
+    try {
+      setStatuses(await window.api.statuses.reset())
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'N\u00e3o foi poss\u00edvel restaurar os status.')
+    }
+  }
   return (
     <div className="settings-card status-settings">
-      <div className="setting-heading">
-        <div className="setting-icon">
-          <Layers3 size={17} />
+      <div className="status-settings-header">
+        <div className="setting-heading">
+          <div className="setting-icon">
+            <Layers3 size={17} />
+          </div>
+          <div>
+            <h2>Status das tarefas</h2>
+            <p>Personalize nomes, cores, ordem e as funções especiais.</p>
+          </div>
         </div>
-        <div>
-          <h2>Status das tarefas</h2>
-          <p>Personalize nomes, cores, ordem e as funções especiais.</p>
-        </div>
+        <Button
+          variant="outline"
+          className="status-reset-button"
+          type="button"
+          onClick={() => void reset()}
+        >
+          <RotateCcw size={13} /> Restaurar padrões
+        </Button>
       </div>
       {statuses.map((item, index) => (
         <div className="status-setting-row" key={item.name}>

@@ -18,6 +18,7 @@ import {
   listTaskStatuses,
   saveTaskStatus,
   deleteTaskStatus,
+  resetTaskStatuses,
   listTags,
   saveTag,
   deleteTag,
@@ -42,11 +43,27 @@ function registerPersistenceHandlers(): void {
 
 function registerTaskHandlers(): void {
   ipcMain.handle('tags:list', () => handleStorageOperation(listTags))
-  ipcMain.handle('tags:save', (_event, input: unknown, id: unknown) => handleStorageOperation(() => saveTag(input as import('../shared/task').TagInput, id as string | undefined)))
-  ipcMain.handle('tags:delete', (_event, id: unknown) => handleStorageOperation(() => deleteTag(id as string)))
+  ipcMain.handle('tags:save', (_event, input: unknown, id: unknown) =>
+    handleStorageOperation(() =>
+      saveTag(input as import('../shared/task').TagInput, id as string | undefined)
+    )
+  )
+  ipcMain.handle('tags:delete', (_event, id: unknown) =>
+    handleStorageOperation(() => deleteTag(id as string))
+  )
   ipcMain.handle('statuses:list', () => handleStorageOperation(listTaskStatuses))
-  ipcMain.handle('statuses:save', (_event, input: unknown, previous: unknown) => handleStorageOperation(() => saveTaskStatus(input as import('../shared/task').TaskStatusInput, previous as string | undefined)))
-  ipcMain.handle('statuses:delete', (_event, name: unknown, replacement: unknown) => handleStorageOperation(() => deleteTaskStatus(name as string, replacement as string)))
+  ipcMain.handle('statuses:reset', () => handleStorageOperation(resetTaskStatuses))
+  ipcMain.handle('statuses:save', (_event, input: unknown, previous: unknown) =>
+    handleStorageOperation(() =>
+      saveTaskStatus(
+        input as import('../shared/task').TaskStatusInput,
+        previous as string | undefined
+      )
+    )
+  )
+  ipcMain.handle('statuses:delete', (_event, name: unknown, replacement: unknown) =>
+    handleStorageOperation(() => deleteTaskStatus(name as string, replacement as string))
+  )
   ipcMain.handle('tasks:list', () => handleStorageOperation(listTasks))
   ipcMain.handle('tasks:create', (_event, input: unknown) =>
     handleStorageOperation(() => createTask(input as CreateTaskInput))

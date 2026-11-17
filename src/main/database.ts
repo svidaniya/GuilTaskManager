@@ -318,6 +318,53 @@ export function deleteTaskStatus(name: string, replacement: string): TaskStatusD
   return listTaskStatuses()
 }
 
+export function resetTaskStatuses(): TaskStatusDefinition[] {
+  const db = getDatabase()
+  const current = listTaskStatuses()
+  if (current.length === 0) throw new Error('N\u00e3o h\u00e1 status para restaurar.')
+
+  const completedName = 'Concluída'
+  const defaultNames = ['Pendente', 'Em andamento', 'Pausada', completedName, 'Cancelada']
+  const mappings = current.map((status) => {
+    const target = status.isCompleted
+      ? completedName
+      : status.isCancelled
+        ? 'Cancelada'
+        : status.isInitial
+          ? 'Pendente'
+          : defaultNames.includes(status.name)
+            ? status.name
+            : 'Pendente'
+    return [status.name, target]
+  })
+  const statusCase = `CASE status ${mappings.map(() => 'WHEN ? THEN ?').join(' ')} ELSE 'Pendente' END`
+  const defaults = [
+    ['Pendente', '#8d909b', 0, 1, 0, 0],
+    ['Em andamento', '#8b7cf6', 1, 0, 0, 0],
+    ['Pausada', '#e1b345', 2, 0, 0, 0],
+    [completedName, '#57c58b', 3, 0, 1, 0],
+    ['Cancelada', '#858a99', 4, 0, 0, 1]
+  ] as const
+
+  db.exec('BEGIN')
+  try {
+    db.prepare(
+      `UPDATE tasks SET status=${statusCase},
+       completed_at=CASE WHEN (${statusCase})=? THEN completed_at ELSE NULL END,
+       updated_at=?`
+    ).run(...mappings.flat(), ...mappings.flat(), completedName, new Date().toISOString())
+    db.exec('DELETE FROM task_statuses')
+    const insert = db.prepare(`INSERT INTO task_statuses(name,color,position,is_initial,is_completed,is_cancelled)
+      VALUES(?,?,?,?,?,?)`)
+    defaults.forEach((status) => insert.run(...status))
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+  return listTaskStatuses()
+}
+
 export function createTask(input: CreateTaskInput): Task {
   const title = validateTaskTitle(input?.title)
   const connection = getDatabase()

@@ -604,6 +604,20 @@ button:focus-visible {
   font-size: 12px;
   font-weight: 600;
 }
+.status-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.status-settings-header .setting-heading {
+  min-width: 0;
+  flex: 1;
+}
+.status-reset-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .setting-heading p {
   margin: 4px 0 0;
   color: var(--muted);
@@ -1947,6 +1961,13 @@ button:focus-visible {
 }
 
 @media (max-width: 620px) {
+  .status-settings-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .status-reset-button {
+    align-self: flex-start;
+  }
   .sidebar {
     width: 62px;
     align-items: center;
