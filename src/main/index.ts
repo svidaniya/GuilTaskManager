@@ -2,6 +2,36 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { closeDatabase, getDatabase, readSetting, removeSetting, writeSetting } from './database'
+
+function registerPersistenceHandlers(): void {
+  ipcMain.handle('storage:get', (_event, key: unknown) =>
+    handleStorageOperation(() => readSetting(key as string))
+  )
+  ipcMain.handle('storage:set', (_event, key: unknown, value: unknown) =>
+    handleStorageOperation(() => {
+      writeSetting(key as string, value)
+      return true
+    })
+  )
+  ipcMain.handle('storage:remove', (_event, key: unknown) =>
+    handleStorageOperation(() => removeSetting(key as string))
+  )
+}
+
+function handleStorageOperation<T>(
+  operation: () => T
+): { ok: true; value: T } | { ok: false; error: string } {
+  try {
+    return { ok: true, value: operation() }
+  } catch (error) {
+    console.error('Falha na persistência local:', error)
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Não foi possível acessar os dados locais.'
+    }
+  }
+}
 
 function createWindow(): void {
   // Create the browser window.
@@ -44,6 +74,12 @@ app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.guil.desktop')
 
+  try {
+    getDatabase()
+  } catch (error) {
+    console.error('Não foi possível inicializar o banco de dados local:', error)
+  }
+
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
   // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
@@ -52,6 +88,7 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('app:get-version', () => app.getVersion())
+  registerPersistenceHandlers()
 
   createWindow()
 
@@ -66,10 +103,13 @@ app.whenReady().then(() => {
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
 app.on('window-all-closed', () => {
+  closeDatabase()
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
+
+app.on('before-quit', closeDatabase)
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.
