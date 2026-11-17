@@ -12,11 +12,24 @@ import type {
   TimeSessionInput
 } from '../shared/task'
 
+import type { Profile, BackupPreview } from '../shared/profile'
 export {}
 
 declare global {
   interface Window {
     api: {
+      profiles: {
+        delete: (id: string) => Promise<void>
+        list: () => Promise<Profile[]>
+        save: (input: { name: string; avatar: string | null }, id?: string) => Promise<Profile>
+        activate: (id: string) => Promise<Profile>
+        leave: () => Promise<void>
+      }
+      backup: {
+        export: () => Promise<boolean>
+        inspect: () => Promise<BackupPreview | null>
+        restore: (token: string) => Promise<string>
+      }
       getAppVersion: () => Promise<string>
       storage: {
         get: (key: string) => Promise<unknown | null>

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { Profile, BackupPreview } from '../shared/profile'
 import type {
   CreateTaskInput,
   Task,
@@ -23,6 +24,19 @@ async function invokeStorage<T>(channel: string, ...args: unknown[]): Promise<T>
 
 // Custom APIs for renderer
 const api = {
+  profiles: {
+    delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),
+    list: (): Promise<Profile[]> => invokeStorage('profiles:list'),
+    save: (input: { name: string; avatar: string | null }, id?: string): Promise<Profile> =>
+      invokeStorage('profiles:save', input, id),
+    activate: (id: string): Promise<Profile> => invokeStorage('profiles:activate', id),
+    leave: (): Promise<void> => invokeStorage('profiles:leave')
+  },
+  backup: {
+    export: (): Promise<boolean> => invokeStorage('backup:export'),
+    inspect: (): Promise<BackupPreview | null> => invokeStorage('backup:inspect'),
+    restore: (token: string): Promise<string> => invokeStorage('backup:restore', token)
+  },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
   storage: {
     get: (key: string): Promise<unknown | null> => invokeStorage('storage:get', key),

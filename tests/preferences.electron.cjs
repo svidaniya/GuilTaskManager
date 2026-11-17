@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- Electron integration runner. */
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS Electron main entry. */
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, dialog } = require('electron')
 const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -10,6 +10,9 @@ const Module = require('node:module')
 // Exercise the built application and its real IPC/database in an isolated profile.
 const profile = mkdtempSync(join(tmpdir(), 'guil-preferences-ui-'))
 app.setPath('userData', profile)
+const backupFile = join(profile, 'exported-backup.json')
+dialog.showSaveDialog = async () => ({ canceled: false, filePath: backupFile })
+dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backupFile] })
 BrowserWindow.prototype.show = function () {
   /* Keep the test window hidden. */
 }
@@ -40,6 +43,9 @@ async function waitFor(code) {
   throw new Error(`Timed out: ${code}`)
 }
 async function clickText(text) {
+  await waitFor(
+    `!![...document.querySelectorAll('button')].find(item => item.textContent.trim() === ${JSON.stringify(text)} && !item.disabled)`
+  )
   await evaluate(`(() => {
     const button = [...document.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(text)});
     if (!button) throw new Error('Button missing: ' + ${JSON.stringify(text)});
@@ -75,10 +81,33 @@ app.whenReady().then(async () => {
       enabled: true
     })
     window.webContents.on('console-message', (event) => console.log(event.message))
+    await waitFor(`!!document.querySelector('.profile-add')`)
+    await screenshot('profiles-empty')
+    await clickText('Adicionar perfil')
+    await waitFor(
+      `document.querySelectorAll('.profile-avatar-option img').length === 6 && [...document.querySelectorAll('.profile-avatar-option img')].every(img => img.complete && img.naturalWidth > 0)`
+    )
+    await evaluate(`document.querySelector('.profile-avatar-option').click()`)
+    assert.equal(
+      await evaluate(
+        `document.querySelector('.profile-avatar-option').getAttribute('aria-pressed')`
+      ),
+      'true'
+    )
+    await screenshot('profile-default-avatars')
+    await evaluate(`(() => {
+      const input = document.querySelector('#profile-name');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Meu perfil');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`)
+    await clickText('Salvar perfil')
+    await waitFor(`!document.querySelector('[role="dialog"]')`)
+    await screenshot('profiles-selection')
+    await evaluate(`document.querySelector('.profile-choice').click()`)
     await waitFor(`!!document.querySelector('.primary-nav')`)
     await evaluate(`(async () => {
       const task = await window.api.tasks.create({ title: 'Validar personalização' });
-      await window.api.tasks.update(task.id, { title: task.title, priority: 'Alta' });
+      await window.api.tasks.update(task.id, { title: task.title, priority: 'Alta', startAt: new Date().toISOString(), dueAt: new Date(Date.now() + 86400000).toISOString() });
     })()`)
     await clickText('Configurações')
     await clickText('Claro')
@@ -98,6 +127,36 @@ app.whenReady().then(async () => {
       `!![...document.querySelectorAll('[role="status"]')].find((item) => item.textContent.includes('Prioridades salvas.'))`
     )
     await screenshot('settings-light')
+    await clickText('Exportar backup')
+    await waitFor(`document.body.textContent.includes('Backup exportado com sucesso.')`)
+    assert.equal(JSON.parse(readFileSync(backupFile, 'utf8')).format, 'guil-backup')
+    await evaluate(`window.api.tasks.create({ title: 'After backup' })`)
+    await clickText('Importar backup')
+    await waitFor(`!!document.querySelector('[role="dialog"]')`)
+    await screenshot('backup-confirmation-light')
+    await clickText('Cancelar')
+    assert.equal(
+      await evaluate(
+        `window.api.tasks.list().then(tasks => tasks.some(t => t.title === 'After backup'))`
+      ),
+      true
+    )
+    await clickText('Importar backup')
+    await waitFor(`!!document.querySelector('[role="dialog"]')`)
+    await clickText('Substituir e restaurar')
+    await waitFor(`document.body.textContent.includes('Backup restaurado')`)
+    assert.equal(
+      await evaluate(
+        `window.api.tasks.list().then(tasks => tasks.some(t => t.title === 'After backup'))`
+      ),
+      false
+    )
+    await screenshot('backup-restored-light')
+    await clickText('Voltar à seleção de perfis')
+    await waitFor(`!!document.querySelector('.profile-choice')`)
+    await evaluate(`document.querySelector('.profile-choice').click()`)
+    await waitFor(`!!document.querySelector('.primary-nav')`)
+    await clickText('Configurações')
     // Verify visible keyboard focus on a shared control.
     await evaluate(`document.querySelector('button[role="switch"]').focus()`)
     await window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' })
@@ -120,6 +179,8 @@ app.whenReady().then(async () => {
       await screenshot(`${view === 'Tarefas' ? 'list' : view.toLowerCase()}-dark`)
     }
     await evaluate(`location.reload()`)
+    await waitFor(`!!document.querySelector('.profile-choice')`)
+    await evaluate(`document.querySelector('.profile-choice').click()`)
     await waitFor(
       `document.querySelector('.nav-item[aria-current="page"]')?.textContent.trim() === 'Kanban'`
     )
@@ -127,8 +188,65 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate(`document.documentElement.dataset.density`), 'compact')
     assert.equal(await evaluate(`document.documentElement.dataset.reduceMotion`), 'true')
     await waitFor(`document.body.textContent.includes('Importante')`)
+    // Switching selects a fresh database and loads that profile's own preferences.
+    await evaluate(`document.querySelector('button[aria-label="Trocar perfil"]').click()`)
+    await waitFor(`!!document.querySelector('.profile-add')`)
+    await clickText('Adicionar perfil')
+    await evaluate(`(() => {
+      const input = document.querySelector('#profile-name');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Outro perfil');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`)
+    await clickText('Salvar perfil')
+    await waitFor(`document.querySelectorAll('.profile-choice').length === 3`)
+    await clickText('Gerenciar perfis')
+    await evaluate(`document.querySelectorAll('.profile-choice')[1].click()`)
+    await waitFor(`!!document.querySelector('#profile-name')`)
+    await evaluate(`(() => {
+      const input = document.querySelector('#profile-name');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Estudos');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`)
+    await clickText('Salvar perfil')
+    await waitFor(`!document.querySelector('[role="dialog"]')`)
+    await clickText('Concluir')
+    window.setSize(500, 700)
+    await delay(300)
+    await screenshot('profiles-small')
+    assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true)
+    await evaluate(`document.querySelectorAll('.profile-choice')[1].click()`)
+    await waitFor(`!!document.querySelector('.primary-nav')`)
+    assert.equal(await evaluate(`window.api.tasks.list().then(tasks => tasks.length)`), 0)
+    assert.equal(await evaluate(`document.documentElement.dataset.theme`), 'dark')
+    assert.equal(await evaluate(`document.documentElement.dataset.density`), 'comfortable')
+    await evaluate(`document.querySelector('button[aria-label="Trocar perfil"]').click()`)
+    await waitFor(`!!document.querySelector('.profile-add')`)
+    await clickText('Gerenciar perfis')
+    await evaluate(`document.querySelectorAll('.profile-choice')[1].click()`)
+    await clickText('Excluir perfil')
+    await screenshot('profile-delete-confirmation')
+    await clickText('Cancelar')
+    assert.equal(await evaluate(`window.api.profiles.list().then(items => items.length)`), 2)
+    await clickText('Excluir perfil')
+    await clickText('Excluir definitivamente')
+    await waitFor(
+      `document.querySelectorAll('.profile-choice').length === 2 && !document.querySelector('[role="dialog"]')`
+    )
+    assert.equal(
+      await evaluate(`window.api.profiles.list().then(items => items[0].name)`),
+      'Meu perfil'
+    )
+    await clickText('Gerenciar perfis')
+    await evaluate(`document.querySelector('.profile-choice').click()`)
+    await waitFor(`document.querySelector('.profile-avatar-option[aria-pressed="true"]') !== null`)
+    await clickText('Excluir perfil')
+    await clickText('Excluir definitivamente')
+    await waitFor(
+      `document.querySelectorAll('.profile-choice').length === 1 && !document.querySelector('[role="dialog"]')`
+    )
+    assert.equal(await evaluate(`window.api.profiles.list().then(items => items.length)`), 0)
     console.log(
-      'PASS: real Electron settings, IPC persistence, priority labels in all views, both themes, keyboard focus and reload.'
+      'PASS: real Electron profiles, isolated data, settings, backup export/restore/cancel, all views, themes, focus, small window and reload.'
     )
     console.log(`Isolated profile: ${profile}`)
     app.exit(0)

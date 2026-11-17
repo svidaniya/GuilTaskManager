@@ -1,3 +1,4 @@
+import { BackupSettings } from '../features/settings/BackupSettings'
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
 import { ContentSection, SelectPicker, Switch } from '../components/ui'
@@ -100,6 +101,7 @@ export function SettingsPage(): React.JSX.Element {
       </p>
       <StatusSettings />
       <TagSettings />
+      <BackupSettings />
     </section>
   )
 }

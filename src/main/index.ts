@@ -1,4 +1,14 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { readFile, writeFile, stat } from 'node:fs/promises'
+import {
+  listProfiles,
+  saveProfile,
+  deleteProfile,
+  activateProfile,
+  leaveProfile,
+  requireProfile
+} from './profiles'
+import { exportBackup, inspectBackup, restoreBackup } from './backup'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -9,7 +19,6 @@ import {
   completeTask,
   createTask,
   deleteTask,
-  getDatabase,
   listTasks,
   readSetting,
   removeSetting,
@@ -123,9 +132,11 @@ function registerTaskHandlers(): void {
 }
 
 function handleStorageOperation<T>(
-  operation: () => T
+  operation: () => T,
+  needsProfile = true
 ): { ok: true; value: T } | { ok: false; error: string } {
   try {
+    if (needsProfile) requireProfile()
     return { ok: true, value: operation() }
   } catch (error) {
     console.error('Falha na persistência local:', error)
@@ -184,11 +195,54 @@ app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.guil.desktop')
 
-  try {
-    getDatabase()
-  } catch (error) {
-    console.error('Não foi possível inicializar o banco de dados local:', error)
-  }
+  ipcMain.handle('profiles:list', () => handleStorageOperation(listProfiles, false))
+  ipcMain.handle('profiles:delete', (_event, id) =>
+    handleStorageOperation(() => deleteProfile(id), false)
+  )
+  ipcMain.handle('profiles:save', (_event, input, id) =>
+    handleStorageOperation(() => saveProfile(input, id), false)
+  )
+  ipcMain.handle('profiles:activate', (_event, id) =>
+    handleStorageOperation(() => activateProfile(id), false)
+  )
+  ipcMain.handle('profiles:leave', () => handleStorageOperation(leaveProfile))
+  ipcMain.handle('backup:restore', (_event, token) =>
+    handleStorageOperation(() => restoreBackup(token))
+  )
+  ipcMain.handle('backup:export', async () => {
+    try {
+      const content = exportBackup()
+      const result = await dialog.showSaveDialog({
+        title: 'Exportar backup do perfil',
+        defaultPath: `GuiL-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        filters: [{ name: 'Backup JSON', extensions: ['json'] }]
+      })
+      if (result.canceled || !result.filePath) return { ok: true, value: false }
+      await writeFile(result.filePath, content, 'utf8')
+      return { ok: true, value: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Falha ao exportar.' }
+    }
+  })
+  ipcMain.handle('backup:inspect', async () => {
+    try {
+      requireProfile()
+      const result = await dialog.showOpenDialog({
+        title: 'Selecionar backup',
+        properties: ['openFile'],
+        filters: [{ name: 'Backup JSON', extensions: ['json'] }]
+      })
+      if (result.canceled) return { ok: true, value: null }
+      if ((await stat(result.filePaths[0])).size > 50 * 1024 * 1024)
+        throw new Error('O limite do backup é 50 MB.')
+      return { ok: true, value: inspectBackup(await readFile(result.filePaths[0], 'utf8')) }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Falha ao validar backup.'
+      }
+    }
+  })
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.

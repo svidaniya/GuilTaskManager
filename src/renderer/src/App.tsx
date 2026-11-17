@@ -1,3 +1,5 @@
+import type { Profile } from '../../shared/profile'
+import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useEffect, useState } from 'react'
 import { Check, ChartGantt, Columns3, ListTodo, Moon, Settings2, Sun, Table2 } from 'lucide-react'
 import { SettingsPage } from './pages/SettingsPage'
@@ -18,7 +20,13 @@ const sections = [
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
 ]
 
-function App(): React.JSX.Element {
+function App({
+  profile,
+  onSwitchProfile
+}: {
+  profile: Profile
+  onSwitchProfile: () => void
+}): React.JSX.Element {
   const { loaded, error, reload } = usePreferences()
   if (!loaded)
     return (
@@ -31,10 +39,16 @@ function App(): React.JSX.Element {
         )}
       </div>
     )
-  return <AppContent />
+  return <AppContent profile={profile} onSwitchProfile={onSwitchProfile} />
 }
 
-function AppContent(): React.JSX.Element {
+function AppContent({
+  profile,
+  onSwitchProfile
+}: {
+  profile: Profile
+  onSwitchProfile: () => void
+}): React.JSX.Element {
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>(preferences.initialView)
@@ -85,14 +99,23 @@ function AppContent(): React.JSX.Element {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="profile-card" aria-label="Espaço pessoal">
-            <span className="profile-avatar">G</span>
+          <button
+            type="button"
+            className="profile-card profile-switch"
+            aria-label="Trocar perfil"
+            title="Trocar perfil"
+            onClick={onSwitchProfile}
+            disabled={saving}
+          >
+            <span className="profile-avatar">
+              <ProfileAvatar profile={profile} />
+            </span>
             <span className="profile-copy">
-              <span className="profile-name">Meu espaço</span>
-              <span className="profile-caption">Uso pessoal</span>
+              <span className="profile-name">{profile.name}</span>
+              <span className="profile-caption">Trocar perfil</span>
             </span>
             <span className="online-indicator" aria-label="Disponível" />
-          </div>
+          </button>
         </div>
       </aside>
 
@@ -118,7 +141,7 @@ function AppContent(): React.JSX.Element {
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </button>
             <span className="topbar-avatar" aria-hidden="true">
-              G
+              <ProfileAvatar profile={profile} />
             </span>
           </div>
         </header>

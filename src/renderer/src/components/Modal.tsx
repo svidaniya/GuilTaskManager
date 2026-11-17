@@ -1,0 +1,86 @@
+import { useEffect, useId, useRef } from 'react'
+import { X } from 'lucide-react'
+import { Button } from './ui'
+
+export function Modal({
+  title,
+  children,
+  onClose,
+  busy = false
+}: {
+  title: string
+  children: React.ReactNode
+  onClose: () => void
+  busy?: boolean
+}): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    ref.current?.focus()
+    return () => previous?.focus()
+  }, [])
+  return (
+    <div
+      className="profile-modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose()
+      }}
+    >
+      <div
+        ref={ref}
+        className="profile-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        aria-busy={busy}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && !busy) {
+            e.stopPropagation()
+            onClose()
+          }
+          if (e.key !== 'Tab') return
+          const items = Array.from(
+            ref.current?.querySelectorAll<HTMLElement>(
+              'button:not(:disabled), input:not(:disabled), [tabindex="0"]'
+            ) ?? []
+          )
+          const first = items[0],
+            last = items[items.length - 1]
+          if (!items.length) {
+            e.preventDefault()
+            return
+          }
+          if (
+            e.shiftKey &&
+            (document.activeElement === first || document.activeElement === ref.current)
+          ) {
+            e.preventDefault()
+            last.focus()
+          } else if (
+            !e.shiftKey &&
+            (document.activeElement === last || document.activeElement === ref.current)
+          ) {
+            e.preventDefault()
+            first.focus()
+          }
+        }}
+      >
+        <div className="profile-modal-heading">
+          <h2 id={id}>{title}</h2>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            aria-label="Fechar"
+            onClick={onClose}
+          >
+            <X size={17} />
+          </Button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}

@@ -2,13 +2,10 @@ import './assets/main.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App'
-import { PreferencesProvider } from './features/settings/PreferencesProvider'
+import { ProfileGate } from './features/profiles/ProfileGate'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PreferencesProvider>
-      <App />
-    </PreferencesProvider>
+    <ProfileGate />
   </StrictMode>
 )

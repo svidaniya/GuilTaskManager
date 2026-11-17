@@ -112,11 +112,17 @@ const migrations: Migration[] = [
 ]
 
 let database: DatabaseSync | null = null
+let profileDatabasePath: string | null = null
+
+export function selectDatabase(path: string | null): void {
+  closeDatabase()
+  profileDatabasePath = path
+}
 
 export function getDatabase(): DatabaseSync {
   if (database) return database
 
-  const path = join(app.getPath('userData'), 'data', 'guil.sqlite')
+  const path = profileDatabasePath ?? join(app.getPath('userData'), 'data', 'guil.sqlite')
   mkdirSync(dirname(path), { recursive: true })
   const connection = new DatabaseSync(path)
 
