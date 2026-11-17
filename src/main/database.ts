@@ -36,103 +36,55 @@ const defaultTaskStatusesSql = DEFAULT_TASK_STATUSES.map(
 const migrations: Migration[] = [
   {
     version: 1,
-    sql: `CREATE TABLE IF NOT EXISTS app_settings (
+    sql: `CREATE TABLE app_settings (
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-    );`
-  },
-  {
-    version: 2,
-    sql: `CREATE TABLE IF NOT EXISTS tasks (
-      id TEXT PRIMARY KEY NOT NULL,
-      title TEXT NOT NULL CHECK (length(trim(title)) > 0),
-      status TEXT NOT NULL CHECK (status IN ('Pendente', 'Em andamento', 'Pausada', 'Concluída', 'Cancelada')),
-      position INTEGER NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_tasks_position ON tasks (position, created_at);`
-  },
-  {
-    version: 3,
-    sql: `ALTER TABLE tasks ADD COLUMN description TEXT NOT NULL DEFAULT '';
-    ALTER TABLE tasks ADD COLUMN start_at TEXT;
-    ALTER TABLE tasks ADD COLUMN due_at TEXT;
-    ALTER TABLE tasks ADD COLUMN estimated_minutes INTEGER CHECK (estimated_minutes IS NULL OR estimated_minutes >= 0);
-    ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'Normal'
-      CHECK (priority IN ('Urgente', 'Alta', 'Normal', 'Baixa'));`
-  },
-  {
-    version: 4,
-    sql: `ALTER TABLE tasks ADD COLUMN estimated_seconds INTEGER
-      CHECK (estimated_seconds IS NULL OR estimated_seconds >= 0);
-    UPDATE tasks SET estimated_seconds = estimated_minutes * 60
-      WHERE estimated_minutes IS NOT NULL AND estimated_minutes <= 150119987579016;`
-  },
-  {
-    version: 5,
-    sql: `ALTER TABLE tasks RENAME COLUMN priority TO priority_legacy;
-    ALTER TABLE tasks ADD COLUMN priority TEXT
-      CHECK (priority IS NULL OR priority IN ('Urgente', 'Alta', 'Normal', 'Baixa'));
-    UPDATE tasks SET priority = priority_legacy;`
-  },
-  {
-    version: 6,
-    sql: `ALTER TABLE tasks ADD COLUMN completed_at TEXT;
-    UPDATE tasks SET completed_at = updated_at WHERE status = 'Concluída';`
-  },
-  {
-    version: 7,
-    sql: `CREATE TABLE task_statuses (
-      name TEXT PRIMARY KEY NOT NULL, color TEXT NOT NULL, position INTEGER NOT NULL,
-      is_initial INTEGER NOT NULL DEFAULT 0, is_completed INTEGER NOT NULL DEFAULT 0,
+    CREATE TABLE task_statuses (
+      name TEXT PRIMARY KEY NOT NULL,
+      color TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      is_initial INTEGER NOT NULL DEFAULT 0,
+      is_completed INTEGER NOT NULL DEFAULT 0,
       is_cancelled INTEGER NOT NULL DEFAULT 0
     );
-    INSERT INTO task_statuses VALUES
-      ${defaultTaskStatusesSql};
-    DROP INDEX IF EXISTS idx_tasks_position;
-    ALTER TABLE tasks RENAME TO tasks_legacy;
-    CREATE TABLE tasks (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL CHECK(length(trim(title))>0),
-      status TEXT NOT NULL, position INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '', start_at TEXT, due_at TEXT,
-      estimated_minutes INTEGER CHECK(estimated_minutes IS NULL OR estimated_minutes>=0),
-      priority_legacy TEXT NOT NULL DEFAULT 'Normal' CHECK(priority_legacy IN ('Urgente','Alta','Normal','Baixa')),
-      estimated_seconds INTEGER CHECK(estimated_seconds IS NULL OR estimated_seconds>=0),
-      priority TEXT CHECK(priority IS NULL OR priority IN ('Urgente','Alta','Normal','Baixa')), completed_at TEXT);
-    INSERT INTO tasks SELECT id,title,status,position,created_at,updated_at,description,start_at,due_at,
-      estimated_minutes,priority_legacy,estimated_seconds,priority,completed_at FROM tasks_legacy;
-    DROP TABLE tasks_legacy;
-    CREATE INDEX idx_tasks_position ON tasks(position,created_at);`
-  },
-  {
-    version: 8,
-    sql: `UPDATE task_statuses SET color = '#858a99'
-      WHERE name = 'Cancelada' AND color = '#dd7373';`
-  },
-  {
-    version: 9,
-    sql: `CREATE TABLE tags (
+    INSERT INTO task_statuses (name, color, position, is_initial, is_completed, is_cancelled)
+      VALUES ${defaultTaskStatusesSql};
+
+    CREATE TABLE tasks (
       id TEXT PRIMARY KEY NOT NULL,
-      name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) > 0),
-      color TEXT NOT NULL CHECK(color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]')
+      title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+      status TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      start_at TEXT,
+      due_at TEXT,
+      estimated_seconds INTEGER CHECK (estimated_seconds IS NULL OR estimated_seconds >= 0),
+      priority TEXT CHECK (priority IS NULL OR priority IN ('Urgente', 'Alta', 'Normal', 'Baixa')),
+      completed_at TEXT,
+      parent_task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,
+      complete_when_subtasks_complete INTEGER NOT NULL DEFAULT 0
+        CHECK (complete_when_subtasks_complete IN (0, 1))
+    );
+    CREATE INDEX idx_tasks_position ON tasks(position, created_at);
+    CREATE INDEX idx_tasks_parent ON tasks(parent_task_id, position, created_at);
+
+    CREATE TABLE tags (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+      color TEXT NOT NULL CHECK (
+        color GLOB '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'
+      )
     );
     CREATE TABLE task_tags (
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
       tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
-      PRIMARY KEY(task_id, tag_id)
+      PRIMARY KEY (task_id, tag_id)
     );
     CREATE INDEX idx_task_tags_tag_id ON task_tags(tag_id);`
-  },
-  {
-    version: 10,
-    sql: `ALTER TABLE tasks ADD COLUMN parent_task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE;
-      CREATE INDEX idx_tasks_parent ON tasks(parent_task_id, position, created_at);`
-  },
-  {
-    version: 11,
-    sql: `ALTER TABLE tasks ADD COLUMN complete_when_subtasks_complete INTEGER NOT NULL DEFAULT 0
-      CHECK (complete_when_subtasks_complete IN (0, 1));`
   }
 ]
 
