@@ -1,4 +1,4 @@
-import { usePriorityLabel } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Flag, Pencil, Trash2 } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
@@ -30,6 +30,11 @@ export function TaskTable({
   trackerDisabled: boolean
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
   function header(label: string, sortField?: TaskSortField): React.JSX.Element {
@@ -47,8 +52,8 @@ export function TaskTable({
       <td><div className="task-table-status"><StatusPicker status={task.status} statuses={statuses} onChange={(value) => onStatusChange(task, value)} /><span>{task.status}</span></div></td>
       <td>{task.priority ? <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={11} fill="currentColor" />{priorityLabel(task.priority)}</span> : <span className="task-table-empty">—</span>}</td>
       <td><div className="task-table-tags">{task.tags.length ? task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>) : <span className="task-table-empty">—</span>}</div></td>
-      <td>{task.startAt ? <time dateTime={task.startAt}>{formatDateTime(task.startAt)}</time> : <span className="task-table-empty">—</span>}</td>
-      <td>{task.dueAt ? <time dateTime={task.dueAt}>{formatDateTime(task.dueAt)}</time> : <span className="task-table-empty">—</span>}</td>
+      <td>{task.startAt ? <time dateTime={task.startAt}>{formatDateTime(task.startAt, humanDateOptions)}</time> : <span className="task-table-empty">—</span>}</td>
+      <td>{task.dueAt ? <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time> : <span className="task-table-empty">—</span>}</td>
       <td>{task.estimatedSeconds !== null ? formatEstimate(task.estimatedSeconds) : <span className="task-table-empty">—</span>}</td>
       <td><TimeTrackerControl taskId={task.id} taskTitle={task.title} active={active} startedAt={active ? tracker.active?.startedAt ?? null : null} totalSeconds={tracker.totals[task.id] ?? 0} currentTime={currentTime} disabled={(Boolean(status?.isCompleted || status?.isCancelled) && !active) || trackerDisabled} onToggle={onTrackerToggle} compact /></td>
       <td><div className="task-table-actions"><Button variant="ghost" className="task-table-edit" type="button" aria-label={`Editar ${task.title}`} onClick={() => onOpenDetails(task)}><Pencil size={14} /></Button><Button variant="ghost" className="task-table-edit delete-action" type="button" aria-label={`Excluir ${task.title}`} onClick={() => onDelete(task)}><Trash2 size={14} /></Button></div></td>

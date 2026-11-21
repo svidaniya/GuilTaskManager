@@ -1,4 +1,4 @@
-import { usePriorityLabel } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { PRIORITIES } from '../../../../shared/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { Filter, Search, X } from 'lucide-react'
@@ -10,7 +10,7 @@ import {
   MultiSelectPicker,
   TagMultiSelect
 } from '../../components/ui'
-import { parseDuration } from './taskUtils'
+import { formatDateTime, parseDuration } from './taskUtils'
 import { EMPTY_TASK_FILTERS, NO_PRIORITY_FILTER, type TaskFiltersState } from './filterTasks'
 
 const dueDateOptions = [
@@ -40,11 +40,9 @@ function isReversedDurationRange(minimum: string, maximum: string): boolean {
   }
 }
 
-function dateLabel(value: string): string {
+function dateLabel(value: string, options: { enabled: boolean; range: number }): string {
   if (!value) return ''
-  const date = new Date(value)
-  if (!Number.isFinite(date.getTime())) return value
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)
+  return formatDateTime(value, options)
 }
 
 export function TaskFilters({
@@ -59,6 +57,11 @@ export function TaskFilters({
   tags: Tag[]
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
   const priorityOptions = [
     ...PRIORITIES.map((id) => ({ value: id, label: priorityLabel(id) })),
     { value: NO_PRIORITY_FILTER, label: 'Sem prioridade' }
@@ -142,13 +145,13 @@ export function TaskFilters({
   if (value.dueFrom)
     chips.push({
       key: 'dueFrom',
-      label: `Prazo após: ${dateLabel(value.dueFrom)}`,
+      label: `Prazo após: ${dateLabel(value.dueFrom, humanDateOptions)}`,
       remove: () => update({ dueFrom: '' })
     })
   if (value.dueTo)
     chips.push({
       key: 'dueTo',
-      label: `Prazo até: ${dateLabel(value.dueTo)}`,
+      label: `Prazo até: ${dateLabel(value.dueTo, humanDateOptions)}`,
       remove: () => update({ dueTo: '' })
     })
   ;[

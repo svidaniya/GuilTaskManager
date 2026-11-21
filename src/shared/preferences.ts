@@ -7,6 +7,8 @@ export interface Preferences {
   theme: 'dark' | 'light'
   density: 'comfortable' | 'compact'
   reduceMotion: boolean
+  humanDateLabels: boolean
+  humanDateRange: number
   initialView: InitialView
   priorities: Record<TaskPriority, { label: string; color: string }>
 }
@@ -15,6 +17,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'dark',
   density: 'comfortable',
   reduceMotion: false,
+  humanDateLabels: true,
+  humanDateRange: 2,
   initialView: 'list',
   priorities: {
     Urgente: { label: 'Urgente', color: '#ed8b8b' },
@@ -35,6 +39,18 @@ export function validatePreferences(value: unknown): Preferences {
   if (value.density !== 'comfortable' && value.density !== 'compact')
     throw new Error('Densidade inválida.')
   if (typeof value.reduceMotion !== 'boolean') throw new Error('Preferência de animação inválida.')
+  const humanDateLabels =
+    value.humanDateLabels === undefined ? DEFAULT_PREFERENCES.humanDateLabels : value.humanDateLabels
+  if (typeof humanDateLabels !== 'boolean') throw new Error('Preferência de datas relativas inválida.')
+  const humanDateRange =
+    value.humanDateRange === undefined ? DEFAULT_PREFERENCES.humanDateRange : value.humanDateRange
+  if (
+    typeof humanDateRange !== 'number' ||
+    !Number.isInteger(humanDateRange) ||
+    humanDateRange < 1 ||
+    humanDateRange > 30
+  )
+    throw new Error('Intervalo de datas relativas inválido.')
   if (!['home', 'list', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
     throw new Error('Visualização inicial inválida.')
   if (!isRecord(value.priorities)) throw new Error('Prioridades inválidas.')
@@ -61,6 +77,8 @@ export function validatePreferences(value: unknown): Preferences {
     theme: value.theme,
     density: value.density,
     reduceMotion: value.reduceMotion,
+    humanDateLabels,
+    humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,
     priorities
   }

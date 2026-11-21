@@ -1,4 +1,4 @@
-import { usePriorityLabel } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -77,6 +77,11 @@ export function TaskDetailsDialog({
   trackerRunning: boolean
   onTimeMutation: (operation: () => Promise<TimeTrackerState>) => Promise<void>
 }): React.JSX.Element {
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(task.description)
   const [startAt, setStartAt] = useState(toLocalDateTime(task.startAt))
@@ -679,8 +684,8 @@ export function TaskDetailsDialog({
                   </div>
                   {visibleSessions.map((session) => (
                     <div className="time-session-row" key={session.id}>
-                      <time dateTime={session.startedAt}>{formatDateTime(session.startedAt)}</time>
-                      <time dateTime={session.endedAt}>{formatDateTime(session.endedAt)}</time>
+                      <time dateTime={session.startedAt}>{formatDateTime(session.startedAt, humanDateOptions)}</time>
+                      <time dateTime={session.endedAt}>{formatDateTime(session.endedAt, humanDateOptions)}</time>
                       <strong>{formatEstimate(session.durationSeconds)}</strong>
                       <span className="time-session-actions">
                         <Button

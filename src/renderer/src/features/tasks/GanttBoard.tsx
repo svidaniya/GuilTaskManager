@@ -1,4 +1,4 @@
-import { usePriorityLabel } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
@@ -114,6 +114,11 @@ export function GanttBoard({
   onOpenDetails: (task: Task) => void
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
   const [scale, setScale] = useState<GanttScale>('day')
   const [offset, setOffset] = useState(0)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
@@ -240,7 +245,7 @@ export function GanttBoard({
             <button
               className={`gantt-offscreen-marker ${outsideLeft ? 'left' : 'right'}`}
               type="button"
-              title={`${task.title}: ${task.startAt ? `Início ${formatDateTime(task.startAt)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt)}` : ''}`}
+              title={`${task.title}: ${task.startAt ? `Início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}`}
               aria-label={`${task.title}, período fora da janela visível. Navegar até o período da tarefa.`}
               onClick={() => navigateTo(outsideLeft ? start : end)}
             >
@@ -260,8 +265,8 @@ export function GanttBoard({
                   } as React.CSSProperties
                 }
                 type="button"
-                title={`${task.title} · ${task.startAt ? `Início ${formatDateTime(task.startAt)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt)}` : ''}`}
-                aria-label={`${task.title}; status ${task.status}; ${task.startAt ? `início ${formatDateTime(task.startAt)}` : ''} ${task.dueAt ? `prazo ${formatDateTime(task.dueAt)}` : ''}. Selecionar para ajustar as datas.`}
+                title={`${task.title} · ${task.startAt ? `Início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}`}
+                aria-label={`${task.title}; status ${task.status}; ${task.startAt ? `início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}. Selecionar para ajustar as datas.`}
                 aria-pressed={selected}
                 onClick={() => {
                   setSelectedTaskId(task.id)

@@ -67,10 +67,39 @@ export function toIsoDateTime(value: string): string | null {
   return value ? new Date(value).toISOString() : null
 }
 
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(
-    new Date(value)
-  )
+export function formatDateTime(
+  value: string,
+  options: { enabled: boolean; range: number } = { enabled: true, range: 2 }
+): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+
+  if (options.enabled) {
+    const startOfToday = new Date()
+    startOfToday.setHours(0, 0, 0, 0)
+    const startOfDate = new Date(date)
+    startOfDate.setHours(0, 0, 0, 0)
+    const difference = Math.round(
+      (startOfDate.getTime() - startOfToday.getTime()) / 86_400_000
+    )
+
+    if (difference >= -options.range && difference <= options.range) {
+      let relativeLabel: string
+      if (difference === 0) relativeLabel = 'Hoje'
+      else if (difference === -1) relativeLabel = 'Ontem'
+      else if (difference === 1) relativeLabel = 'Amanhã'
+      else if (difference < 0) relativeLabel = `Há ${Math.abs(difference)} dias`
+      else relativeLabel = `Daqui a ${difference} dias`
+
+      const time = new Intl.DateTimeFormat('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(date)
+      return `${relativeLabel}, ${time}`
+    }
+  }
+
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
 export function parseDuration(value: string): number | null {

@@ -100,6 +100,39 @@ export function SettingsPage({
           <p className="setting-description">
             A preferência de redução de movimento do sistema também é respeitada.
           </p>
+          <Switch
+            checked={preferences.humanDateLabels}
+            onChange={(humanDateLabels) => update({ humanDateLabels })}
+          >
+            Datas em linguagem humana
+          </Switch>
+          <p className="setting-description">
+            Exibe “Hoje”, “Ontem” e “Amanhã” dentro do intervalo configurado.
+          </p>
+          {preferences.humanDateLabels && (
+            <div className="preference-row">
+              <div>
+                <span className="preference-label">Intervalo das datas humanas</span>
+                <p className="setting-description">
+                  Quantos dias antes e depois de hoje recebem linguagem relativa.
+                </p>
+              </div>
+              <SelectPicker
+                label="Intervalo das datas humanas"
+                value={String(preferences.humanDateRange)}
+                options={[
+                  { value: '1', label: '−1 dia até +1 dia' },
+                  { value: '2', label: '−2 dias até +2 dias' },
+                  { value: '3', label: '−3 dias até +3 dias' },
+                  { value: '5', label: '−5 dias até +5 dias' },
+                  { value: '7', label: '−7 dias até +7 dias' },
+                  { value: '14', label: '−14 dias até +14 dias' },
+                  { value: '30', label: '−30 dias até +30 dias' }
+                ]}
+                onChange={(humanDateRange) => update({ humanDateRange: Number(humanDateRange) })}
+              />
+            </div>
+          )}
         </ContentSection>
         <PrioritySettings />
       </fieldset>

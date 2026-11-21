@@ -1,4 +1,4 @@
-import { usePriorityLabel } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -42,6 +42,11 @@ export function TaskRow({
   trackerDisabled: boolean
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
   const statusDefinition = statuses.find((item) => item.name === task.status)
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
@@ -66,17 +71,17 @@ export function TaskRow({
           <span className="task-title">{task.title}</span>
           <div className="task-row-subtitle">
             {task.startAt && (
-              <span className="task-meta-item">Início {formatDateTime(task.startAt)}</span>
+              <span className="task-meta-item">Início {formatDateTime(task.startAt, humanDateOptions)}</span>
             )}
             {task.dueAt && (
               <span
                 className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
-                aria-label={`${completedLate ? 'Concluída fora do prazo' : isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt)}`}
+                aria-label={`${completedLate ? 'Concluída fora do prazo' : isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
               >
                 {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
                 {isOverdue ? 'Vencida' : 'Prazo'}{' '}
                 <time className={completedLate ? 'late-date' : undefined} dateTime={task.dueAt}>
-                  {formatDateTime(task.dueAt)}
+                  {formatDateTime(task.dueAt, humanDateOptions)}
                 </time>
               </span>
             )}

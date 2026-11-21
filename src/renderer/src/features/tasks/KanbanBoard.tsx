@@ -1,4 +1,4 @@
-import { usePriorityLabel } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight, Flag, GripVertical } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
@@ -19,6 +19,11 @@ export function KanbanBoard({
   onOpenDetails: (task: Task) => void
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null)
   const [dropStatus, setDropStatus] = useState<string | null>(null)
   const columns = useMemo(() => {
@@ -120,7 +125,7 @@ export function KanbanBoard({
                     {task.dueAt && <p className={`kanban-card-due${overdue ? ' overdue' : ''}`}>
                       {overdue && <AlertTriangle size={12} aria-hidden="true" />}
                       <span>{overdue ? 'Prazo vencido' : 'Prazo'}</span>
-                      <time dateTime={task.dueAt}>{formatDateTime(task.dueAt)}</time>
+                      <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
                     </p>}
                     {progress !== null && <div className="kanban-progress" aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluídas`}>
                       <span>Subtarefas</span>
