@@ -1,5 +1,14 @@
 ﻿import { useEffect, useState } from 'react'
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, Check, CirclePlus } from 'lucide-react'
+import {
+  ArrowDownWideNarrow,
+  ArrowUpWideNarrow,
+  ChartGantt,
+  Check,
+  CirclePlus,
+  Columns3,
+  ListTodo,
+  Table2
+} from 'lucide-react'
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { Button, Input, SelectPicker } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
@@ -14,12 +23,15 @@ import { TaskTable } from './TaskTable'
 
 export function TaskWorkspace({
   onOpenAppearance,
-  view
+  view,
+  onViewChange
 }: {
   onOpenAppearance: () => void
   view: 'list' | 'table' | 'kanban' | 'gantt'
+  onViewChange?: (view: 'list' | 'table' | 'kanban' | 'gantt') => void
 }): React.JSX.Element {
   const [tasks, setTasks] = useState<Task[]>([])
+  const [activeView, setActiveView] = useState(view)
   const [isLoading, setIsLoading] = useState(true)
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
@@ -48,6 +60,10 @@ export function TaskWorkspace({
     filters.trackedMin.trim() ||
     filters.trackedMax.trim()
   )
+
+  useEffect(() => {
+    setActiveView(view)
+  }, [view])
 
   useEffect(() => {
     try { localStorage.setItem(TASK_ORGANIZATION_STORAGE_KEY, JSON.stringify(organization)) } catch { /* preferencia local opcional */ }
@@ -196,28 +212,54 @@ export function TaskWorkspace({
               : `${tasks.length} ${tasks.length === 1 ? 'tarefa' : 'tarefas'}`}
           </p>
         </div>
-        <div className="task-organization" aria-label="Ordenação e agrupamento">
-          <SelectPicker
-            label="Ordenar por"
-            value={organization.field}
-            options={[
-              { value: 'title', label: 'Título' }, { value: 'priority', label: 'Prioridade' },
-              { value: 'startAt', label: 'Data de início' }, { value: 'dueAt', label: 'Data de conclusão' },
-              { value: 'estimatedSeconds', label: 'Estimativa' }, { value: 'tracked', label: 'Tempo gasto' },
-              { value: 'createdAt', label: 'Criação' }
-            ]}
-            onChange={(field) => setOrganization((current) => ({ ...current, field: field as TaskOrganization['field'] }))}
-          />
-          <Button variant="ghost" className="task-sort-direction" type="button" aria-label={organization.direction === 'asc' ? 'Ordenação crescente' : 'Ordenação decrescente'} title={organization.direction === 'asc' ? 'Crescente' : 'Decrescente'} onClick={() => setOrganization((current) => ({ ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' }))}>
-            {organization.direction === 'asc' ? <ArrowUpWideNarrow size={15} /> : <ArrowDownWideNarrow size={15} />}
-          </Button>
-          <SelectPicker
-            label="Agrupar tarefas"
-            value={organization.groupByStatus ? 'status' : 'none'}
-            options={[{ value: 'none', label: 'Sem agrupamento' }, { value: 'status', label: 'Status' }]}
-            onChange={(value) => setOrganization((current) => ({ ...current, groupByStatus: value === 'status' }))}
-          />
-          {(organization.field !== DEFAULT_TASK_ORGANIZATION.field || organization.direction !== DEFAULT_TASK_ORGANIZATION.direction || organization.groupByStatus) && <Button variant="ghost" className="task-organization-reset" type="button" onClick={() => setOrganization({ ...DEFAULT_TASK_ORGANIZATION })}>Redefinir</Button>}
+        <div className="task-heading-actions">
+          <div className="task-view-selector" role="group" aria-label="Visualização das tarefas">
+            {[
+              { id: 'list' as const, label: 'Lista', icon: ListTodo },
+              { id: 'table' as const, label: 'Tabela', icon: Table2 },
+              { id: 'kanban' as const, label: 'Kanban', icon: Columns3 },
+              { id: 'gantt' as const, label: 'Gantt', icon: ChartGantt }
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={`task-view-button${activeView === id ? ' active' : ''}`}
+                aria-label={label}
+                aria-pressed={activeView === id}
+                title={label}
+                onClick={() => {
+                  setActiveView(id)
+                  onViewChange?.(id)
+                }}
+              >
+                <Icon size={14} strokeWidth={1.8} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="task-organization" aria-label="Ordenação e agrupamento">
+            <SelectPicker
+              label="Ordenar por"
+              value={organization.field}
+              options={[
+                { value: 'title', label: 'Título' }, { value: 'priority', label: 'Prioridade' },
+                { value: 'startAt', label: 'Data de início' }, { value: 'dueAt', label: 'Data de conclusão' },
+                { value: 'estimatedSeconds', label: 'Estimativa' }, { value: 'tracked', label: 'Tempo gasto' },
+                { value: 'createdAt', label: 'Criação' }
+              ]}
+              onChange={(field) => setOrganization((current) => ({ ...current, field: field as TaskOrganization['field'] }))}
+            />
+            <Button variant="ghost" className="task-sort-direction" type="button" aria-label={organization.direction === 'asc' ? 'Ordenação crescente' : 'Ordenação decrescente'} title={organization.direction === 'asc' ? 'Crescente' : 'Decrescente'} onClick={() => setOrganization((current) => ({ ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' }))}>
+              {organization.direction === 'asc' ? <ArrowUpWideNarrow size={15} /> : <ArrowDownWideNarrow size={15} />}
+            </Button>
+            <SelectPicker
+              label="Agrupar tarefas"
+              value={organization.groupByStatus ? 'status' : 'none'}
+              options={[{ value: 'none', label: 'Sem agrupamento' }, { value: 'status', label: 'Status' }]}
+              onChange={(value) => setOrganization((current) => ({ ...current, groupByStatus: value === 'status' }))}
+            />
+            {(organization.field !== DEFAULT_TASK_ORGANIZATION.field || organization.direction !== DEFAULT_TASK_ORGANIZATION.direction || organization.groupByStatus) && <Button variant="ghost" className="task-organization-reset" type="button" onClick={() => setOrganization({ ...DEFAULT_TASK_ORGANIZATION })}>Redefinir</Button>}
+          </div>
         </div>
       </div>
 
@@ -252,7 +294,7 @@ export function TaskWorkspace({
       <div className="task-list" aria-live="polite">
         {isLoading ? (
           <p className="task-list-message">Carregando tarefas...</p>
-        ) : tasks.length === 0 && view !== 'kanban' && view !== 'gantt' ? (
+        ) : tasks.length === 0 && activeView !== 'kanban' && activeView !== 'gantt' ? (
           <div className="task-empty-state">
             <span className="empty-icon">
               <Check size={19} />
@@ -262,7 +304,7 @@ export function TaskWorkspace({
               <p>Adicione uma tarefa acima para começar a organizar suas atividades.</p>
             </div>
           </div>
-        ) : filteredTasks.length === 0 && !((view === 'kanban' || view === 'gantt') && tasks.length === 0) ? (
+        ) : filteredTasks.length === 0 && !((activeView === 'kanban' || activeView === 'gantt') && tasks.length === 0) ? (
           <div className="task-filter-empty">
             <div>
               <h3>Nenhuma tarefa encontrada</h3>
@@ -277,7 +319,7 @@ export function TaskWorkspace({
             </Button>
           </div>
         ) : (
-          view === 'table' ? <TaskTable
+          activeView === 'table' ? <TaskTable
             tasks={organizedTasks}
             groups={taskGroups}
             grouped={organization.groupByStatus}
@@ -296,13 +338,13 @@ export function TaskWorkspace({
             currentTime={currentTime}
             onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
             trackerDisabled={trackerBusy}
-          /> : view === 'kanban' ? <KanbanBoard
+          /> : activeView === 'kanban' ? <KanbanBoard
             tasks={organizedTasks}
             statuses={statuses}
             currentTime={currentTime}
             onMoveTask={(task, status) => void updateTask(task, () => window.api.tasks.setStatus(task.id, status))}
             onOpenDetails={(task) => setSelectedTask(task)}
-          /> : view === 'gantt' ? <GanttBoard
+          /> : activeView === 'gantt' ? <GanttBoard
             tasks={organizedTasks}
             statuses={statuses}
             onUpdateTask={(task, dates) => updateTask(task, () => window.api.tasks.update(task.id, { title: task.title, ...dates }))}

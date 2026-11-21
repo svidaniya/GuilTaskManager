@@ -3,10 +3,14 @@ import { TaskWorkspace } from '../features/tasks/TaskWorkspace'
 
 export function HomePage({
   onOpenAppearance,
-  version
+  version,
+  taskView,
+  onTaskViewChange
 }: {
   onOpenAppearance: () => void
   version: string
+  taskView: 'list' | 'table' | 'kanban' | 'gantt'
+  onTaskViewChange: (view: 'list' | 'table' | 'kanban' | 'gantt') => void
 }): React.JSX.Element {
   return (
     <section className="page-section" aria-labelledby="page-title">
@@ -41,7 +45,11 @@ export function HomePage({
         <div className="welcome-decoration" aria-hidden="true" />
       </div>
 
-      <TaskWorkspace onOpenAppearance={onOpenAppearance} view="list" />
+      <TaskWorkspace
+        onOpenAppearance={onOpenAppearance}
+        view={taskView}
+        onViewChange={onTaskViewChange}
+      />
     </section>
   )
 }

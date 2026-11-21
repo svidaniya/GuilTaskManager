@@ -81,7 +81,7 @@ export function SettingsPage({
               label="Visualização inicial"
               value={preferences.initialView}
               options={[
-                { value: 'home', label: 'Lista de tarefas' },
+                { value: 'list', label: 'Lista de tarefas' },
                 { value: 'table', label: 'Tabela' },
                 { value: 'kanban', label: 'Kanban' },
                 { value: 'gantt', label: 'Gantt' }

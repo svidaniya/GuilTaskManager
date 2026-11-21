@@ -21,6 +21,7 @@ export function PreferencesProvider({
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const busy = useRef(false)
+  const pendingSave = useRef<Preferences | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -63,11 +64,16 @@ export function PreferencesProvider({
   }, [preferences])
 
   async function save(next: Preferences): Promise<boolean> {
-    if (!loaded || busy.current) return false
+    if (!loaded) return false
+    const validated = validatePreferences(next)
+    if (busy.current) {
+      pendingSave.current = validated
+      setPreferences(validated)
+      return true
+    }
     busy.current = true
     setSaving(true)
     try {
-      const validated = validatePreferences(next)
       await window.api.storage.set(PREFERENCES_KEY, validated)
       setPreferences(validated)
       setError('')
@@ -77,7 +83,13 @@ export function PreferencesProvider({
       return false
     } finally {
       busy.current = false
-      setSaving(false)
+      if (pendingSave.current) {
+        const queued = pendingSave.current
+        pendingSave.current = null
+        void save(queued)
+      } else {
+        setSaving(false)
+      }
     }
   }
 

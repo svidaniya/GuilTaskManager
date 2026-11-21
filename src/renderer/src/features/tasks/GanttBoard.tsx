@@ -114,7 +114,7 @@ export function GanttBoard({
   onOpenDetails: (task: Task) => void
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
-  const [scale, setScale] = useState<GanttScale>('week')
+  const [scale, setScale] = useState<GanttScale>('day')
   const [offset, setOffset] = useState(0)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const [dateError, setDateError] = useState('')

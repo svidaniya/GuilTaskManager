@@ -3,31 +3,22 @@ import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useEffect, useState } from 'react'
 import {
   Check,
-  ChartGantt,
-  Columns3,
   ListTodo,
   Moon,
   Settings2,
   Sun,
-  Table2,
   Bot
 } from 'lucide-react'
 import { AIChatPage } from './pages/AIChatPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
-import { TaskTablePage } from './pages/TaskTablePage'
-import { TaskKanbanPage } from './pages/TaskKanbanPage'
-import { TaskGanttPage } from './pages/TaskGanttPage'
 import { Button } from './components/ui'
 import { usePreferences } from './features/settings/preferencesContext'
 
-type Section = 'home' | 'table' | 'kanban' | 'gantt' | 'appearance' | 'ai'
+type Section = 'home' | 'appearance' | 'ai'
 
 const sections = [
   { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
-  { id: 'table' as const, label: 'Tabela', icon: Table2 },
-  { id: 'kanban' as const, label: 'Kanban', icon: Columns3 },
-  { id: 'gantt' as const, label: 'Gantt', icon: ChartGantt },
   { id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
 ]
@@ -63,7 +54,7 @@ function AppContent({
 }): React.JSX.Element {
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
-  const [section, setSection] = useState<Section>(preferences.initialView)
+  const [section, setSection] = useState<Section>('home')
   const [focusAISettings, setFocusAISettings] = useState(false)
   const [version, setVersion] = useState('')
   const [assistantEnabled, setAssistantEnabled] = useState(false)
@@ -186,13 +177,14 @@ function AppContent({
             </p>
           )}
           {section === 'home' ? (
-            <HomePage onOpenAppearance={() => setSection('appearance')} version={version} />
-          ) : section === 'table' ? (
-            <TaskTablePage onOpenAppearance={() => setSection('appearance')} />
-          ) : section === 'kanban' ? (
-            <TaskKanbanPage onOpenAppearance={() => setSection('appearance')} />
-          ) : section === 'gantt' ? (
-            <TaskGanttPage onOpenAppearance={() => setSection('appearance')} />
+            <HomePage
+              onOpenAppearance={() => setSection('appearance')}
+              version={version}
+              taskView={preferences.initialView}
+              onTaskViewChange={(taskView) => {
+                void save({ ...preferences, initialView: taskView })
+              }}
+            />
           ) : section === 'ai' && assistantEnabled ? (
             <AIChatPage
               onOpenSettings={() => {

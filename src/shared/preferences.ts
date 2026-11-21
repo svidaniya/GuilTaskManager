@@ -2,7 +2,7 @@ import type { TaskPriority } from './task'
 
 export const PREFERENCES_KEY = 'app.preferences'
 export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
-export type InitialView = 'home' | 'table' | 'kanban' | 'gantt'
+export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
 export interface Preferences {
   theme: 'dark' | 'light'
   density: 'comfortable' | 'compact'
@@ -15,7 +15,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'dark',
   density: 'comfortable',
   reduceMotion: false,
-  initialView: 'home',
+  initialView: 'list',
   priorities: {
     Urgente: { label: 'Urgente', color: '#ed8b8b' },
     Alta: { label: 'Alta', color: '#e1b86b' },
@@ -35,7 +35,7 @@ export function validatePreferences(value: unknown): Preferences {
   if (value.density !== 'comfortable' && value.density !== 'compact')
     throw new Error('Densidade inválida.')
   if (typeof value.reduceMotion !== 'boolean') throw new Error('Preferência de animação inválida.')
-  if (!['home', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
+  if (!['home', 'list', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
     throw new Error('Visualização inicial inválida.')
   if (!isRecord(value.priorities)) throw new Error('Prioridades inválidas.')
   const priorities = {} as Preferences['priorities']
@@ -61,7 +61,7 @@ export function validatePreferences(value: unknown): Preferences {
     theme: value.theme,
     density: value.density,
     reduceMotion: value.reduceMotion,
-    initialView: value.initialView as InitialView,
+    initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,
     priorities
   }
 }
