@@ -8,6 +8,7 @@ import App from '../../App'
 import { ProfileAvatar } from './ProfileAvatar'
 import { defaultAvatars } from './defaultAvatars'
 export function ProfileGate(): React.JSX.Element {
+  const activeProfileStorageKey = 'guil.active-profile-id'
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [active, setActive] = useState<Profile | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -31,10 +32,19 @@ export function ProfileGate(): React.JSX.Element {
     let cancelled = false
     window.api.profiles
       .list()
-      .then((items) => {
+      .then(async (items) => {
         if (!cancelled) {
           setProfiles(items)
           setLoaded(true)
+        }
+        const savedProfileId = localStorage.getItem(activeProfileStorageKey)
+        const savedProfile = savedProfileId
+          ? items.find((profile) => profile.id === savedProfileId)
+          : undefined
+        if (savedProfile && !cancelled) {
+          setActive(await window.api.profiles.activate(savedProfile.id))
+        } else if (!savedProfile && savedProfileId) {
+          localStorage.removeItem(activeProfileStorageKey)
         }
       })
       .catch((cause) => {
@@ -114,9 +124,11 @@ export function ProfileGate(): React.JSX.Element {
                   onClick={() =>
                     manage
                       ? edit(profile)
-                      : void run(async () =>
-                          setActive(await window.api.profiles.activate(profile.id))
-                        )
+                      : void run(async () => {
+                          const activated = await window.api.profiles.activate(profile.id)
+                          localStorage.setItem(activeProfileStorageKey, activated.id)
+                          setActive(activated)
+                        })
                   }
                 >
                   <span className="profile-tile">
@@ -198,6 +210,8 @@ export function ProfileGate(): React.JSX.Element {
                   onClick={() =>
                     void run(async () => {
                       await window.api.profiles.delete(editing.id)
+                      if (localStorage.getItem(activeProfileStorageKey) === editing.id)
+                        localStorage.removeItem(activeProfileStorageKey)
                       setEditing(null)
                       setConfirmDelete(false)
                       setManage(false)
