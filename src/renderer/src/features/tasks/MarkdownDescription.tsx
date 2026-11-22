@@ -7,7 +7,18 @@ import { Button, Textarea } from '../../components/ui'
 export function MarkdownPreview({ value }: { value: string }): React.JSX.Element {
   return (
     <div className="markdown-preview">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{value}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ href, children }) => (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {children}
+            </a>
+          )
+        }}
+      >
+        {value}
+      </ReactMarkdown>
     </div>
   )
 }
