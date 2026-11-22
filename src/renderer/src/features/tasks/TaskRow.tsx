@@ -1,18 +1,15 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useRef, useState } from 'react'
 import {
-  AlertTriangle,
   Check,
   CheckCircle2,
-  Eye,
   Flag,
   RotateCcw,
-  Trash2,
-  X
+  Trash2
 } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { AdaptivePopover } from '../../components/ui'
-import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
+import { formatDateTime, formatEstimate } from './taskUtils'
 import { TimeTrackerControl } from './TimeTrackerControl'
 
 export function TaskRow({
@@ -54,8 +51,10 @@ export function TaskRow({
   const isCompleted = Boolean(statusDefinition?.isCompleted)
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
-  const dueToday = Boolean(task.dueAt && !isClosed && isDueToday(task.dueAt, currentTime))
   const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
+  const hasMetadata = Boolean(
+    task.startAt || task.dueAt || task.estimatedSeconds !== null || task.subtaskProgress.total > 0
+  )
 
   function changeStatus(status: TaskStatus): void {
     void onUpdate(() => window.api.tasks.setStatus(task.id, status))
@@ -67,17 +66,31 @@ export function TaskRow({
     >
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
-        <div className="task-row-copy">
-          <button
-            className="task-title task-title-open"
-            type="button"
-            onClick={onOpenDetails}
-            aria-label={`Visualizar ${task.title}`}
-            title="Visualizar tarefa"
-          >
-            <span className="task-title-text">{task.title}</span>
-            <Eye className="task-title-view-icon" size={13} aria-hidden="true" />
-          </button>
+        <div className={`task-row-copy${hasMetadata ? '' : ' task-row-copy-single'}`}>
+          <div className="task-row-heading">
+            <button
+              className="task-title task-title-open"
+              type="button"
+              onClick={onOpenDetails}
+              aria-label={`Visualizar ${task.title}`}
+              title="Visualizar tarefa"
+            >
+              <span className="task-title-text">{task.title}</span>
+            </button>
+            {task.tags.length > 0 && (
+              <div className="task-row-tags" aria-label="Tags da tarefa">
+                {task.tags.map((tag) => (
+                  <span
+                    className="task-tag-chip"
+                    key={tag.id}
+                    style={{ '--tag-color': tag.color } as React.CSSProperties}
+                  >
+                    {tag.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="task-row-subtitle">
             {task.startAt && (
               <span className="task-meta-item">
@@ -86,11 +99,9 @@ export function TaskRow({
             )}
             {task.dueAt && (
               <span
-                className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}${dueToday ? ' due-today' : ''}`}
+                className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
                 aria-label={`${isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
               >
-                {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
-                {dueToday && <Flag size={12} aria-hidden="true" />}
                 {isOverdue ? 'Vencida' : 'Prazo'}{':'}
                 <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
               </span>
@@ -98,12 +109,6 @@ export function TaskRow({
             {task.estimatedSeconds !== null && (
               <span className="task-meta-item">
                 Estimativa {formatEstimate(task.estimatedSeconds)}
-              </span>
-            )}
-            {task.priority && (
-              <span className={`task-priority priority-${task.priority.toLowerCase()}`}>
-                <Flag size={11} fill="currentColor" />
-                {priorityLabel(task.priority)}
               </span>
             )}
             {task.subtaskProgress.total > 0 && (
@@ -115,21 +120,19 @@ export function TaskRow({
               </span>
             )}
           </div>
-          {task.tags.length > 0 && (
-            <div className="task-row-tags" aria-label="Tags da tarefa">
-              {task.tags.map((tag) => (
-                <span
-                  className="task-tag-chip"
-                  key={tag.id}
-                  style={{ '--tag-color': tag.color } as React.CSSProperties}
-                >
-                  {tag.name}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
         <div className="task-actions">
+          {task.priority && (
+            <span
+              className={`task-priority-flag priority-${task.priority.toLowerCase()}`}
+              role="img"
+              aria-label={`Prioridade ${priorityLabel(task.priority)}`}
+              title={`Prioridade ${priorityLabel(task.priority)}`}
+              tabIndex={0}
+            >
+              <Flag size={14} fill="currentColor" aria-hidden="true" />
+            </span>
+          )}
           {(!isClosed || trackerActive) && (
             <TimeTrackerControl
               taskId={task.id}
@@ -164,26 +167,8 @@ export function TaskRow({
               >
                 <CheckCircle2 size={16} />
               </button>
-              <button
-                className="task-icon-action"
-                type="button"
-                aria-label={`Cancelar ${task.title}`}
-                title="Cancelar tarefa"
-                onClick={() => void onUpdate(() => window.api.tasks.cancel(task.id))}
-              >
-                <X size={16} />
-              </button>
             </>
           )}
-          <button
-            className="task-icon-action"
-            type="button"
-            aria-label={`Visualizar ${task.title}`}
-            title="Visualizar tarefa"
-            onClick={onOpenDetails}
-          >
-            <Eye size={14} />
-          </button>
           <button
             className="task-icon-action delete-action"
             type="button"

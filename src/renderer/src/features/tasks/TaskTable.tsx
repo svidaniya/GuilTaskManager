@@ -107,7 +107,6 @@ export function TaskTable({
             title="Abrir detalhes da tarefa"
           >
             <span className="task-title-text">{task.title}</span>
-            <Eye className="task-title-view-icon" size={13} aria-hidden="true" />
           </Button>
         </td>
         <td>

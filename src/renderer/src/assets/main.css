@@ -1654,12 +1654,6 @@ button:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.task-title-view-icon {
-  flex: 0 0 auto;
-  color: var(--muted);
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
 .task-title-open {
   width: fit-content;
   max-width: 100%;
@@ -1668,14 +1662,10 @@ button:focus-visible {
   cursor: pointer;
   text-align: left;
 }
-.task-title-open:hover,
-.task-table-title:hover { color: var(--foreground); }
-.task-title-open:hover .task-title-view-icon,
-.task-title-open:focus-visible .task-title-view-icon,
-.task-table-title:hover .task-title-view-icon,
-.task-table-title:focus-visible .task-title-view-icon {
-  opacity: 1;
-}
+.task-title-open:hover .task-title-text,
+.task-title-open:focus-visible .task-title-text,
+.task-table-title:hover .task-title-text,
+.task-table-title:focus-visible .task-title-text { text-decoration: underline; text-underline-offset: 2px; }
 .task-table-status {
   display: flex;
   align-items: center;
@@ -2633,6 +2623,26 @@ button:focus-visible {
   flex: 1 1 auto;
   gap: 4px;
 }
+.task-row-copy-single {
+  display: flex;
+  align-items: center;
+}
+.task-row-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.task-row-heading .task-title {
+  min-width: 0;
+}
+.task-row-heading .task-row-tags {
+  flex: 0 0 auto;
+}
+.task-row-heading .task-tag-chip {
+  padding: 1px 5px;
+  font-size: 8px;
+}
 
 .time-tracker-control {
   display: inline-flex;
@@ -2835,9 +2845,17 @@ button:focus-visible {
 }
 .task-row-subtitle {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 5px 10px;
+  gap: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.task-row-subtitle > * + *::before {
+  content: '·';
+  margin: 0 7px;
+  color: var(--subtle);
 }
 .task-title {
   display: flex;
@@ -2900,7 +2918,7 @@ button:focus-visible {
 }
 .task-deadline.overdue {
   color: var(--danger);
-  font-weight: 650;
+  font-weight: inherit;
 }
 .task-deadline.due-today {
   color: var(--today);
@@ -3655,6 +3673,16 @@ button:focus-visible {
   opacity: 0.55;
   transition: opacity 0.14s ease;
 }
+.task-priority-flag {
+  display: grid;
+  width: 22px;
+  height: 27px;
+  flex: 0 0 22px;
+  place-items: center;
+  color: var(--priority-color, var(--muted));
+  cursor: help;
+}
+.task-priority-flag:focus-visible { outline: 1px solid currentColor; outline-offset: 1px; border-radius: 3px; }
 .task-row:hover .task-actions,
 .task-actions:focus-within,
 .task-actions:has(.time-tracker-control.is-running) {
@@ -4305,13 +4333,13 @@ button:focus-visible {
   font-size: 9px;
 }
 .task-subtask-summary {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
-  color: var(--muted);
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--subtle);
   font-size: 9px;
+  font-weight: inherit;
 }
 
 .ui-checkbox {

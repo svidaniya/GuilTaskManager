@@ -36,7 +36,7 @@ export function TimeTrackerControl({
       aria-label={`Tempo rastreado para ${taskTitle}`}
     >
       <>
-        <span className="time-tracker-indicator" aria-hidden="true" />
+        {!compact && <span className="time-tracker-indicator" aria-hidden="true" />}
         <time className="time-tracker-time" aria-label={`Tempo rastreado: ${formatTime(elapsed)}`}>
           {formatTime(elapsed)}
         </time>
