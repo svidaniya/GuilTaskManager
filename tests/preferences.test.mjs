@@ -119,6 +119,24 @@ test('invalid settings are rejected and leave the saved value intact', () => {
   db.closeDatabase()
 })
 
+test('task timer can end at a Pomodoro deadline without accepting future end times', async () => {
+  const task = db.createTask({ title: 'Tarefa do Pomodoro' })
+  db.startTaskTimer(task.id)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  const endedAt = new Date().toISOString()
+  const state = db.pauseTaskTimer(task.id, endedAt)
+  assert.equal(state.active, null)
+  assert.equal(db.listTimeSessions(task.id)[0].endedAt, endedAt)
+
+  db.startTaskTimer(task.id)
+  assert.throws(
+    () => db.pauseTaskTimer(task.id, new Date(Date.now() + 60_000).toISOString()),
+    /futuro/
+  )
+  assert.equal(db.getTimeTrackerState().active.taskId, task.id)
+  db.pauseTaskTimer(task.id)
+})
+
 function luminance(hex) {
   const rgb = [1, 3, 5].map((offset) => {
     const value = parseInt(hex.slice(offset, offset + 2), 16) / 255

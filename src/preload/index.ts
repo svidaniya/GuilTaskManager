@@ -33,11 +33,7 @@ const api = {
     chat: (): Promise<AIChatState> => invokeStorage('ai:chat'),
     send: (text: string): Promise<AIChatState> => invokeStorage('ai:send', text),
     transcribe: async (audioBase64: string, mimeType: string): Promise<string> => {
-      const payload = (await ipcRenderer.invoke(
-        'ai:transcribe',
-        audioBase64,
-        mimeType
-      )) as string
+      const payload = (await ipcRenderer.invoke('ai:transcribe', audioBase64, mimeType)) as string
       const result = JSON.parse(payload) as StorageResult<string>
       if (!result.ok) throw new Error(result.error)
       return result.value
@@ -59,6 +55,10 @@ const api = {
     restore: (token: string): Promise<string> => invokeStorage('backup:restore', token)
   },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
+  pomodoro: {
+    notify: (title: string, body: string): Promise<void> =>
+      ipcRenderer.invoke('pomodoro:notify', title, body)
+  },
   storage: {
     get: (key: string): Promise<unknown | null> => invokeStorage('storage:get', key),
     set: (key: string, value: unknown): Promise<void> =>
@@ -80,7 +80,8 @@ const api = {
   tracker: {
     get: (): Promise<TimeTrackerState> => invokeStorage('tracker:get'),
     start: (taskId: string): Promise<TimeTrackerState> => invokeStorage('tracker:start', taskId),
-    pause: (taskId: string): Promise<TimeTrackerState> => invokeStorage('tracker:pause', taskId),
+    pause: (taskId: string, endedAt?: string): Promise<TimeTrackerState> =>
+      invokeStorage('tracker:pause', taskId, endedAt),
     reset: (taskId: string): Promise<TimeTrackerState> => invokeStorage('tracker:reset', taskId),
     sessions: {
       list: (taskId: string): Promise<TimeSession[]> =>

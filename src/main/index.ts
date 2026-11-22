@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, session, Notification } from 'electron'
 import { readFile, writeFile, stat } from 'node:fs/promises'
 import {
   listProfiles,
@@ -71,13 +71,43 @@ function registerPersistenceHandlers(): void {
   )
 }
 
+function registerPomodoroHandlers(): void {
+  ipcMain.handle('pomodoro:notify', (_event, title: unknown, body: unknown): Promise<void> => {
+    if (typeof title !== 'string' || typeof body !== 'string')
+      throw new Error('Conteúdo da notificação do Pomodoro inválido.')
+    if (!Notification.isSupported())
+      throw new Error('Notificações da área de trabalho não são suportadas neste sistema.')
+    return new Promise((resolve, reject) => {
+      const notification = new Notification({ title, body, silent: true })
+      const timeout = setTimeout(
+        () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
+        5000
+      )
+      notification.once('show', () => {
+        clearTimeout(timeout)
+        resolve()
+      })
+      notification.once('failed', (_event, error) => {
+        clearTimeout(timeout)
+        reject(new Error(error))
+      })
+      try {
+        notification.show()
+      } catch (error) {
+        clearTimeout(timeout)
+        reject(error)
+      }
+    })
+  })
+}
+
 function registerTaskHandlers(): void {
   ipcMain.handle('tracker:get', () => handleStorageOperation(getTimeTrackerState))
   ipcMain.handle('tracker:start', (_event, id: unknown) =>
     handleStorageOperation(() => startTaskTimer(id as string))
   )
-  ipcMain.handle('tracker:pause', (_event, id: unknown) =>
-    handleStorageOperation(() => pauseTaskTimer(id as string))
+  ipcMain.handle('tracker:pause', (_event, id: unknown, endedAt: unknown) =>
+    handleStorageOperation(() => pauseTaskTimer(id as string, endedAt as string | undefined))
   )
   ipcMain.handle('tracker:reset', (_event, id: unknown) =>
     handleStorageOperation(() => resetTaskTime(id as string))
@@ -205,8 +235,8 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.guil.desktop')
+  // Development notifications use Electron's executable identity on Windows.
+  electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
   session.defaultSession.setPermissionRequestHandler(
     (webContents, permission, callback, details) => {
       const requestingUrl = (() => {
@@ -294,7 +324,11 @@ app.whenReady().then(() => {
         throw new Error('A gravação de áudio está inválida ou excede o limite de 24 MB.')
       if (typeof mimeType !== 'string') throw new Error('O formato da gravação está inválido.')
       const audio = Buffer.from(audioBase64, 'base64')
-      if (audio.length === 0 || audio.length > 24 * 1024 * 1024 || audio.toString('base64') !== audioBase64)
+      if (
+        audio.length === 0 ||
+        audio.length > 24 * 1024 * 1024 ||
+        audio.toString('base64') !== audioBase64
+      )
         throw new Error('A gravação de áudio está inválida ou excede o limite de 24 MB.')
       // A primitive response avoids Electron structured-clone failures for
       // values originating in platform APIs used during fetch/transcription.
@@ -362,6 +396,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('app:get-version', () => app.getVersion())
   registerPersistenceHandlers()
+  registerPomodoroHandlers()
   registerTaskHandlers()
 
   createWindow()

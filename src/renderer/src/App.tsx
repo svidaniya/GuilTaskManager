@@ -1,24 +1,19 @@
 import type { Profile } from '../../shared/profile'
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useEffect, useState } from 'react'
-import {
-  Check,
-  ListTodo,
-  Moon,
-  Settings2,
-  Sun,
-  Bot
-} from 'lucide-react'
+import { Check, ListTodo, Moon, Settings2, Sun, Bot, Timer, X } from 'lucide-react'
 import { AIChatPage } from './pages/AIChatPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
+import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
 import { usePreferences } from './features/settings/preferencesContext'
 
-type Section = 'home' | 'appearance' | 'ai'
+type Section = 'home' | 'pomodoro' | 'appearance' | 'ai'
 
 const sections = [
   { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
+  { id: 'pomodoro' as const, label: 'Pomodoro', icon: Timer },
   { id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
 ]
@@ -58,6 +53,7 @@ function AppContent({
   const [focusAISettings, setFocusAISettings] = useState(false)
   const [version, setVersion] = useState('')
   const [assistantEnabled, setAssistantEnabled] = useState(false)
+  const [pomodoroToast, setPomodoroToast] = useState('')
 
   useEffect(() => {
     window.api
@@ -171,6 +167,29 @@ function AppContent({
         </header>
 
         <div className="page-content">
+          {pomodoroToast && (
+            <aside className="pomodoro-toast" role="alert">
+              <span className="pomodoro-toast-icon" aria-hidden="true">
+                <Timer size={17} />
+              </span>
+              <div className="pomodoro-toast-copy">
+                <strong>Etapa do Pomodoro concluída</strong>
+                <p>{pomodoroToast}</p>
+                <Button variant="ghost" type="button" onClick={() => setSection('pomodoro')}>
+                  Abrir Pomodoro
+                </Button>
+              </div>
+              <Button
+                variant="ghost"
+                className="pomodoro-toast-close"
+                type="button"
+                aria-label="Fechar notificação do Pomodoro"
+                onClick={() => setPomodoroToast('')}
+              >
+                <X size={15} />
+              </Button>
+            </aside>
+          )}
           {error && section !== 'appearance' && (
             <p className="setting-feedback error" role="alert">
               {error}
@@ -192,9 +211,10 @@ function AppContent({
                 setSection('appearance')
               }}
             />
-          ) : (
+          ) : section === 'appearance' || (section === 'ai' && !assistantEnabled) ? (
             <SettingsPage focusAI={focusAISettings} onAIEnabledChange={setAssistantEnabled} />
-          )}
+          ) : null}
+          <PomodoroPage active={section === 'pomodoro'} onNotify={setPomodoroToast} />
         </div>
       </main>
     </div>

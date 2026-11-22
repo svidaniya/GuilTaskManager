@@ -139,6 +139,69 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>): React.JSX.E
   return <input {...props} className={`ui-input ${props.className ?? ''}`} />
 }
 
+export function NumberInput({
+  value,
+  min,
+  max,
+  label,
+  onChange,
+  disabled = false
+}: {
+  value: number
+  min: number
+  max: number
+  label: string
+  onChange: (value: number) => void
+  disabled?: boolean
+}): React.JSX.Element {
+  return (
+    <div className="ui-number-input">
+      <button
+        className="ui-number-input-button"
+        type="button"
+        aria-label={`Diminuir ${label}`}
+        disabled={disabled || value <= min}
+        onClick={() => onChange(value - 1)}
+      >
+        <Minus size={13} />
+      </button>
+      <span
+        className="ui-number-input-field"
+        role="spinbutton"
+        aria-label={label}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={`${value} minutos`}
+        aria-readonly="true"
+        aria-disabled={disabled || undefined}
+        tabIndex={disabled ? -1 : 0}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && value > min) {
+            event.preventDefault()
+            onChange(value - 1)
+          }
+          if (event.key === 'ArrowUp' && value < max) {
+            event.preventDefault()
+            onChange(value + 1)
+          }
+        }}
+      >
+        {value}
+      </span>
+      <button
+        className="ui-number-input-button"
+        type="button"
+        aria-label={`Aumentar ${label}`}
+        disabled={disabled || value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        <Plus size={13} />
+      </button>
+    </div>
+  )
+}
+
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>): React.JSX.Element {
   return <textarea {...props} className={`ui-textarea ${props.className ?? ''}`} />
 }
@@ -147,12 +210,14 @@ export function SelectPicker({
   value,
   options,
   label,
-  onChange
+  onChange,
+  disabled = false
 }: {
   value: string
   options: { value: string; label: string }[]
   label: string
   onChange: (value: string) => void
+  disabled?: boolean
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -166,6 +231,7 @@ export function SelectPicker({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => setOpen(!open)}
       >
         <span>{selected}</span>
@@ -179,6 +245,7 @@ export function SelectPicker({
               type="button"
               role="option"
               aria-selected={option.value === value}
+              disabled={disabled}
               className={`ui-select-option${option.value === value ? ' selected' : ''}`}
               onClick={() => {
                 onChange(option.value)

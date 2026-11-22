@@ -348,11 +348,26 @@ export function startTaskTimer(taskId: string): import('../shared/task').TimeTra
   return getTimeTrackerState()
 }
 
-export function pauseTaskTimer(taskId: string): import('../shared/task').TimeTrackerState {
+export function pauseTaskTimer(
+  taskId: string,
+  endedAt?: string
+): import('../shared/task').TimeTrackerState {
   validateTaskId(taskId)
-  getDatabase()
-    .prepare('UPDATE time_entries SET ended_at=? WHERE task_id=? AND ended_at IS NULL')
-    .run(new Date().toISOString(), taskId)
+  const endDate = endedAt === undefined ? new Date() : new Date(endedAt)
+  if (!Number.isFinite(endDate.getTime()) || endDate.getTime() > Date.now())
+    throw new Error('Informe um término válido que não esteja no futuro.')
+  const db = getDatabase()
+  const active = db
+    .prepare(
+      'SELECT started_at AS startedAt FROM time_entries WHERE task_id=? AND ended_at IS NULL'
+    )
+    .get(taskId) as { startedAt: string } | undefined
+  if (active && endDate.getTime() <= new Date(active.startedAt).getTime())
+    throw new Error('O término deve ser posterior ao início do rastreamento.')
+  db.prepare('UPDATE time_entries SET ended_at=? WHERE task_id=? AND ended_at IS NULL').run(
+    endDate.toISOString(),
+    taskId
+  )
   return getTimeTrackerState()
 }
 

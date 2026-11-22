@@ -43,6 +43,9 @@ declare global {
         restore: (token: string) => Promise<string>
       }
       getAppVersion: () => Promise<string>
+      pomodoro: {
+        notify: (title: string, body: string) => Promise<void>
+      }
       storage: {
         get: (key: string) => Promise<unknown | null>
         set: (key: string, value: unknown) => Promise<void>
@@ -61,7 +64,7 @@ declare global {
       tracker: {
         get: () => Promise<TimeTrackerState>
         start: (taskId: string) => Promise<TimeTrackerState>
-        pause: (taskId: string) => Promise<TimeTrackerState>
+        pause: (taskId: string, endedAt?: string) => Promise<TimeTrackerState>
         reset: (taskId: string) => Promise<TimeTrackerState>
         sessions: {
           list: (taskId: string) => Promise<TimeSession[]>

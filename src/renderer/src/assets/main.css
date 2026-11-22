@@ -366,6 +366,216 @@ button:focus-visible {
   font-size: 10px;
 }
 
+.pomodoro-page {
+  max-width: 860px;
+}
+.pomodoro-card {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  padding: 30px 24px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.pomodoro-phase-selector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--background);
+}
+.pomodoro-phase-selector .ui-button {
+  min-width: 92px;
+}
+.pomodoro-clock {
+  display: grid;
+  width: min(280px, 70vw);
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 10px;
+  border-radius: 50%;
+  background: conic-gradient(var(--primary) var(--pomodoro-progress), var(--border-soft) 0);
+  transition: background 0.2s ease;
+}
+.pomodoro-clock-face {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.pomodoro-phase-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+.pomodoro-time {
+  color: var(--foreground);
+  font-size: clamp(42px, 8vw, 58px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+.pomodoro-session-count,
+.pomodoro-guidance {
+  color: var(--muted);
+  font-size: 10px;
+}
+.pomodoro-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+}
+.pomodoro-controls .ui-button {
+  min-height: 36px;
+  font-size: 11px;
+}
+.pomodoro-start-button {
+  min-width: 142px;
+}
+.pomodoro-guidance {
+  margin: -12px 0 0;
+  text-align: center;
+}
+.pomodoro-feedback {
+  margin-top: 12px;
+}
+.pomodoro-completion {
+  margin: 14px 0 0;
+  color: var(--success);
+  font-size: 11px;
+  text-align: center;
+}
+.pomodoro-toast {
+  position: fixed;
+  z-index: 50;
+  top: 62px;
+  right: 22px;
+  display: flex;
+  width: min(390px, calc(100vw - 92px));
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid var(--primary-border);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 32px #0005;
+}
+.pomodoro-toast-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--primary-border);
+  border-radius: 8px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.pomodoro-toast-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.pomodoro-toast-copy strong {
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pomodoro-toast-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.pomodoro-toast-copy .ui-button {
+  justify-self: start;
+  min-height: 27px;
+  margin: 2px 0 0 -7px;
+}
+.pomodoro-toast-close {
+  width: 27px;
+  min-height: 27px;
+  flex: 0 0 auto;
+  margin: -5px -5px 0 auto;
+  padding: 0;
+}
+.pomodoro-settings-section {
+  max-width: 860px;
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.pomodoro-settings-section .content-section-content {
+  display: grid;
+  gap: 16px;
+}
+.pomodoro-duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pomodoro-duration-field {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.pomodoro-duration-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pomodoro-duration-unit {
+  color: var(--subtle);
+  font-size: 9px;
+}
+.pomodoro-task-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 280px);
+  align-items: center;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.pomodoro-task-setting .setting-description {
+  margin-top: 4px;
+}
+.pomodoro-task-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pomodoro-task-error .setting-feedback {
+  margin: 0;
+}
+.ui-select-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ui-select-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .welcome-panel {
   position: relative;
   display: flex;
@@ -2393,6 +2603,64 @@ button:focus-visible {
   font: inherit;
   font-size: 9px;
 }
+.ui-number-input {
+  display: inline-flex;
+  min-width: 118px;
+  height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--background);
+}
+.ui-number-input-button {
+  display: grid;
+  width: 32px;
+  height: 100%;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: inherit;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.ui-number-input-button:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--surface-hover);
+}
+.ui-number-input-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ui-number-input-field {
+  display: inline-flex;
+  width: 42px;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  border: 0;
+  color: var(--foreground);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+  cursor: ns-resize;
+  outline: 0;
+}
+.ui-number-input:focus-within {
+  border-color: var(--primary-border);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+.ui-number-input:has(.ui-number-input-field[aria-disabled='true']) {
+  opacity: 0.55;
+}
+.ui-number-input-button:focus-visible,
+.ui-number-input-field:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
 .ui-calendar-footer {
   display: flex;
   justify-content: flex-end;
@@ -2812,6 +3080,15 @@ button:focus-visible {
   }
   .page-content {
     padding: 30px 20px 44px;
+  }
+  .pomodoro-settings-section {
+    padding: 14px;
+  }
+  .pomodoro-duration-grid {
+    grid-template-columns: 1fr;
+  }
+  .pomodoro-task-setting {
+    grid-template-columns: 1fr;
   }
   .page-heading {
     margin-bottom: 23px;
