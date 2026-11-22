@@ -75,7 +75,6 @@ export function filterTasks(
   const selectedTrackedMin = parseFilterDuration(filters.trackedMin)
   const selectedTrackedMax = parseFilterDuration(filters.trackedMax)
   const nowDate = new Date(now)
-  const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate())
   const dueFrom = filters.dueFrom ? new Date(filters.dueFrom).getTime() : null
   const dueTo = filters.dueTo ? new Date(filters.dueTo).getTime() : null
 
@@ -93,11 +92,9 @@ export function filterTasks(
 
     if (selectedDuePresets.size) {
       const due = task.dueAt ? new Date(task.dueAt) : null
+      const status = statuses.find((item) => item.name === task.status)
       const isOverdue = Boolean(
-        due &&
-        due < todayStart &&
-        !statuses.find((status) => status.name === task.status)?.isCompleted &&
-        !statuses.find((status) => status.name === task.status)?.isCancelled
+        due && due.getTime() < now && !status?.isCompleted && !status?.isCancelled
       )
       const matchesPreset =
         (selectedDuePresets.has('overdue') && isOverdue) ||

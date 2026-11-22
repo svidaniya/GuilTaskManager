@@ -51,7 +51,7 @@ export function TaskRow({
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
   const dueToday = Boolean(task.dueAt && !isClosed && isDueToday(task.dueAt, currentTime))
-  const isOverdue = Boolean(task.dueAt && !isClosed && !dueToday && dueTime < currentTime)
+  const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
   const completedLate = Boolean(
     statusDefinition?.isCompleted &&
     task.completedAt &&
@@ -72,7 +72,9 @@ export function TaskRow({
           <span className="task-title">{task.title}</span>
           <div className="task-row-subtitle">
             {task.startAt && (
-              <span className="task-meta-item">Início {formatDateTime(task.startAt, humanDateOptions)}</span>
+              <span className="task-meta-item">
+                Início {formatDateTime(task.startAt, humanDateOptions)}
+              </span>
             )}
             {task.dueAt && (
               <span

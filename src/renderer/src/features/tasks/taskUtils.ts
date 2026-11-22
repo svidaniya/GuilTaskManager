@@ -79,9 +79,7 @@ export function formatDateTime(
     startOfToday.setHours(0, 0, 0, 0)
     const startOfDate = new Date(date)
     startOfDate.setHours(0, 0, 0, 0)
-    const difference = Math.round(
-      (startOfDate.getTime() - startOfToday.getTime()) / 86_400_000
-    )
+    const difference = Math.round((startOfDate.getTime() - startOfToday.getTime()) / 86_400_000)
 
     if (difference >= -options.range && difference <= options.range) {
       let relativeLabel: string
@@ -108,6 +106,7 @@ export function isDueToday(value: string | null, reference: number = Date.now())
   if (Number.isNaN(date.getTime())) return false
   const today = new Date(reference)
   return (
+    date.getTime() >= reference &&
     date.getFullYear() === today.getFullYear() &&
     date.getMonth() === today.getMonth() &&
     date.getDate() === today.getDate()

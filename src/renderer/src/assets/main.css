@@ -1532,6 +1532,10 @@ button:focus-visible {
   color: var(--today);
   font-weight: 700;
 }
+.task-table-due.overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
 .task-table-due.due-today svg {
   flex: 0 0 auto;
 }
