@@ -4238,24 +4238,16 @@ button:focus-visible {
 .content-section-toggle {
   transition: margin-bottom 180ms ease;
 }
+.content-section.is-collapsed > .content-section-toggle {
+  margin-bottom: 0;
+}
 .subtasks-section {
   row-gap: 9px;
   transition: row-gap 180ms ease;
 }
-.subtasks-section .content-section-toggle {
-  margin-bottom: 12px;
-}
 .subtasks-section.is-collapsed {
   row-gap: 0;
 }
-.subtasks-section.is-collapsed .content-section-toggle {
-  margin-bottom: 0;
-}
-.task-details-form:has(.subtasks-section.is-collapsed) .task-dialog-footer {
-  margin-top: -8px;
-  transition: margin-top 180ms ease;
-}
-
 .time-comparison {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
