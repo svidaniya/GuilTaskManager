@@ -20,6 +20,7 @@
   --primary-border: #9989ff4a;
   --success: #73c99a;
   --danger: #ed8b8b;
+  --today: #e4a85f;
   --control-height: 34px;
   --control-radius: 6px;
   --space-1: 4px;
@@ -66,6 +67,7 @@
   --primary-border: #7460e94d;
   --success: #278451;
   --danger: #be4141;
+  --today: #a85f16;
   --control-height: 34px;
   --control-radius: 6px;
   --space-1: 4px;
@@ -1214,6 +1216,18 @@ button:focus-visible {
 .task-table-sort:focus-visible, .task-table-group-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
 .task-table-row { height: 43px; color: var(--foreground); font-size: 10px; }
 .task-table-row:hover { background: color-mix(in srgb, var(--surface) 78%, var(--primary) 5%); }
+.task-table-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.task-table-due.due-today {
+  color: var(--today);
+  font-weight: 700;
+}
+.task-table-due.due-today svg {
+  flex: 0 0 auto;
+}
 .task-table-row.cancelled .task-table-title { color: var(--muted); }
 .task-table-title-cell { overflow: hidden; }
 .task-table-title { display: block; max-width: 100%; overflow: hidden; padding: 2px 0; color: var(--foreground); font-size: 10px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
@@ -1306,6 +1320,10 @@ button:focus-visible {
 .kanban-estimate { color: var(--muted); font-size: 9px; }
 .kanban-card-due { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--muted); font-size: 9px; }
 .kanban-card-due.overdue { color: var(--danger); }
+.kanban-card-due.due-today {
+  color: var(--today);
+  font-weight: 700;
+}
 .kanban-card-due time { margin-left: auto; }
 .kanban-progress { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 9px; }
 .kanban-progress-track { height: 4px; flex: 1; overflow: hidden; border-radius: 9px; background: var(--border-soft); }
@@ -1831,6 +1849,10 @@ button:focus-visible {
 .task-deadline.overdue {
   color: var(--danger);
   font-weight: 650;
+}
+.task-deadline.due-today {
+  color: var(--today);
+  font-weight: 700;
 }
 .task-deadline .late-date {
   color: var(--danger);

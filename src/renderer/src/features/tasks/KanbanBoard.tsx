@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight, Flag, GripVertical } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
 import { Button } from '../../components/ui'
-import { formatDateTime, formatEstimate } from './taskUtils'
+import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 
 export function KanbanBoard({
   tasks,
@@ -79,7 +79,12 @@ export function KanbanBoard({
               ) : columnTasks.map((task) => {
                 const isClosed = status.isCompleted || status.isCancelled
                 const dueDate = task.dueAt ? new Date(task.dueAt) : null
-                const overdue = Boolean(dueDate && dueDate.getTime() < currentTime && !isClosed)
+                const dueToday = Boolean(
+                  task.dueAt &&
+                  !isClosed &&
+                  isDueToday(task.dueAt, currentTime)
+                )
+                const overdue = Boolean(dueDate && dueDate.getTime() < currentTime && !isClosed && !dueToday)
                 const progress = task.subtaskProgress.total
                   ? Math.round((task.subtaskProgress.completed / task.subtaskProgress.total) * 100)
                   : null
@@ -122,8 +127,9 @@ export function KanbanBoard({
                       {task.estimatedSeconds !== null && <span className="kanban-estimate">Estimativa {formatEstimate(task.estimatedSeconds)}</span>}
                     </div>
                     {task.tags.length > 0 && <div className="kanban-card-tags">{task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>)}</div>}
-                    {task.dueAt && <p className={`kanban-card-due${overdue ? ' overdue' : ''}`}>
+                    {task.dueAt && <p className={`kanban-card-due${overdue ? ' overdue' : ''}${dueToday ? ' due-today' : ''}`}>
                       {overdue && <AlertTriangle size={12} aria-hidden="true" />}
+                      {dueToday && <Flag size={12} aria-hidden="true" />}
                       <span>{overdue ? 'Prazo vencido' : 'Prazo'}</span>
                       <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
                     </p>}

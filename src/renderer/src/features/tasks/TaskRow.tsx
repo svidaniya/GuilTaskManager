@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
-import { formatDateTime, formatEstimate } from './taskUtils'
+import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { TimeTrackerControl } from './TimeTrackerControl'
 
 export function TaskRow({
@@ -50,7 +50,8 @@ export function TaskRow({
   const statusDefinition = statuses.find((item) => item.name === task.status)
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
-  const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
+  const dueToday = Boolean(task.dueAt && !isClosed && isDueToday(task.dueAt, currentTime))
+  const isOverdue = Boolean(task.dueAt && !isClosed && !dueToday && dueTime < currentTime)
   const completedLate = Boolean(
     statusDefinition?.isCompleted &&
     task.completedAt &&
@@ -75,10 +76,11 @@ export function TaskRow({
             )}
             {task.dueAt && (
               <span
-                className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
+                className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}${dueToday ? ' due-today' : ''}`}
                 aria-label={`${completedLate ? 'Concluída fora do prazo' : isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
               >
                 {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
+                {dueToday && <Flag size={12} aria-hidden="true" />}
                 {isOverdue ? 'Vencida' : 'Prazo'}{' '}
                 <time className={completedLate ? 'late-date' : undefined} dateTime={task.dueAt}>
                   {formatDateTime(task.dueAt, humanDateOptions)}

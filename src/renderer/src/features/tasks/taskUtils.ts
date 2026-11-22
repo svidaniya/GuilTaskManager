@@ -102,6 +102,18 @@ export function formatDateTime(
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)
 }
 
+export function isDueToday(value: string | null, reference: number = Date.now()): boolean {
+  if (!value) return false
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return false
+  const today = new Date(reference)
+  return (
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate()
+  )
+}
+
 export function parseDuration(value: string): number | null {
   const text = value.trim()
   if (!text) return null
