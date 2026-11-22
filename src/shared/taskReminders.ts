@@ -1,0 +1,76 @@
+import type { TaskStatusDefinition, Task } from './task'
+import type { TaskReminderOption, TaskReminderPreferences } from './preferences'
+
+export interface DueTaskReminder {
+  taskId: string
+  title: string
+  description: string
+  scheduledAt: number
+}
+
+function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const remainingMinutes = minutes % 60
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hora' : 'horas'}`)
+  if (remainingMinutes > 0)
+    parts.push(`${remainingMinutes} ${remainingMinutes === 1 ? 'minuto' : 'minutos'}`)
+  return parts.join(' e ')
+}
+
+function flattenTasks(tasks: readonly Task[]): Task[] {
+  return tasks.flatMap((task) => [task, ...flattenTasks(task.subtasks)])
+}
+
+function enabledIntervals(options: readonly TaskReminderOption[]): number[] {
+  return options.filter((option) => option.enabled).map((option) => option.minutes)
+}
+
+export function getDueTaskReminders(
+  tasks: readonly Task[],
+  statuses: readonly TaskStatusDefinition[],
+  preferences: TaskReminderPreferences,
+  fromTime: number,
+  toTime: number
+): DueTaskReminder[] {
+  const closedStatuses = new Set(
+    statuses
+      .filter((status) => status.isCompleted || status.isCancelled)
+      .map((status) => status.name)
+  )
+  const reminders: DueTaskReminder[] = []
+  const schedules = [
+    { field: 'startAt', kind: 'start', intervals: enabledIntervals(preferences.start) },
+    { field: 'dueAt', kind: 'due', intervals: enabledIntervals(preferences.due) }
+  ] as const
+
+  for (const task of flattenTasks(tasks)) {
+    if (closedStatuses.has(task.status)) continue
+    for (const schedule of schedules) {
+      const date = task[schedule.field]
+      if (!date) continue
+      const eventTime = Date.parse(date)
+      if (!Number.isFinite(eventTime)) continue
+      const intervals = [0, ...schedule.intervals]
+      for (const minutes of intervals) {
+        const scheduledAt = eventTime - minutes * 60_000
+        if (scheduledAt <= fromTime || scheduledAt > toTime) continue
+        const title =
+          schedule.kind === 'start'
+            ? minutes === 0
+              ? 'Atividade marcada para começar agora'
+              : `Início da atividade em ${formatDuration(minutes)}`
+            : minutes === 0
+              ? 'Prazo da atividade atingido'
+              : `Prazo da atividade vence em ${formatDuration(minutes)}`
+        reminders.push({
+          taskId: task.id,
+          title,
+          description: task.title,
+          scheduledAt
+        })
+      }
+    }
+  }
+  return reminders.sort((a, b) => a.scheduledAt - b.scheduledAt)
+}

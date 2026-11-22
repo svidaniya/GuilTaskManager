@@ -9,6 +9,7 @@ import { usePreferences } from '../features/settings/preferencesContext'
 import { PrioritySettings } from '../features/settings/PrioritySettings'
 import { StatusSettings } from '../features/settings/StatusSettings'
 import { TagSettings } from '../features/settings/TagSettings'
+import { TaskReminderSettings } from '../features/settings/TaskReminderSettings'
 
 export function SettingsPage({
   focusAI = false,
@@ -146,6 +147,7 @@ export function SettingsPage({
             de conclusão do Pomodoro não é afetado.
           </p>
         </ContentSection>
+        <TaskReminderSettings />
         <PrioritySettings />
       </fieldset>
       <p className={`setting-feedback${error ? ' error' : ''}`} role="status" aria-live="polite">

@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage'
 import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
 import { usePreferences } from './features/settings/preferencesContext'
+import { TaskReminderMonitor } from './features/tasks/TaskReminderMonitor'
 
 type Section = 'home' | 'pomodoro' | 'appearance' | 'ai'
 
@@ -84,6 +85,7 @@ function AppContent({
 
   return (
     <div className="app-shell">
+      <TaskReminderMonitor />
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="workspace-switcher">
           <span className="brand-mark" aria-hidden="true">

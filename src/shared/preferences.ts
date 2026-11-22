@@ -3,6 +3,22 @@ import type { TaskPriority } from './task'
 export const PREFERENCES_KEY = 'app.preferences'
 export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
 export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
+export interface TaskReminderOption {
+  minutes: number
+  enabled: boolean
+}
+export interface TaskReminderPreferences {
+  start: TaskReminderOption[]
+  due: TaskReminderOption[]
+}
+
+const DEFAULT_REMINDER_MINUTES = [5, 30, 60, 300]
+
+export const DEFAULT_TASK_REMINDERS: TaskReminderPreferences = {
+  start: DEFAULT_REMINDER_MINUTES.map((minutes) => ({ minutes, enabled: minutes !== 300 })),
+  due: DEFAULT_REMINDER_MINUTES.map((minutes) => ({ minutes, enabled: true }))
+}
+
 export interface Preferences {
   theme: 'dark' | 'light'
   density: 'comfortable' | 'compact'
@@ -11,6 +27,7 @@ export interface Preferences {
   humanDateLabels: boolean
   humanDateRange: number
   initialView: InitialView
+  taskReminders: TaskReminderPreferences
   priorities: Record<TaskPriority, { label: string; color: string }>
 }
 
@@ -22,6 +39,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
+  taskReminders: DEFAULT_TASK_REMINDERS,
   priorities: {
     Urgente: { label: 'Urgente', color: '#ed8b8b' },
     Alta: { label: 'Alta', color: '#e1b86b' },
@@ -32,6 +50,47 @@ export const DEFAULT_PREFERENCES: Preferences = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function validateReminderSchedule(value: unknown, name: string): TaskReminderOption[] {
+  if (!Array.isArray(value)) throw new Error(`Lembretes de ${name} inválidos.`)
+  const options: TaskReminderOption[] = []
+  const minutesSeen = new Set<number>()
+  for (const option of value) {
+    if (
+      !isRecord(option) ||
+      typeof option.minutes !== 'number' ||
+      !Number.isSafeInteger(option.minutes) ||
+      option.minutes < 1 ||
+      typeof option.enabled !== 'boolean'
+    )
+      throw new Error(`Opção de lembrete de ${name} inválida.`)
+    if (minutesSeen.has(option.minutes))
+      throw new Error(`Os intervalos de lembrete de ${name} não podem se repetir.`)
+    minutesSeen.add(option.minutes)
+    options.push({ minutes: option.minutes, enabled: option.enabled })
+  }
+  for (const minutes of DEFAULT_REMINDER_MINUTES) {
+    if (!minutesSeen.has(minutes))
+      throw new Error(`Os intervalos padrão de lembrete de ${name} devem ser mantidos.`)
+  }
+  return options.sort((a, b) => a.minutes - b.minutes)
+}
+
+function defaultTaskReminders(): TaskReminderPreferences {
+  return {
+    start: DEFAULT_TASK_REMINDERS.start.map((option) => ({ ...option })),
+    due: DEFAULT_TASK_REMINDERS.due.map((option) => ({ ...option }))
+  }
+}
+
+function validateTaskReminders(value: unknown): TaskReminderPreferences {
+  if (value === undefined) return defaultTaskReminders()
+  if (!isRecord(value)) throw new Error('Preferências de lembretes inválidas.')
+  return {
+    start: validateReminderSchedule(value.start, 'início'),
+    due: validateReminderSchedule(value.due, 'prazo')
+  }
 }
 
 /** Strict validation at the persistence boundary; stable priority IDs never change. */
@@ -47,8 +106,11 @@ export function validatePreferences(value: unknown): Preferences {
       : value.uiSoundsEnabled
   if (typeof uiSoundsEnabled !== 'boolean') throw new Error('Preferência de sons inválida.')
   const humanDateLabels =
-    value.humanDateLabels === undefined ? DEFAULT_PREFERENCES.humanDateLabels : value.humanDateLabels
-  if (typeof humanDateLabels !== 'boolean') throw new Error('Preferência de datas relativas inválida.')
+    value.humanDateLabels === undefined
+      ? DEFAULT_PREFERENCES.humanDateLabels
+      : value.humanDateLabels
+  if (typeof humanDateLabels !== 'boolean')
+    throw new Error('Preferência de datas relativas inválida.')
   const humanDateRange =
     value.humanDateRange === undefined ? DEFAULT_PREFERENCES.humanDateRange : value.humanDateRange
   if (
@@ -60,6 +122,7 @@ export function validatePreferences(value: unknown): Preferences {
     throw new Error('Intervalo de datas relativas inválido.')
   if (!['home', 'list', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
     throw new Error('Visualização inicial inválida.')
+  const taskReminders = validateTaskReminders(value.taskReminders)
   if (!isRecord(value.priorities)) throw new Error('Prioridades inválidas.')
   const priorities = {} as Preferences['priorities']
   const labels = new Set<string>()
@@ -88,6 +151,7 @@ export function validatePreferences(value: unknown): Preferences {
     humanDateLabels,
     humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,
+    taskReminders,
     priorities
   }
 }
