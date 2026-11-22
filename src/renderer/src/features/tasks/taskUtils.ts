@@ -1,7 +1,12 @@
-export function getPresetDate(preset: string, field: 'start' | 'due'): string {
-  let date = new Date()
+export function getPresetDate(
+  preset: string,
+  field: 'start' | 'due',
+  referenceTime = Date.now()
+): string {
+  let date = new Date(referenceTime)
   date.setSeconds(0, 0)
   const workHour = field === 'start' ? 9 : 17
+  let isPastPreset = false
   const setWorkTime = (): void => {
     date.setHours(workHour, 0, 0, 0)
   }
@@ -12,7 +17,7 @@ export function getPresetDate(preset: string, field: 'start' | 'due'): string {
         date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15)
       } else {
         setWorkTime()
-        if (date.getTime() <= Date.now()) date.setTime(Date.now() + 60 * 60 * 1000)
+        if (date.getTime() <= referenceTime) date.setTime(referenceTime + 60 * 60 * 1000)
       }
       break
     case 'later':
@@ -42,9 +47,34 @@ export function getPresetDate(preset: string, field: 'start' | 'due'): string {
       date.setDate(date.getDate() + 28)
       setWorkTime()
       break
+    case 'yesterday':
+      date.setDate(date.getDate() - 1)
+      setWorkTime()
+      isPastPreset = true
+      break
+    case 'dayBeforeYesterday':
+      date.setDate(date.getDate() - 2)
+      setWorkTime()
+      isPastPreset = true
+      break
+    case 'lastWeek':
+      date.setDate(date.getDate() - 7)
+      setWorkTime()
+      isPastPreset = true
+      break
+    case 'twoWeeksAgo':
+      date.setDate(date.getDate() - 14)
+      setWorkTime()
+      isPastPreset = true
+      break
+    case 'fourWeeksAgo':
+      date.setDate(date.getDate() - 28)
+      setWorkTime()
+      isPastPreset = true
+      break
   }
-  if (date.getTime() <= Date.now()) {
-    date = new Date(Date.now() + (field === 'start' ? 15 : 60) * 60 * 1000)
+  if (!isPastPreset && date.getTime() <= referenceTime) {
+    date = new Date(referenceTime + (field === 'start' ? 15 : 60) * 60 * 1000)
     date.setSeconds(0, 0)
   }
   return dateToLocalInputValue(date)

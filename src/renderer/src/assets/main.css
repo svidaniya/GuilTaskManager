@@ -3193,6 +3193,48 @@ button:focus-visible {
   width: 264px;
   padding: 10px;
 }
+.ui-calendar-quick-dates {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  width: 190px;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 14px 36px #0008;
+}
+.ui-calendar-quick-dates strong {
+  display: block;
+  margin: 0 4px 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+.ui-calendar-quick-dates > div {
+  display: grid;
+  gap: 2px;
+}
+.ui-calendar-quick-dates button {
+  min-height: 29px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--foreground);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 10px;
+}
+.ui-calendar-quick-dates button:hover {
+  background: var(--surface-hover);
+}
+.quick-dates-left .ui-calendar-quick-dates {
+  right: calc(100% + 8px);
+  left: auto;
+}
 .ui-calendar-datetime-entry {
   display: grid;
   gap: 4px;
@@ -3530,64 +3572,6 @@ button:focus-visible {
 }
 .form-field textarea::placeholder {
   color: var(--subtle);
-}
-.date-field-actions {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-height: 18px;
-}
-.quick-date-picker {
-  position: relative;
-}
-.quick-date-picker > summary {
-  color: var(--primary);
-  cursor: pointer;
-  list-style: none;
-  font-size: 9px;
-}
-.quick-date-picker > summary::-webkit-details-marker {
-  display: none;
-}
-.quick-date-picker > summary::after {
-  content: '⌄';
-  margin-left: 4px;
-  color: var(--muted);
-}
-.quick-date-picker > summary::after {
-  content: none;
-}
-.quick-date-picker > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.quick-date-menu {
-  position: absolute;
-  z-index: 6;
-  top: calc(100% + 7px);
-  left: 0;
-  display: grid;
-  width: 190px;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-raised);
-  box-shadow: 0 12px 35px #0007;
-}
-.quick-date-menu button {
-  min-height: 29px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 4px;
-  color: var(--foreground);
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  font-size: 10px;
-}
-.quick-date-menu button:hover {
-  background: var(--surface-hover);
 }
 .clear-date-button {
   padding: 0;
@@ -4116,6 +4100,12 @@ button:focus-visible {
   .task-date-fields,
   .task-marker-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-calendar-quick-dates {
+    position: static;
+    width: auto;
+    max-height: 220px;
+    margin-top: 8px;
   }
 }
 .task-marker-fields .priority-picker,

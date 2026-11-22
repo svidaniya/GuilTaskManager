@@ -600,12 +600,16 @@ export function DateTimePicker({
   value,
   label,
   onChange,
-  allowTextEntry = false
+  allowTextEntry = false,
+  quickDates,
+  quickDatesSide = 'right'
 }: {
   value: string
   label: string
   onChange: (value: string) => void
   allowTextEntry?: boolean
+  quickDates?: { label: string; value: string }[]
+  quickDatesSide?: 'left' | 'right'
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [month, setMonth] = useState(() =>
@@ -658,7 +662,11 @@ export function DateTimePicker({
         <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="ui-calendar-popover" role="dialog" aria-label={label}>
+        <div
+          className={`ui-calendar-popover${quickDates ? ' has-quick-dates' : ''}${quickDates && quickDatesSide === 'left' ? ' quick-dates-left' : ''}`}
+          role="dialog"
+          aria-label={label}
+        >
           <header className="ui-calendar-header">
             <button
               type="button"
@@ -759,6 +767,25 @@ export function DateTimePicker({
               Concluir
             </Button>
           </footer>
+          {quickDates && (
+            <aside className="ui-calendar-quick-dates" aria-label="Datas rápidas">
+              <strong>Datas rápidas</strong>
+              <div>
+                {quickDates.map(({ label: presetLabel, value: presetValue }) => (
+                  <button
+                    key={presetLabel}
+                    type="button"
+                    onClick={() => {
+                      onChange(presetValue)
+                      setOpen(false)
+                    }}
+                  >
+                    {presetLabel}
+                  </button>
+                ))}
+              </div>
+            </aside>
+          )}
         </div>
       )}
     </div>
