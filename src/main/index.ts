@@ -1,4 +1,14 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, session, Notification } from 'electron'
+import {
+  app,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  session,
+  Notification,
+  Tray,
+  Menu
+} from 'electron'
 import { readFile, writeFile, stat } from 'node:fs/promises'
 import {
   listProfiles,
@@ -55,6 +65,10 @@ import {
   deleteTimeSession,
   resetTaskTime
 } from './database'
+
+let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let isQuitting = false
 
 function registerPersistenceHandlers(): void {
   ipcMain.handle('storage:get', (_event, key: unknown) =>
@@ -195,7 +209,7 @@ function handleStorageOperation<T>(
 
 function createWindow(): void {
   // Create the browser window.
-  const mainWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     width: 900,
     height: 670,
     minWidth: 500,
@@ -207,20 +221,32 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      backgroundThrottling: process.platform !== 'win32'
     }
   })
 
-  mainWindow.on('resize', () => {
-    const [width, height] = mainWindow.getSize()
+  mainWindow = window
+
+  if (process.platform === 'win32') {
+    window.on('close', (event) => {
+      if (!isQuitting) {
+        event.preventDefault()
+        window.hide()
+      }
+    })
+  }
+
+  window.on('resize', () => {
+    const [width, height] = window.getSize()
     console.log(`Janela redimensionada para: ${width}x${height}`)
   })
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+  window.on('ready-to-show', () => {
+    window.show()
   })
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
+  window.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
@@ -228,10 +254,39 @@ function createWindow(): void {
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    window.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    window.loadFile(join(__dirname, '../renderer/index.html'))
   }
+}
+
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return
+  }
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function createTray(): void {
+  if (process.platform !== 'win32' || tray) return
+
+  tray = new Tray(icon)
+  tray.setToolTip('GuiL')
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Abrir GuiL', click: showMainWindow },
+      { type: 'separator' },
+      {
+        label: 'Sair',
+        click: () => {
+          app.quit()
+        }
+      }
+    ])
+  )
+  tray.on('click', showMainWindow)
 }
 
 // This method will be called when Electron has finished
@@ -402,6 +457,7 @@ app.whenReady().then(() => {
   registerNotificationHandlers()
   registerTaskHandlers()
 
+  createTray()
   createWindow()
 
   app.on('activate', function () {
@@ -415,12 +471,14 @@ app.whenReady().then(() => {
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
 app.on('window-all-closed', () => {
-  closeDatabase()
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
 
+app.on('before-quit', () => {
+  isQuitting = true
+})
 app.on('before-quit', closeDatabase)
 app.on('before-quit', interruptAIChats)
 
