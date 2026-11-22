@@ -164,13 +164,18 @@ export function ContentSection({
 export function Button({
   variant = 'secondary',
   className = '',
+  iconOnly = false,
   children,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive'
+  iconOnly?: boolean
 }): React.JSX.Element {
   return (
-    <button className={`ui-button ui-button-${variant} ${className}`} {...props}>
+    <button
+      className={`ui-button ui-button-${variant}${iconOnly ? ' ui-button-icon-only' : ''} ${className}`}
+      {...props}
+    >
       {children}
     </button>
   )

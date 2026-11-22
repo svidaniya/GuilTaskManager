@@ -784,6 +784,7 @@ export function RoutinesPage(): React.JSX.Element {
                   <Button
                     type="button"
                     variant="ghost"
+                    iconOnly
                     aria-label={`Mover ${item.content.title} para cima`}
                     disabled={index === 0}
                     onClick={() => moveDraftItem(index, -1)}
@@ -793,6 +794,7 @@ export function RoutinesPage(): React.JSX.Element {
                   <Button
                     type="button"
                     variant="ghost"
+                    iconOnly
                     aria-label={`Mover ${item.content.title} para baixo`}
                     disabled={index === draftItems.length - 1}
                     onClick={() => moveDraftItem(index, 1)}
@@ -832,6 +834,7 @@ export function RoutinesPage(): React.JSX.Element {
                   <Button
                     type="button"
                     variant="ghost"
+                    iconOnly
                     aria-label={`Remover ${item.content.title}`}
                     onClick={() => setPendingDeleteTask(item)}
                     disabled={busy}
@@ -1139,6 +1142,7 @@ function RoutineCard({
           <Button
             type="button"
             variant="ghost"
+            iconOnly
             aria-label={`Copiar rotina ${routine.name}`}
             onClick={onCopy}
             disabled={busy}
@@ -1149,6 +1153,7 @@ function RoutineCard({
             <Button
               type="button"
               variant="ghost"
+              iconOnly
               aria-label={`Retomar rotina ${routine.name}`}
               onClick={() => onPause(false)}
               disabled={busy}
@@ -1160,6 +1165,7 @@ function RoutineCard({
               <Button
                 type="button"
                 variant="ghost"
+                iconOnly
                 aria-label={`Pausar rotina ${routine.name}`}
                 onClick={() => onPause(true)}
                 disabled={busy}
@@ -1171,6 +1177,7 @@ function RoutineCard({
           <Button
             type="button"
             variant="ghost"
+            iconOnly
             aria-label={`Excluir rotina ${routine.name}`}
             onClick={onDelete}
             disabled={busy}
@@ -1408,6 +1415,7 @@ function RoutineItemEditor({
               <Button
                 type="button"
                 variant="ghost"
+                iconOnly
                 aria-label={`Remover subtarefa ${index + 1}`}
                 onClick={() =>
                   updateContent({

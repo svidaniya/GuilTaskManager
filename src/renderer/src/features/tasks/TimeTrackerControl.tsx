@@ -46,6 +46,7 @@ export function TimeTrackerControl({
           variant={active ? 'secondary' : 'ghost'}
           className={`time-tracker-button${compact ? ' compact' : ''}`}
           type="button"
+          iconOnly={compact}
           aria-label={`${active ? 'Pausar' : 'Iniciar'} cronômetro de ${taskTitle}`}
           title={`${active ? 'Pausar' : 'Iniciar'} cronômetro`}
           aria-pressed={active}
@@ -60,6 +61,7 @@ export function TimeTrackerControl({
             variant="ghost"
             className="time-tracker-reset-button"
             type="button"
+            iconOnly
             aria-label={`Reiniciar rastreamento de ${taskTitle}`}
             title="Reiniciar rastreamento e apagar sessões"
             disabled={disabled}

@@ -364,6 +364,7 @@ export function TaskDetailsDialog({
             <Button
               variant="ghost"
               type="button"
+              iconOnly
               aria-label="Salvar tarefa como modelo"
               title="Salvar como modelo"
               onClick={() => {

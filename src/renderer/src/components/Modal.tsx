@@ -75,6 +75,7 @@ export function Modal({
           <Button
             type="button"
             variant="ghost"
+            iconOnly
             disabled={busy}
             aria-label="Fechar"
             onClick={onClose}

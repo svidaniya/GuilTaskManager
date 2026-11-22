@@ -477,6 +477,7 @@ export function GanttBoard({
           <Button
             variant="ghost"
             type="button"
+            iconOnly
             aria-label="Período anterior"
             title="Período anterior"
             onClick={() => navigatePeriod(-1)}
@@ -495,6 +496,7 @@ export function GanttBoard({
           <Button
             variant="ghost"
             type="button"
+            iconOnly
             aria-label="Próximo período"
             title="Próximo período"
             onClick={() => navigatePeriod(1)}
@@ -554,6 +556,7 @@ export function GanttBoard({
             variant="ghost"
             className="gantt-date-editor-close"
             type="button"
+            iconOnly
             aria-label="Fechar painel de datas planejadas"
             title="Fechar painel de datas planejadas"
             onClick={() => {

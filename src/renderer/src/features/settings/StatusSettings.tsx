@@ -130,6 +130,7 @@ export function StatusSettings(): React.JSX.Element {
               variant="ghost"
               className="settings-icon-button"
               type="button"
+              iconOnly
               aria-label={`Mover ${item.name} para cima`}
               title="Mover para cima"
               disabled={index === 0}
@@ -141,6 +142,7 @@ export function StatusSettings(): React.JSX.Element {
               variant="ghost"
               className="settings-icon-button"
               type="button"
+              iconOnly
               aria-label={`Mover ${item.name} para baixo`}
               title="Mover para baixo"
               disabled={index === statuses.length - 1}
@@ -152,6 +154,7 @@ export function StatusSettings(): React.JSX.Element {
               variant="destructive"
               className="settings-icon-button"
               type="button"
+              iconOnly
               aria-label={`Excluir status ${item.name}`}
               title="Excluir status"
               disabled={item.isInitial || item.isCompleted || item.isCancelled}

@@ -205,6 +205,7 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
           </Button>
           <Button
             variant="ghost"
+            iconOnly
             aria-label="Configurar IA"
             title="Configurar IA"
             onClick={onOpenSettings}

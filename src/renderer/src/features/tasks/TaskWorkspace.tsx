@@ -10,7 +10,8 @@ import {
   Columns3,
   ListTodo,
   PanelsTopLeft,
-  Table2
+  Table2,
+  Trash2
 } from 'lucide-react'
 import type {
   SaveTaskTemplateInput,
@@ -40,6 +41,9 @@ import { TaskTable } from './TaskTable'
 import { usePreferences } from '../settings/preferencesContext'
 import { TaskTemplatesDialog } from './TaskTemplatesDialog'
 
+type PendingTaskDeletion =
+  { kind: 'task'; task: Task } | { kind: 'group'; groupName: string; tasks: Task[] }
+
 export function TaskWorkspace({
   onOpenAppearance,
   view,
@@ -58,7 +62,7 @@ export function TaskWorkspace({
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<PendingTaskDeletion | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
   const [tags, setTags] = useState<Tag[]>([])
@@ -223,6 +227,30 @@ export function TaskWorkspace({
     }
   }
 
+  async function removeTaskGroup(groupTasks: Task[]): Promise<void> {
+    const results = await Promise.allSettled(
+      groupTasks.map((task) => window.api.tasks.delete(task.id))
+    )
+    const deletedIds = new Set<string>()
+    const failures: unknown[] = []
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') deletedIds.add(groupTasks[index].id)
+      else failures.push(result.reason)
+    })
+    if (deletedIds.size) {
+      setTasks((current) => current.filter((task) => !deletedIds.has(task.id)))
+    }
+    if (failures.length) {
+      const firstError = failures[0]
+      const detail = firstError instanceof Error ? ` ${firstError.message}` : ''
+      setError(
+        `Não foi possível excluir ${failures.length} de ${groupTasks.length} tarefas.${detail}`
+      )
+    } else {
+      setError('')
+    }
+  }
+
   function renderTaskRow(task: Task): React.JSX.Element {
     return (
       <TaskRow
@@ -230,7 +258,7 @@ export function TaskWorkspace({
         task={task}
         currentTime={currentTime}
         onUpdate={(operation) => updateTask(task, operation)}
-        onDelete={() => setPendingDelete(task)}
+        onDelete={() => setPendingDelete({ kind: 'task', task })}
         onOpenDetails={() => setSelectedTask(task)}
         statuses={statuses}
         trackerActive={tracker.active?.taskId === task.id}
@@ -424,7 +452,10 @@ export function TaskWorkspace({
               void updateTask(task, () => window.api.tasks.setStatus(task.id, status))
             }
             onOpenDetails={(task) => setSelectedTask(task)}
-            onDelete={(task) => setPendingDelete(task)}
+            onDelete={(task) => setPendingDelete({ kind: 'task', task })}
+            onDeleteGroup={(groupName, groupTasks) =>
+              setPendingDelete({ kind: 'group', groupName, tasks: groupTasks })
+            }
             statuses={statuses}
             tracker={tracker}
             currentTime={currentTime}
@@ -479,6 +510,23 @@ export function TaskWorkspace({
                   <span>{group.name}</span>
                   <span className="task-status-group-count">{group.tasks.length}</span>
                 </button>
+                <Button
+                  variant="ghost"
+                  className="task-group-delete"
+                  type="button"
+                  iconOnly
+                  aria-label={`Excluir todas as tarefas do agrupamento ${group.name}`}
+                  title="Excluir tarefas deste agrupamento"
+                  onClick={() =>
+                    setPendingDelete({
+                      kind: 'group',
+                      groupName: group.name,
+                      tasks: group.tasks
+                    })
+                  }
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </Button>
               </h3>
               {!collapsedGroups.has(group.name) && group.tasks.map(renderTaskRow)}
             </section>
@@ -547,14 +595,19 @@ export function TaskWorkspace({
       )}
       {pendingDelete && (
         <ConfirmationDialog
-          title="Excluir tarefa?"
-          message={`Excluir “${pendingDelete.title}” permanentemente? Esta ação não pode ser desfeita.`}
-          confirmLabel="Excluir tarefa"
+          title={pendingDelete.kind === 'task' ? 'Excluir tarefa?' : 'Excluir agrupamento?'}
+          message={
+            pendingDelete.kind === 'task'
+              ? `Excluir “${pendingDelete.task.title}” permanentemente? Esta ação não pode ser desfeita.`
+              : `Excluir permanentemente ${pendingDelete.tasks.length} ${pendingDelete.tasks.length === 1 ? 'tarefa' : 'tarefas'} do agrupamento “${pendingDelete.groupName}”? Esta ação não pode ser desfeita.`
+          }
+          confirmLabel={pendingDelete.kind === 'task' ? 'Excluir tarefa' : 'Excluir tarefas'}
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => {
-            const task = pendingDelete
+            const deletion = pendingDelete
             setPendingDelete(null)
-            void removeTask(task)
+            if (deletion.kind === 'task') void removeTask(deletion.task)
+            else void removeTaskGroup(deletion.tasks)
           }}
         />
       )}

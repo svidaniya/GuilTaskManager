@@ -1464,12 +1464,15 @@ button:focus-visible {
 }
 .task-status-group-heading {
   display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 14px 0 5px;
   border-bottom: 1px solid var(--border-soft);
 }
 .task-status-group-toggle {
   display: flex;
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   align-items: center;
   gap: 8px;
   padding: 0 2px 7px;
@@ -1488,6 +1491,17 @@ button:focus-visible {
 .task-status-group-toggle:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+.ui-button.task-group-delete {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--muted);
+}
+.ui-button.task-group-delete:hover:not(:disabled) {
+  color: var(--danger);
 }
 .task-status-group-count {
   color: var(--muted);
@@ -1688,7 +1702,8 @@ button:focus-visible {
 }
 .task-table-group-toggle {
   display: flex;
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   align-items: center;
   gap: 7px;
   padding: 9px 10px;
@@ -1699,6 +1714,11 @@ button:focus-visible {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+.task-table-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .task-table-group-toggle:hover {
   background: color-mix(in srgb, var(--surface) 70%, var(--primary) 7%);
@@ -2905,6 +2925,16 @@ button:focus-visible {
     color 0.14s ease,
     background 0.14s ease,
     border-color 0.14s ease;
+}
+.ui-button-icon-only {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+.ui-button-icon-only > svg {
+  flex: 0 0 auto;
 }
 .ui-button:disabled {
   opacity: 0.45;

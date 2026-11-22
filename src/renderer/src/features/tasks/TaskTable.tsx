@@ -28,6 +28,7 @@ export function TaskTable({
   onStatusChange,
   onOpenDetails,
   onDelete,
+  onDeleteGroup,
   statuses,
   tracker,
   currentTime,
@@ -45,6 +46,7 @@ export function TaskTable({
   onStatusChange: (task: Task, status: string) => void
   onOpenDetails: (task: Task) => void
   onDelete: (task: Task) => void
+  onDeleteGroup: (name: string, tasks: Task[]) => void
   statuses: TaskStatusDefinition[]
   tracker: { active: { taskId: string; startedAt: string } | null; totals: Record<string, number> }
   currentTime: number
@@ -185,6 +187,7 @@ export function TaskTable({
               variant="ghost"
               className="task-table-edit"
               type="button"
+              iconOnly
               aria-label={`Editar ${task.title}`}
               onClick={() => onOpenDetails(task)}
             >
@@ -194,6 +197,7 @@ export function TaskTable({
               variant="ghost"
               className="task-table-edit delete-action"
               type="button"
+              iconOnly
               aria-label={`Excluir ${task.title}`}
               onClick={() => onDelete(task)}
             >
@@ -226,20 +230,33 @@ export function TaskTable({
             <tbody key={group.name}>
               <tr className="task-table-group-row">
                 <th colSpan={9}>
-                  <button
-                    type="button"
-                    className="task-table-group-toggle"
-                    aria-expanded={!collapsedGroups.has(group.name)}
-                    onClick={() => onToggleGroup(group.name)}
-                  >
-                    {collapsedGroups.has(group.name) ? (
-                      <ChevronRight size={14} />
-                    ) : (
-                      <ChevronDown size={14} />
-                    )}
-                    <span>{group.name}</span>
-                    <span className="task-status-group-count">{group.tasks.length}</span>
-                  </button>
+                  <div className="task-table-group-heading">
+                    <button
+                      type="button"
+                      className="task-table-group-toggle"
+                      aria-expanded={!collapsedGroups.has(group.name)}
+                      onClick={() => onToggleGroup(group.name)}
+                    >
+                      {collapsedGroups.has(group.name) ? (
+                        <ChevronRight size={14} />
+                      ) : (
+                        <ChevronDown size={14} />
+                      )}
+                      <span>{group.name}</span>
+                      <span className="task-status-group-count">{group.tasks.length}</span>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      className="task-group-delete"
+                      type="button"
+                      iconOnly
+                      aria-label={`Excluir todas as tarefas do agrupamento ${group.name}`}
+                      title="Excluir tarefas deste agrupamento"
+                      onClick={() => onDeleteGroup(group.name, group.tasks)}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </Button>
+                  </div>
                 </th>
               </tr>
               {!collapsedGroups.has(group.name) && group.tasks.map(row)}

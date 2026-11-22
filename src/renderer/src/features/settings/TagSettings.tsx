@@ -56,6 +56,7 @@ export function TagSettings(): React.JSX.Element {
               variant="destructive"
               className="settings-icon-button"
               type="button"
+              iconOnly
               aria-label={`Excluir tag ${tag.name}`}
               title="Excluir tag"
               onClick={() => setPendingDelete(tag)}

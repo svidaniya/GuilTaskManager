@@ -187,6 +187,7 @@ function AppContent({
                 variant="ghost"
                 className="pomodoro-toast-close"
                 type="button"
+                iconOnly
                 aria-label="Fechar notificação do Pomodoro"
                 onClick={() => setPomodoroToast('')}
               >
