@@ -1,5 +1,4 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
-import { useState } from 'react'
 import {
   AlertTriangle,
   ArrowDown,
@@ -33,7 +32,9 @@ export function TaskTable({
   tracker,
   currentTime,
   onTrackerToggle,
-  trackerDisabled
+  trackerDisabled,
+  collapsedGroups,
+  onToggleGroup
 }: {
   tasks: Task[]
   groups: Group[]
@@ -49,6 +50,8 @@ export function TaskTable({
   currentTime: number
   onTrackerToggle: (taskId: string, active: boolean) => void
   trackerDisabled: boolean
+  collapsedGroups: Set<string>
+  onToggleGroup: (name: string) => void
 }): React.JSX.Element {
   const priorityLabel = usePriorityLabel()
   const { preferences } = usePreferences()
@@ -56,8 +59,6 @@ export function TaskTable({
     enabled: preferences.humanDateLabels,
     range: preferences.humanDateRange
   }
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-
   function header(label: string, sortField?: TaskSortField): React.JSX.Element {
     const selected = sortField === field
     return (
@@ -228,18 +229,20 @@ export function TaskTable({
                   <button
                     type="button"
                     className="task-table-group-toggle"
-                    aria-expanded={!collapsed[group.name]}
-                    onClick={() =>
-                      setCollapsed((value) => ({ ...value, [group.name]: !value[group.name] }))
-                    }
+                    aria-expanded={!collapsedGroups.has(group.name)}
+                    onClick={() => onToggleGroup(group.name)}
                   >
-                    {collapsed[group.name] ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                    {collapsedGroups.has(group.name) ? (
+                      <ChevronRight size={14} />
+                    ) : (
+                      <ChevronDown size={14} />
+                    )}
                     <span>{group.name}</span>
                     <span className="task-status-group-count">{group.tasks.length}</span>
                   </button>
                 </th>
               </tr>
-              {!collapsed[group.name] && group.tasks.map(row)}
+              {!collapsedGroups.has(group.name) && group.tasks.map(row)}
             </tbody>
           ))
         ) : (

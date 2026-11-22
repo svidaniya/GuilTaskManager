@@ -9,6 +9,7 @@ import {
 export { DEFAULT_TASK_ORGANIZATION }
 export type { SortDirection, TaskOrganization, TaskSortField }
 export const TASK_ORGANIZATION_STORAGE_KEY = 'guil.taskOrganization'
+export const TASK_COLLAPSED_GROUPS_STORAGE_KEY = 'guil.taskCollapsedGroups'
 
 export function readTaskOrganization(): TaskOrganization {
   try {
@@ -33,6 +34,19 @@ export function readTaskOrganization(): TaskOrganization {
     }
   } catch {
     return DEFAULT_TASK_ORGANIZATION
+  }
+}
+
+export function readCollapsedTaskGroups(): Set<string> {
+  try {
+    const saved = localStorage.getItem(TASK_COLLAPSED_GROUPS_STORAGE_KEY)
+    if (!saved) return new Set()
+    const groups: unknown = JSON.parse(saved)
+    return new Set(
+      Array.isArray(groups) ? groups.filter((name): name is string => typeof name === 'string') : []
+    )
+  } catch {
+    return new Set()
   }
 }
 

@@ -1464,14 +1464,30 @@ button:focus-visible {
 }
 .task-status-group-heading {
   display: flex;
+  margin: 14px 0 5px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.task-status-group-toggle {
+  display: flex;
+  width: 100%;
   align-items: center;
   gap: 8px;
-  margin: 14px 0 5px;
   padding: 0 2px 7px;
-  border-bottom: 1px solid var(--border-soft);
+  border: 0;
   color: var(--foreground);
+  background: transparent;
+  font: inherit;
   font-size: 11px;
   font-weight: 590;
+  text-align: left;
+  cursor: pointer;
+}
+.task-status-group-toggle:hover {
+  color: var(--primary);
+}
+.task-status-group-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .task-status-group-count {
   color: var(--muted);

@@ -4,13 +4,21 @@ import {
   ArrowUpWideNarrow,
   ChartGantt,
   Check,
+  ChevronDown,
+  ChevronRight,
   CirclePlus,
   Columns3,
   ListTodo,
   PanelsTopLeft,
   Table2
 } from 'lucide-react'
-import type { SaveTaskTemplateInput, Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
+import type {
+  SaveTaskTemplateInput,
+  Tag,
+  Task,
+  TaskStatusDefinition,
+  TimeTrackerState
+} from '../../../../shared/task'
 import { Button, Input, SelectPicker } from '../../components/ui'
 import { playUiSound } from '../../components/uiSounds'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
@@ -23,7 +31,9 @@ import { GanttBoard } from './GanttBoard'
 import {
   DEFAULT_TASK_ORGANIZATION,
   groupTasksByStatus,
+  readCollapsedTaskGroups,
   sortTasks,
+  TASK_COLLAPSED_GROUPS_STORAGE_KEY,
   type TaskOrganization
 } from './organizeTasks'
 import { TaskTable } from './TaskTable'
@@ -58,6 +68,7 @@ export function TaskWorkspace({
   const [organization, setOrganization] = useState<TaskOrganization>(
     () => preferences.taskOrganization
   )
+  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedTaskGroups)
   const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
   const organizedTasks = sortTasks(filteredTasks, organization, tracker, currentTime)
   const taskGroups = organization.groupByStatus ? groupTasksByStatus(organizedTasks, statuses) : []
@@ -109,6 +120,22 @@ export function TaskWorkspace({
   function updateOrganization(next: TaskOrganization): void {
     setOrganization(next)
     void save({ ...preferences, taskOrganization: next })
+  }
+
+  function toggleTaskGroup(name: string): void {
+    const next = new Set(collapsedGroups)
+    if (next.has(name)) next.delete(name)
+    else next.add(name)
+    try {
+      localStorage.setItem(TASK_COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify([...next]))
+      setCollapsedGroups(next)
+    } catch (storageError) {
+      setError(
+        storageError instanceof Error
+          ? storageError.message
+          : 'Não foi possível salvar o estado dos agrupamentos.'
+      )
+    }
   }
 
   async function toggleTracker(taskId: string, active: boolean): Promise<void> {
@@ -403,6 +430,8 @@ export function TaskWorkspace({
             currentTime={currentTime}
             onTrackerToggle={(taskId, active) => void toggleTracker(taskId, active)}
             trackerDisabled={trackerBusy}
+            collapsedGroups={collapsedGroups}
+            onToggleGroup={toggleTaskGroup}
           />
         ) : activeView === 'kanban' ? (
           <KanbanBoard
@@ -436,10 +465,22 @@ export function TaskWorkspace({
               aria-label={`Status ${group.name}`}
             >
               <h3 className="task-status-group-heading">
-                <span>{group.name}</span>
-                <span className="task-status-group-count">{group.tasks.length}</span>
+                <button
+                  type="button"
+                  className="task-status-group-toggle"
+                  aria-expanded={!collapsedGroups.has(group.name)}
+                  onClick={() => toggleTaskGroup(group.name)}
+                >
+                  {collapsedGroups.has(group.name) ? (
+                    <ChevronRight size={14} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={14} aria-hidden="true" />
+                  )}
+                  <span>{group.name}</span>
+                  <span className="task-status-group-count">{group.tasks.length}</span>
+                </button>
               </h3>
-              {group.tasks.map(renderTaskRow)}
+              {!collapsedGroups.has(group.name) && group.tasks.map(renderTaskRow)}
             </section>
           ))
         ) : (
