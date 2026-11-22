@@ -36,7 +36,7 @@ import {
 } from './ai'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import type { CreateTaskInput, TaskStatus, UpdateTaskInput } from '../shared/task'
+import type { CreateTaskInput, TaskStatus, UpdateTaskInput, SaveTaskTemplateInput, TaskTemplateContent } from '../shared/task'
 import {
   cancelTask,
   closeDatabase,
@@ -64,7 +64,12 @@ import {
   createTimeSession,
   updateTimeSession,
   deleteTimeSession,
-  resetTaskTime
+  resetTaskTime,
+  listTaskTemplates,
+  saveTaskTemplate,
+  duplicateTaskTemplate,
+  deleteTaskTemplate,
+  createTasksFromTemplate
 } from './database'
 
 let mainWindow: BrowserWindow | null = null
@@ -239,6 +244,19 @@ function registerTaskHandlers(): void {
   )
   ipcMain.handle('tasks:delete', (_event, id: unknown) =>
     handleStorageOperation(() => deleteTask(id as string))
+  )
+  ipcMain.handle('templates:list', () => handleStorageOperation(listTaskTemplates))
+  ipcMain.handle('templates:save', (_event, input: unknown, id: unknown) =>
+    handleStorageOperation(() => saveTaskTemplate(input as SaveTaskTemplateInput, id as string | undefined))
+  )
+  ipcMain.handle('templates:duplicate', (_event, id: unknown) =>
+    handleStorageOperation(() => duplicateTaskTemplate(id as string))
+  )
+  ipcMain.handle('templates:delete', (_event, id: unknown) =>
+    handleStorageOperation(() => deleteTaskTemplate(id as string))
+  )
+  ipcMain.handle('templates:create-task', (_event, input: unknown) =>
+    handleStorageOperation(() => createTasksFromTemplate(input as TaskTemplateContent))
   )
 }
 

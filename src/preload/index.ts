@@ -12,7 +12,10 @@ import type {
   TagInput,
   TimeTrackerState,
   TimeSession,
-  TimeSessionInput
+  TimeSessionInput,
+  TaskTemplate,
+  SaveTaskTemplateInput,
+  TaskTemplateContent
 } from '../shared/task'
 
 type StorageResult<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -83,6 +86,15 @@ const api = {
     reopen: (id: string): Promise<Task> => invokeStorage('tasks:reopen', id),
     cancel: (id: string): Promise<Task> => invokeStorage('tasks:cancel', id),
     delete: (id: string): Promise<boolean> => invokeStorage('tasks:delete', id)
+  },
+  templates: {
+    list: (): Promise<TaskTemplate[]> => invokeStorage('templates:list'),
+    save: (input: SaveTaskTemplateInput, id?: string): Promise<TaskTemplate> =>
+      invokeStorage('templates:save', input, id),
+    duplicate: (id: string): Promise<TaskTemplate> => invokeStorage('templates:duplicate', id),
+    delete: (id: string): Promise<boolean> => invokeStorage('templates:delete', id),
+    createTask: (content: TaskTemplateContent): Promise<Task> =>
+      invokeStorage('templates:create-task', content)
   },
   tracker: {
     get: (): Promise<TimeTrackerState> => invokeStorage('tracker:get'),

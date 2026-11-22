@@ -20,7 +20,11 @@ import type {
   TaskStatusInput,
   Tag,
   TagInput,
-  UpdateTaskInput
+  UpdateTaskInput,
+  TaskTemplate,
+  TaskTemplateContent,
+  TaskTemplateSubtask,
+  SaveTaskTemplateInput
 } from '../shared/task'
 
 type Migration = { version: number; sql: string }
@@ -108,6 +112,84 @@ const migrations: Migration[] = [
       created_at TEXT NOT NULL
     );
     CREATE INDEX idx_time_adjustments_task ON time_adjustments(task_id, created_at);`
+  },
+  {
+    version: 5,
+    sql: `CREATE TABLE task_templates (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) BETWEEN 1 AND 200),
+      title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 500),
+      description TEXT NOT NULL DEFAULT '',
+      priority TEXT CHECK (priority IS NULL OR priority IN ('Urgente', 'Alta', 'Normal', 'Baixa')),
+      estimated_seconds INTEGER CHECK (estimated_seconds IS NULL OR estimated_seconds >= 0),
+      tag_ids_json TEXT NOT NULL,
+      subtasks_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_task_templates_name ON task_templates(name COLLATE NOCASE);`
+  },
+  {
+    version: 6,
+    sql: `UPDATE task_templates
+      SET subtasks_json = COALESCE((
+        SELECT json_group_array(json_object('title', json_extract(item.value, '$.title')))
+        FROM json_each(task_templates.subtasks_json) AS item
+      ), '[]');`
+  },
+  {
+    version: 7,
+    sql: `ALTER TABLE task_templates ADD COLUMN start_offset_days INTEGER;
+    ALTER TABLE task_templates ADD COLUMN start_time TEXT;
+    ALTER TABLE task_templates ADD COLUMN due_offset_days INTEGER;
+    ALTER TABLE task_templates ADD COLUMN due_time TEXT;`
+  },
+  {
+    version: 8,
+    sql: `ALTER TABLE task_templates ADD COLUMN start_offset_minutes INTEGER;
+    ALTER TABLE task_templates ADD COLUMN due_offset_minutes INTEGER;
+    UPDATE task_templates SET start_offset_minutes = start_offset_days * 1440
+      WHERE start_offset_days IS NOT NULL;
+    UPDATE task_templates SET due_offset_minutes = due_offset_days * 1440
+      WHERE due_offset_days IS NOT NULL;`
+  },
+  {
+    version: 9,
+    sql: `ALTER TABLE task_templates ADD COLUMN start_schedule_mode TEXT;
+    ALTER TABLE task_templates ADD COLUMN start_day_offset INTEGER;
+    ALTER TABLE task_templates ADD COLUMN start_fixed_time TEXT;
+    ALTER TABLE task_templates ADD COLUMN start_elapsed_minutes INTEGER;
+    ALTER TABLE task_templates ADD COLUMN due_schedule_mode TEXT;
+    ALTER TABLE task_templates ADD COLUMN due_day_offset INTEGER;
+    ALTER TABLE task_templates ADD COLUMN due_fixed_time TEXT;
+    ALTER TABLE task_templates ADD COLUMN due_elapsed_minutes INTEGER;
+    UPDATE task_templates SET
+      start_schedule_mode = CASE
+        WHEN start_offset_days IS NOT NULL AND start_time IS NOT NULL THEN 'fixed'
+        WHEN start_offset_minutes IS NOT NULL THEN 'after' ELSE NULL END,
+      start_day_offset = CASE
+        WHEN start_offset_days IS NOT NULL AND start_time IS NOT NULL THEN start_offset_days
+        WHEN start_offset_minutes IS NOT NULL THEN CAST(start_offset_minutes / 1440 AS INTEGER)
+        ELSE NULL END,
+      start_fixed_time = CASE
+        WHEN start_offset_days IS NOT NULL AND start_time IS NOT NULL THEN start_time
+        ELSE NULL END,
+      start_elapsed_minutes = CASE
+        WHEN start_offset_minutes IS NOT NULL AND NOT (start_offset_days IS NOT NULL AND start_time IS NOT NULL)
+          THEN start_offset_minutes % 1440 ELSE NULL END,
+      due_schedule_mode = CASE
+        WHEN due_offset_days IS NOT NULL AND due_time IS NOT NULL THEN 'fixed'
+        WHEN due_offset_minutes IS NOT NULL THEN 'after' ELSE NULL END,
+      due_day_offset = CASE
+        WHEN due_offset_days IS NOT NULL AND due_time IS NOT NULL THEN due_offset_days
+        WHEN due_offset_minutes IS NOT NULL THEN CAST(due_offset_minutes / 1440 AS INTEGER)
+        ELSE NULL END,
+      due_fixed_time = CASE
+        WHEN due_offset_days IS NOT NULL AND due_time IS NOT NULL THEN due_time
+        ELSE NULL END,
+      due_elapsed_minutes = CASE
+        WHEN due_offset_minutes IS NOT NULL AND NOT (due_offset_days IS NOT NULL AND due_time IS NOT NULL)
+          THEN due_offset_minutes % 1440 ELSE NULL END;`
   }
 ]
 
@@ -385,6 +467,272 @@ export function listTasks(): Task[] {
   return attachSubtasks(attachTags(tasks))
 }
 
+export function listTaskTemplates(): TaskTemplate[] {
+  const rows = getDatabase()
+    .prepare(
+      `SELECT id, name, title, description, priority, estimated_seconds AS estimatedSeconds,
+              tag_ids_json AS tagIdsJson, subtasks_json AS subtasksJson,
+              start_schedule_mode AS startScheduleMode,
+              start_day_offset AS startDayOffset, start_fixed_time AS startFixedTime,
+              start_elapsed_minutes AS startElapsedMinutes,
+              due_schedule_mode AS dueScheduleMode,
+              due_day_offset AS dueDayOffset, due_fixed_time AS dueFixedTime,
+              due_elapsed_minutes AS dueElapsedMinutes,
+              created_at AS createdAt, updated_at AS updatedAt
+       FROM task_templates ORDER BY name COLLATE NOCASE, id`
+    )
+    .all() as unknown as (Omit<TaskTemplate, 'tagIds' | 'subtasks'> & {
+    tagIdsJson: string
+    subtasksJson: string
+  })[]
+  return rows.map(({ tagIdsJson, subtasksJson, ...row }) => ({
+    ...row,
+    tagIds: JSON.parse(tagIdsJson) as string[],
+    subtasks: JSON.parse(subtasksJson) as TaskTemplateSubtask[]
+  }))
+}
+
+export function saveTaskTemplate(input: SaveTaskTemplateInput, id?: string): TaskTemplate {
+  const name = validateTemplateName(input?.name)
+  const content = validateTaskTemplateContent(input?.content)
+  const db = getDatabase()
+  const templateId = id ?? randomUUID()
+  if (id) validateUuid(id, 'modelo')
+  const current = id
+    ? (db.prepare('SELECT created_at AS createdAt FROM task_templates WHERE id=?').get(id) as
+        { createdAt: string } | undefined)
+    : undefined
+  if (id && !current) throw new Error('O modelo não foi encontrado.')
+  const now = new Date().toISOString()
+  try {
+    db.prepare(
+      `INSERT INTO task_templates
+       (id, name, title, description, priority, estimated_seconds, tag_ids_json, subtasks_json,
+        start_schedule_mode, start_day_offset, start_fixed_time, start_elapsed_minutes,
+        due_schedule_mode, due_day_offset, due_fixed_time, due_elapsed_minutes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name=excluded.name, title=excluded.title,
+       description=excluded.description, priority=excluded.priority,
+       estimated_seconds=excluded.estimated_seconds, tag_ids_json=excluded.tag_ids_json,
+       subtasks_json=excluded.subtasks_json,
+       start_schedule_mode=excluded.start_schedule_mode, start_day_offset=excluded.start_day_offset,
+       start_fixed_time=excluded.start_fixed_time, start_elapsed_minutes=excluded.start_elapsed_minutes,
+       due_schedule_mode=excluded.due_schedule_mode, due_day_offset=excluded.due_day_offset,
+       due_fixed_time=excluded.due_fixed_time, due_elapsed_minutes=excluded.due_elapsed_minutes,
+       updated_at=excluded.updated_at`
+    ).run(
+      templateId,
+      name,
+      content.title,
+      content.description,
+      content.priority,
+      content.estimatedSeconds,
+      JSON.stringify(content.tagIds),
+      JSON.stringify(content.subtasks),
+      content.startScheduleMode,
+      content.startDayOffset,
+      content.startFixedTime,
+      content.startElapsedMinutes,
+      content.dueScheduleMode,
+      content.dueDayOffset,
+      content.dueFixedTime,
+      content.dueElapsedMinutes,
+      current?.createdAt ?? now,
+      now
+    )
+  } catch (error) {
+    if (error instanceof Error && error.message.toLowerCase().includes('unique'))
+      throw new Error('Já existe um modelo com esse nome.', { cause: error })
+    throw error
+  }
+  return listTaskTemplates().find((item) => item.id === templateId)!
+}
+
+export function duplicateTaskTemplate(id: string): TaskTemplate {
+  validateUuid(id, 'modelo')
+  const original = listTaskTemplates().find((template) => template.id === id)
+  if (!original) throw new Error('O modelo não foi encontrado.')
+  const names = new Set(
+    listTaskTemplates().map((template) => template.name.toLocaleLowerCase('pt-BR'))
+  )
+  const base = `${original.name} (cópia)`.slice(0, 200)
+  let name = base
+  let suffix = 2
+  while (names.has(name.toLocaleLowerCase('pt-BR'))) {
+    const ending = ` ${suffix++}`
+    name = `${base.slice(0, 200 - ending.length)}${ending}`
+  }
+  return saveTaskTemplate({ name, content: taskTemplateContent(original) })
+}
+
+export function deleteTaskTemplate(id: string): boolean {
+  validateUuid(id, 'modelo')
+  return getDatabase().prepare('DELETE FROM task_templates WHERE id=?').run(id).changes > 0
+}
+
+export function createTasksFromTemplate(input: TaskTemplateContent): Task {
+  const content = validateTaskTemplateContent(input)
+  const db = getDatabase()
+  db.exec('BEGIN')
+  try {
+    const usedAt = new Date()
+    const root = createTask({
+      title: content.title,
+      description: content.description,
+      priority: content.priority,
+      startAt: templateDate(
+        content.startScheduleMode,
+        content.startDayOffset,
+        content.startFixedTime,
+        content.startElapsedMinutes,
+        usedAt
+      ),
+      dueAt: templateDate(
+        content.dueScheduleMode,
+        content.dueDayOffset,
+        content.dueFixedTime,
+        content.dueElapsedMinutes,
+        usedAt
+      )
+    })
+    db.prepare('UPDATE tasks SET estimated_seconds=? WHERE id=?').run(
+      content.estimatedSeconds,
+      root.id
+    )
+    replaceTaskTags(root.id, content.tagIds)
+    for (const subtask of content.subtasks) {
+      createTask({
+        title: subtask.title,
+        parentTaskId: root.id
+      })
+    }
+    db.exec('COMMIT')
+    return getTask(root.id)
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+function taskTemplateContent(template: TaskTemplate): TaskTemplateContent {
+  return {
+    title: template.title,
+    description: template.description,
+    estimatedSeconds: template.estimatedSeconds,
+    priority: template.priority,
+    tagIds: template.tagIds,
+    startScheduleMode: template.startScheduleMode,
+    startDayOffset: template.startDayOffset,
+    startFixedTime: template.startFixedTime,
+    startElapsedMinutes: template.startElapsedMinutes,
+    dueScheduleMode: template.dueScheduleMode,
+    dueDayOffset: template.dueDayOffset,
+    dueFixedTime: template.dueFixedTime,
+    dueElapsedMinutes: template.dueElapsedMinutes,
+    subtasks: template.subtasks
+  }
+}
+
+function validateTemplateName(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > 200)
+    throw new Error('O nome do modelo deve ter entre 1 e 200 caracteres.')
+  return value.trim()
+}
+
+export function validateTaskTemplateContent(
+  value: unknown,
+  requireExistingTags = true
+): TaskTemplateContent {
+  if (!value || typeof value !== 'object') throw new Error('O conteúdo do modelo é inválido.')
+  const data = value as Partial<TaskTemplateContent>
+  if (!Array.isArray(data.subtasks) || data.subtasks.length > 500)
+    throw new Error('A estrutura de subtarefas do modelo é inválida.')
+  const readNode = (node: unknown): TaskTemplateSubtask => {
+    if (!node || typeof node !== 'object') throw new Error('Uma subtarefa do modelo é inválida.')
+    const item = node as Partial<TaskTemplateSubtask>
+    return { title: validateTaskTitle(item.title) }
+  }
+  return {
+    title: validateTaskTitle(data.title),
+    description: data.description === undefined ? '' : validateDescription(data.description),
+    estimatedSeconds:
+      data.estimatedSeconds === undefined ? null : validateEstimatedSeconds(data.estimatedSeconds),
+    priority: data.priority === undefined ? null : validatePriority(data.priority),
+    tagIds:
+      data.tagIds === undefined
+        ? []
+        : requireExistingTags
+          ? validateTagIds(data.tagIds)
+          : validateTemplateTagIds(data.tagIds),
+    startScheduleMode: validateTemplateScheduleMode(data.startScheduleMode),
+    startDayOffset: validateTemplateDayOffset(data.startDayOffset),
+    startFixedTime: validateTemplateTime(data.startFixedTime),
+    startElapsedMinutes: validateTemplateElapsedMinutes(data.startElapsedMinutes),
+    dueScheduleMode: validateTemplateScheduleMode(data.dueScheduleMode),
+    dueDayOffset: validateTemplateDayOffset(data.dueDayOffset),
+    dueFixedTime: validateTemplateTime(data.dueFixedTime),
+    dueElapsedMinutes: validateTemplateElapsedMinutes(data.dueElapsedMinutes),
+    subtasks: data.subtasks.map(readNode)
+  }
+}
+
+function validateTemplateScheduleMode(value: unknown): 'fixed' | 'after' | null {
+  if (value === undefined || value === null) return null
+  if (value !== 'fixed' && value !== 'after') throw new Error('Invalid template date mode.')
+  return value
+}
+
+function validateTemplateDayOffset(value: unknown): number | null {
+  if (value === undefined || value === null) return null
+  if (!Number.isSafeInteger(value) || (value as number) < 0 || (value as number) > 36500)
+    throw new Error('Invalid template day offset.')
+  return value as number
+}
+
+function validateTemplateTime(value: unknown): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
+    throw new Error('Invalid template fixed time.')
+  return value
+}
+
+function validateTemplateElapsedMinutes(value: unknown): number | null {
+  if (value === undefined || value === null) return null
+  if (!Number.isSafeInteger(value) || (value as number) < 0 || (value as number) >= 1440)
+    throw new Error('Invalid template elapsed time.')
+  return value as number
+}
+
+function templateDate(
+  mode: 'fixed' | 'after' | null,
+  dayOffset: number | null,
+  fixedTime: string | null,
+  elapsedMinutes: number | null,
+  usedAt: Date
+): string | null {
+  if (mode === null || dayOffset === null) return null
+  const date = new Date(usedAt)
+  if (mode === 'after') {
+    return new Date(
+      date.getTime() + dayOffset * 86_400_000 + (elapsedMinutes ?? 0) * 60_000
+    ).toISOString()
+  }
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + dayOffset)
+  const [hours, minutes] = (fixedTime ?? '09:00').split(':').map(Number)
+  date.setHours(hours, minutes, 0, 0)
+  return date.toISOString()
+}
+function validateTemplateTagIds(value: unknown): string[] {
+  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string'))
+    throw new Error('A seleção de tags do modelo é inválida.')
+  const ids = [...new Set(value as string[])]
+  if (MAX_TAGS_PER_TASK > 0 && ids.length > MAX_TAGS_PER_TASK)
+    throw new Error(`Uma tarefa pode ter no máximo ${MAX_TAGS_PER_TASK} tags.`)
+  ids.forEach((id) => validateUuid(id, 'tag'))
+  return ids
+}
+
 export function listTags(): Tag[] {
   return getDatabase()
     .prepare('SELECT id, name, color FROM tags ORDER BY name COLLATE NOCASE')
@@ -416,7 +764,39 @@ export function saveTag(input: TagInput, id?: string): Tag[] {
 
 export function deleteTag(id: string): Tag[] {
   validateUuid(id, 'tag')
-  getDatabase().prepare('DELETE FROM tags WHERE id=?').run(id)
+  const db = getDatabase()
+  db.exec('BEGIN')
+  try {
+    db.prepare('DELETE FROM tags WHERE id=?').run(id)
+    const templates = db
+      .prepare(
+        'SELECT id, tag_ids_json AS tagIdsJson, subtasks_json AS subtasksJson FROM task_templates'
+      )
+      .all() as {
+      id: string
+      tagIdsJson: string
+      subtasksJson: string
+    }[]
+    const update = db.prepare(
+      'UPDATE task_templates SET tag_ids_json=?, subtasks_json=?, updated_at=? WHERE id=?'
+    )
+    for (const template of templates) {
+      const tagIds = (JSON.parse(template.tagIdsJson) as string[]).filter((tagId) => tagId !== id)
+      const subtasks = (JSON.parse(template.subtasksJson) as TaskTemplateSubtask[]).map((item) => ({
+        title: item.title
+      }))
+      update.run(
+        JSON.stringify(tagIds),
+        JSON.stringify(subtasks),
+        new Date().toISOString(),
+        template.id
+      )
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   return listTags()
 }
 
@@ -841,13 +1221,13 @@ function getTask(id: string): Task {
     )
     .get(id) as Task | undefined
   if (!task) throw new Error('A tarefa não foi encontrada.')
-  const base = ({
+  const base = {
     ...task,
     completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete),
     tags: readTaskTags(id),
     subtasks: [],
     subtaskProgress: { completed: 0, total: 0 }
-  }) as Task
+  } as Task
   const isSubtask = Boolean(
     (
       getDatabase().prepare('SELECT parent_task_id FROM tasks WHERE id=?').get(id) as {

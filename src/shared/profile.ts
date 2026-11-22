@@ -11,5 +11,6 @@ export interface BackupPreview {
   tags: number
   statuses: number
   sessions: number
+  templates: number
   exportedAt: string
 }

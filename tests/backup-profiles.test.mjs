@@ -83,11 +83,23 @@ test('backup restores all entities, preferences and history, with recovery and n
     startedAt: '2026-01-01T10:00:00.000Z',
     endedAt: '2026-01-01T11:00:00.000Z'
   })
+  db.saveTaskTemplate({
+    name: 'Backup template',
+    content: {
+      title: 'Template task',
+      description: 'Reusable',
+      estimatedSeconds: 3600,
+      priority: 'Normal',
+      tagIds: [tag.id],
+      subtasks: [{ title: 'Template child' }]
+    }
+  })
   db.writeSetting(prefs.PREFERENCES_KEY, prefs.DEFAULT_PREFERENCES)
   const content = backup.exportBackup()
   const expected = JSON.parse(content).data
   db.createTask({ title: 'Created after backup' })
   const preview = backup.inspectBackup(content)
+  assert.equal(preview.templates, 1)
   const recovery = backup.restoreBackup(preview.token)
   assert.equal(
     JSON.parse(readFileSync(recovery, 'utf8')).data.tasks.length,
@@ -101,6 +113,16 @@ test('backup restores all entities, preferences and history, with recovery and n
   )
   assert.equal(db.listTimeSessions(task.id).length, expected.time_entries.length)
   assert.throws(() => backup.restoreBackup(preview.token))
+})
+
+test('legacy backups without templates remain restorable', () => {
+  const value = JSON.parse(backup.exportBackup())
+  delete value.data.task_templates
+  const legacyContent = sign(value)
+  const preview = backup.inspectBackup(legacyContent)
+  assert.equal(preview.templates, 0)
+  backup.restoreBackup(preview.token)
+  assert.equal(db.listTaskTemplates().length, 0)
 })
 
 test('invalid, tampered, duplicate and orphaned backups are rejected without changing data', () => {

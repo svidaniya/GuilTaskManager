@@ -7,9 +7,10 @@ import {
   CirclePlus,
   Columns3,
   ListTodo,
+  PanelsTopLeft,
   Table2
 } from 'lucide-react'
-import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
+import type { SaveTaskTemplateInput, Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { Button, Input, SelectPicker } from '../../components/ui'
 import { playUiSound } from '../../components/uiSounds'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
@@ -27,6 +28,7 @@ import {
 } from './organizeTasks'
 import { TaskTable } from './TaskTable'
 import { usePreferences } from '../settings/preferencesContext'
+import { TaskTemplatesDialog } from './TaskTemplatesDialog'
 
 export function TaskWorkspace({
   onOpenAppearance,
@@ -39,11 +41,13 @@ export function TaskWorkspace({
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
   const [tasks, setTasks] = useState<Task[]>([])
-  const [activeView, setActiveView] = useState(view)
+  const [localView, setLocalView] = useState(view)
+  const activeView = onViewChange ? view : localView
   const [isLoading, setIsLoading] = useState(true)
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [showTemplates, setShowTemplates] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
   const [currentTime, setCurrentTime] = useState(0)
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
@@ -70,10 +74,6 @@ export function TaskWorkspace({
     filters.trackedMin.trim() ||
     filters.trackedMax.trim()
   )
-
-  useEffect(() => {
-    setActiveView(view)
-  }, [view])
 
   useEffect(() => {
     window.api.statuses
@@ -226,6 +226,9 @@ export function TaskWorkspace({
           </p>
         </div>
         <div className="task-heading-actions">
+          <Button variant="outline" type="button" onClick={() => setShowTemplates(true)}>
+            <PanelsTopLeft size={14} /> Modelos
+          </Button>
           <div className="task-view-selector" role="group" aria-label="Visualização das tarefas">
             {[
               { id: 'list' as const, label: 'Lista', icon: ListTodo },
@@ -241,7 +244,7 @@ export function TaskWorkspace({
                 aria-pressed={activeView === id}
                 title={label}
                 onClick={() => {
-                  setActiveView(id)
+                  if (!onViewChange) setLocalView(id)
                   onViewChange?.(id)
                 }}
               >
@@ -483,6 +486,21 @@ export function TaskWorkspace({
             )
             if (saved) setSelectedTask(null)
             return saved
+          }}
+          onSaveAsTemplate={async (input: SaveTaskTemplateInput) => {
+            await window.api.templates.save(input)
+          }}
+        />
+      )}
+      {showTemplates && (
+        <TaskTemplatesDialog
+          tags={tags}
+          onClose={() => setShowTemplates(false)}
+          onCreated={(task) => {
+            setTasks((current) => [...current, task])
+            setShowTemplates(false)
+            setError('')
+            playUiSound('newTask')
           }}
         />
       )}

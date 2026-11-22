@@ -78,7 +78,7 @@ export function BackupSettings(): React.JSX.Element {
           <p className="setting-description">
             Backup de {new Date(preview.exportedAt).toLocaleString('pt-BR')}: {preview.tasks}{' '}
             tarefas, {preview.tags} tags, {preview.statuses} status e {preview.sessions} sessões de
-            tempo.
+            tempo e {preview.templates} modelos.
           </p>
           <p>
             Todos os dados e preferências deste perfil serão substituídos pelos do arquivo.

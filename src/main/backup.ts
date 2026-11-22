@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { getDatabase } from './database'
+import { getDatabase, validateTaskTemplateContent } from './database'
 import { requireProfile } from './profiles'
 import { PREFERENCES_KEY, validatePreferences } from '../shared/preferences'
 import { MAX_TAGS, MAX_TAGS_PER_TASK, MAX_TASK_STATUSES } from '../shared/config'
@@ -16,8 +16,10 @@ const tables = [
   'task_tags',
   'time_entries',
   'time_adjustments',
-  'app_settings'
+  'app_settings',
+  'task_templates'
 ] as const
+const legacyTables = tables.filter((table) => table !== 'task_templates')
 type Rows = Record<(typeof tables)[number], Record<string, SQLInputValue>[]>
 interface Backup {
   format: 'guil-backup'
@@ -94,17 +96,59 @@ function insertRows(db: DatabaseSync, data: Rows): void {
 
 function validateBackup(value: unknown): Backup {
   const backup = value as Backup
+  const dataTables = backup?.data ? Object.keys(backup.data).sort().join() : ''
+  const legacyBackup = dataTables === [...legacyTables].sort().join()
   if (
     !backup ||
     backup.format !== 'guil-backup' ||
     backup.version !== 1 ||
     !backup.data ||
-    Object.keys(backup.data).sort().join() !== [...tables].sort().join() ||
+    (dataTables !== [...tables].sort().join() && !legacyBackup) ||
     typeof backup.exportedAt !== 'string' ||
     !Number.isFinite(Date.parse(backup.exportedAt)) ||
     backup.checksum !== digest(backup.data)
   )
     throw new Error('Arquivo inválido, versão incompatível ou integridade comprometida.')
+  if (legacyBackup) backup.data.task_templates = []
+  for (const row of backup.data.task_templates) {
+    for (const column of ['start_offset_days', 'start_time', 'due_offset_days', 'due_time']) {
+      if (!Object.hasOwn(row, column)) row[column] = null
+    }
+    if (!Object.hasOwn(row, 'start_offset_minutes')) {
+      row.start_offset_minutes =
+        row.start_offset_days === null ? null : Number(row.start_offset_days ?? 0) * 1440
+    }
+    if (!Object.hasOwn(row, 'due_offset_minutes')) {
+      row.due_offset_minutes =
+        row.due_offset_days === null ? null : Number(row.due_offset_days ?? 0) * 1440
+    }
+    if (!Object.hasOwn(row, 'start_schedule_mode')) {
+      const legacyFixed = row.start_offset_days != null && row.start_time != null
+      const legacyMinutes =
+        row.start_offset_minutes == null ? null : Number(row.start_offset_minutes)
+      row.start_schedule_mode = legacyFixed ? 'fixed' : legacyMinutes === null ? null : 'after'
+      row.start_day_offset = legacyFixed
+        ? row.start_offset_days
+        : legacyMinutes === null
+          ? null
+          : Math.floor(legacyMinutes / 1440)
+      row.start_fixed_time = legacyFixed ? row.start_time : null
+      row.start_elapsed_minutes =
+        legacyFixed || legacyMinutes === null ? null : legacyMinutes % 1440
+    }
+    if (!Object.hasOwn(row, 'due_schedule_mode')) {
+      const legacyFixed = row.due_offset_days != null && row.due_time != null
+      const legacyMinutes = row.due_offset_minutes == null ? null : Number(row.due_offset_minutes)
+      row.due_schedule_mode = legacyFixed ? 'fixed' : legacyMinutes === null ? null : 'after'
+      row.due_day_offset = legacyFixed
+        ? row.due_offset_days
+        : legacyMinutes === null
+          ? null
+          : Math.floor(legacyMinutes / 1440)
+      row.due_fixed_time = legacyFixed ? row.due_time : null
+      row.due_elapsed_minutes = legacyFixed || legacyMinutes === null ? null : legacyMinutes % 1440
+    }
+  }
   const stage = new DatabaseSync(':memory:')
   try {
     stage.exec('PRAGMA foreign_keys = ON')
@@ -118,6 +162,28 @@ function validateBackup(value: unknown): Backup {
     insertRows(stage, backup.data)
     if (stage.prepare('PRAGMA foreign_key_check').all().length)
       throw new Error('Referências ausentes no backup.')
+    for (const row of backup.data.task_templates) {
+      const content = validateTaskTemplateContent(
+        {
+          title: row.title,
+          description: row.description,
+          priority: row.priority,
+          estimatedSeconds: row.estimated_seconds,
+          tagIds: JSON.parse(String(row.tag_ids_json)),
+          startScheduleMode: row.start_schedule_mode,
+          startDayOffset: row.start_day_offset,
+          startFixedTime: row.start_fixed_time,
+          startElapsedMinutes: row.start_elapsed_minutes,
+          dueScheduleMode: row.due_schedule_mode,
+          dueDayOffset: row.due_day_offset,
+          dueFixedTime: row.due_fixed_time,
+          dueElapsedMinutes: row.due_elapsed_minutes,
+          subtasks: JSON.parse(String(row.subtasks_json))
+        },
+        false
+      )
+      row.subtasks_json = JSON.stringify(content.subtasks)
+    }
     const invalid = (sql: string): boolean => !!stage.prepare(sql).get()
     if (
       invalid(
@@ -139,8 +205,23 @@ function validateBackup(value: unknown): Backup {
       )
     )
       throw new Error('Tarefas ou status inconsistentes no backup.')
+    if (
+      invalid(
+        `SELECT 1 FROM task_templates t WHERE length(trim(t.name)) = 0 OR length(t.name) > 200 OR length(trim(t.title)) = 0 OR length(t.title) > 500 OR length(t.description) > 10000 OR NOT json_valid(t.tag_ids_json) OR json_type(t.tag_ids_json) != 'array' OR NOT json_valid(t.subtasks_json) OR json_type(t.subtasks_json) != 'array'`
+      ) ||
+      invalid(
+        `SELECT 1 FROM task_templates t, json_each(t.tag_ids_json) tag WHERE tag.value NOT IN (SELECT id FROM tags)`
+      )
+    )
+      throw new Error('Modelos inconsistentes no backup.')
     const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
-    for (const table of ['tasks', 'tags', 'time_entries', 'time_adjustments'] as const) {
+    for (const table of [
+      'tasks',
+      'tags',
+      'time_entries',
+      'time_adjustments',
+      'task_templates'
+    ] as const) {
       if (backup.data[table].some((row) => !uuid.test(String(row.id))))
         throw new Error('Identificador inválido no backup.')
     }
@@ -158,7 +239,13 @@ function validateBackup(value: unknown): Backup {
         names.add(name)
       }
     }
-    for (const table of ['tasks', 'time_entries', 'time_adjustments', 'app_settings'] as const) {
+    for (const table of [
+      'tasks',
+      'time_entries',
+      'time_adjustments',
+      'app_settings',
+      'task_templates'
+    ] as const) {
       for (const row of backup.data[table]) {
         for (const [key, val] of Object.entries(row)) {
           if (
@@ -211,6 +298,7 @@ export function inspectBackup(content: string): BackupPreview {
     tags: backup.data.tags.length,
     statuses: backup.data.task_statuses.length,
     sessions: backup.data.time_entries.length,
+    templates: backup.data.task_templates.length,
     exportedAt: backup.exportedAt
   }
 }

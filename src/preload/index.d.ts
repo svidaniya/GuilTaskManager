@@ -9,7 +9,10 @@ import type {
   TagInput,
   TimeTrackerState,
   TimeSession,
-  TimeSessionInput
+  TimeSessionInput,
+  TaskTemplate,
+  SaveTaskTemplateInput,
+  TaskTemplateContent
 } from '../shared/task'
 
 import type { Profile, BackupPreview } from '../shared/profile'
@@ -65,6 +68,13 @@ declare global {
         reopen: (id: string) => Promise<Task>
         cancel: (id: string) => Promise<Task>
         delete: (id: string) => Promise<boolean>
+      }
+      templates: {
+        list: () => Promise<TaskTemplate[]>
+        save: (input: SaveTaskTemplateInput, id?: string) => Promise<TaskTemplate>
+        duplicate: (id: string) => Promise<TaskTemplate>
+        delete: (id: string) => Promise<boolean>
+        createTask: (content: TaskTemplateContent) => Promise<Task>
       }
       tracker: {
         get: () => Promise<TimeTrackerState>

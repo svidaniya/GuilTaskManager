@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  BookmarkPlus,
   Flag,
   Pencil,
   Plus,
@@ -12,6 +13,7 @@ import {
   X
 } from 'lucide-react'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Modal } from '../../components/Modal'
 import { playUiSound } from '../../components/uiSounds'
 import type {
   Task,
@@ -19,7 +21,8 @@ import type {
   Tag,
   TimeSession,
   TimeTrackerState,
-  UpdateTaskInput
+  UpdateTaskInput,
+  SaveTaskTemplateInput
 } from '../../../../shared/task'
 import {
   AdaptivePopover,
@@ -44,7 +47,6 @@ import { TimeTrackerControl } from './TimeTrackerControl'
 
 const TIME_SESSION_PAGE_SIZE = 8
 
-
 export function TaskDetailsDialog({
   task,
   tags,
@@ -53,6 +55,7 @@ export function TaskDetailsDialog({
   onRefresh,
   onClose,
   onSave,
+  onSaveAsTemplate,
   trackerActive,
   trackerStartedAt,
   trackedSeconds,
@@ -70,6 +73,7 @@ export function TaskDetailsDialog({
   onRefresh: () => Promise<void>
   onClose: () => void
   onSave: (input: UpdateTaskInput) => Promise<boolean>
+  onSaveAsTemplate: (input: SaveTaskTemplateInput) => Promise<void>
   trackerActive: boolean
   trackerStartedAt: string | null
   trackedSeconds: number
@@ -87,6 +91,11 @@ export function TaskDetailsDialog({
   }
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(() => normalizeTaskDescription(task.description))
+  const [showTemplateSave, setShowTemplateSave] = useState(false)
+  const [templateName, setTemplateName] = useState(task.title)
+  const [templateSaveBusy, setTemplateSaveBusy] = useState(false)
+  const [templateSaveError, setTemplateSaveError] = useState('')
+  const [templateSaved, setTemplateSaved] = useState(false)
   const [startAt, setStartAt] = useState(toLocalDateTime(task.startAt))
   const [dueAt, setDueAt] = useState(toLocalDateTime(task.dueAt))
   const [estimate, setEstimate] = useState(formatEstimate(task.estimatedSeconds))
@@ -266,6 +275,40 @@ export function TaskDetailsDialog({
     }
   }
 
+  async function saveAsTemplate(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    setTemplateSaveBusy(true)
+    setTemplateSaveError('')
+    try {
+      await onSaveAsTemplate({
+        name: templateName,
+        content: {
+          title,
+          description,
+          estimatedSeconds: parseDuration(estimate),
+          priority,
+          tagIds: selectedTagIds,
+          startScheduleMode: null,
+          startDayOffset: null,
+          startFixedTime: null,
+          startElapsedMinutes: null,
+          dueScheduleMode: null,
+          dueDayOffset: null,
+          dueFixedTime: null,
+          dueElapsedMinutes: null,
+          subtasks: task.subtasks.map((subtask) => ({ title: subtask.title }))
+        }
+      })
+      setTemplateSaved(true)
+    } catch (cause) {
+      setTemplateSaveError(
+        cause instanceof Error ? cause.message : 'Não foi possível salvar o modelo.'
+      )
+    } finally {
+      setTemplateSaveBusy(false)
+    }
+  }
+
   async function addSubtask(): Promise<void> {
     if (!newSubtaskTitle.trim()) return
     setSubtaskBusy(true)
@@ -317,14 +360,30 @@ export function TaskDetailsDialog({
             <p className="eyebrow">DETALHES DA TAREFA</p>
             <h2 id="task-dialog-title">Editar tarefa</h2>
           </div>
-          <button
-            className="task-icon-action"
-            type="button"
-            aria-label="Fechar detalhes"
-            onClick={onClose}
-          >
-            <X size={17} />
-          </button>
+          <div className="task-dialog-header-actions">
+            <Button
+              variant="ghost"
+              type="button"
+              aria-label="Salvar tarefa como modelo"
+              title="Salvar como modelo"
+              onClick={() => {
+                setTemplateName(title)
+                setTemplateSaveError('')
+                setTemplateSaved(false)
+                setShowTemplateSave(true)
+              }}
+            >
+              <BookmarkPlus size={16} />
+            </Button>
+            <button
+              className="task-icon-action"
+              type="button"
+              aria-label="Fechar detalhes"
+              onClick={onClose}
+            >
+              <X size={17} />
+            </button>
+          </div>
         </header>
         <form className="task-details-form" onSubmit={submit}>
           <ContentSection
@@ -348,7 +407,12 @@ export function TaskDetailsDialog({
               <MarkdownDescription value={description} onChange={setDescription} />
             </div>
           </ContentSection>
-          <ContentSection collapsible defaultCollapsed title="Data e tempo" className="form-field full-field task-form-section">
+          <ContentSection
+            collapsible
+            defaultCollapsed
+            title="Data e tempo"
+            className="form-field full-field task-form-section"
+          >
             <div className="task-date-fields">
               <DateTimeField
                 label="Data e hora de início"
@@ -389,7 +453,12 @@ export function TaskDetailsDialog({
               </fieldset>
             </div>
           </ContentSection>
-          <ContentSection collapsible defaultCollapsed title="Marcadores" className="form-field full-field task-form-section">
+          <ContentSection
+            collapsible
+            defaultCollapsed
+            title="Marcadores"
+            className="form-field full-field task-form-section"
+          >
             <div className="task-marker-fields">
               <label className="form-field priority-field">
                 <span>
@@ -683,8 +752,12 @@ export function TaskDetailsDialog({
                   </div>
                   {visibleSessions.map((session) => (
                     <div className="time-session-row" key={session.id}>
-                      <time dateTime={session.startedAt}>{formatDateTime(session.startedAt, humanDateOptions)}</time>
-                      <time dateTime={session.endedAt}>{formatDateTime(session.endedAt, humanDateOptions)}</time>
+                      <time dateTime={session.startedAt}>
+                        {formatDateTime(session.startedAt, humanDateOptions)}
+                      </time>
+                      <time dateTime={session.endedAt}>
+                        {formatDateTime(session.endedAt, humanDateOptions)}
+                      </time>
                       <strong>{formatEstimate(session.durationSeconds)}</strong>
                       <span className="time-session-actions">
                         <Button
@@ -782,7 +855,66 @@ export function TaskDetailsDialog({
             void removeSession(session)
           }}
         />
-      )}    </div>
+      )}
+      {showTemplateSave && (
+        <Modal
+          title="Salvar como modelo"
+          onClose={() => setShowTemplateSave(false)}
+          busy={templateSaveBusy}
+        >
+          {templateSaved ? (
+            <div className="task-template-save-form">
+              <p className="setting-feedback success" role="status">
+                Modelo “{templateName}” salvo.
+              </p>
+              <div className="task-template-footer">
+                <Button variant="primary" type="button" onClick={() => setShowTemplateSave(false)}>
+                  Fechar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <form
+              className="task-template-save-form"
+              onSubmit={(event) => void saveAsTemplate(event)}
+            >
+              <label className="form-field">
+                <span>Nome do modelo</span>
+                <Input
+                  autoFocus
+                  required
+                  maxLength={200}
+                  value={templateName}
+                  onChange={(event) => setTemplateName(event.target.value)}
+                />
+              </label>
+              <p className="setting-description">
+                O modelo vai guardar o título, a descrição, a prioridade, as tags, a estimativa e as
+                subtarefas desta tarefa.
+              </p>
+              {templateSaveError && (
+                <p className="task-error" role="alert">
+                  {templateSaveError}
+                </p>
+              )}
+              <div className="task-template-footer">
+                <Button
+                  variant="secondary"
+                  type="button"
+                  disabled={templateSaveBusy}
+                  onClick={() => setShowTemplateSave(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button variant="primary" type="submit" disabled={templateSaveBusy}>
+                  {templateSaveBusy ? 'Salvando...' : 'Salvar modelo'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      )}
+    </div>
   )
 }
 
@@ -801,7 +933,11 @@ export function PriorityPicker({
   const priorityLabel = usePriorityLabel()
   const selectedLabel = priorityLabel(priority)
   return (
-    <details ref={pickerRef} className="priority-picker" onToggle={() => setOpen(pickerRef.current?.open ?? false)}>
+    <details
+      ref={pickerRef}
+      className="priority-picker"
+      onToggle={() => setOpen(pickerRef.current?.open ?? false)}
+    >
       <summary
         ref={triggerRef}
         className={`priority-picker-trigger ${priority ? `priority-${priority.toLowerCase()}` : 'priority-none'}`}
@@ -810,28 +946,37 @@ export function PriorityPicker({
         <span>{selectedLabel}</span>
         <ChevronDown size={13} />
       </summary>
-      {open && <AdaptivePopover anchorRef={triggerRef} containerRef={menuRef} onDismiss={() => { setOpen(false); pickerRef.current?.removeAttribute('open') }}>
-      <div className="priority-menu" role="menu">
-        {priorities.map((item) => (
-          <button
-            key={item ?? 'none'}
-            className={`priority-menu-item ${item ? `priority-${item.toLowerCase()}` : 'priority-none'}${item === priority ? ' selected' : ''}`}
-            type="button"
-            role="menuitemradio"
-            aria-checked={item === priority}
-            onClick={() => {
-              onChange(item)
-              setOpen(false)
-              pickerRef.current?.removeAttribute('open')
-            }}
-          >
-            <Flag size={14} fill={item ? 'currentColor' : 'none'} />
-            <span>{priorityLabel(item)}</span>
-            {item === priority && <Check size={14} />}
-          </button>
-        ))}
-      </div>
-      </AdaptivePopover>}
+      {open && (
+        <AdaptivePopover
+          anchorRef={triggerRef}
+          containerRef={menuRef}
+          onDismiss={() => {
+            setOpen(false)
+            pickerRef.current?.removeAttribute('open')
+          }}
+        >
+          <div className="priority-menu" role="menu">
+            {priorities.map((item) => (
+              <button
+                key={item ?? 'none'}
+                className={`priority-menu-item ${item ? `priority-${item.toLowerCase()}` : 'priority-none'}${item === priority ? ' selected' : ''}`}
+                type="button"
+                role="menuitemradio"
+                aria-checked={item === priority}
+                onClick={() => {
+                  onChange(item)
+                  setOpen(false)
+                  pickerRef.current?.removeAttribute('open')
+                }}
+              >
+                <Flag size={14} fill={item ? 'currentColor' : 'none'} />
+                <span>{priorityLabel(item)}</span>
+                {item === priority && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+        </AdaptivePopover>
+      )}
     </details>
   )
 }

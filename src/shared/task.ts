@@ -90,3 +90,36 @@ export interface TimeSessionInput {
   startedAt: string
   endedAt: string
 }
+
+export interface TaskTemplateSubtask {
+  title: string
+}
+
+export interface TaskTemplateContent {
+  title: string
+  description: string
+  estimatedSeconds: number | null
+  priority: TaskPriority | null
+  tagIds: string[]
+  startScheduleMode: 'fixed' | 'after' | null
+  startDayOffset: number | null
+  startFixedTime: string | null
+  startElapsedMinutes: number | null
+  dueScheduleMode: 'fixed' | 'after' | null
+  dueDayOffset: number | null
+  dueFixedTime: string | null
+  dueElapsedMinutes: number | null
+  subtasks: TaskTemplateSubtask[]
+}
+
+export interface TaskTemplate extends TaskTemplateContent {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SaveTaskTemplateInput {
+  name: string
+  content: TaskTemplateContent
+}
