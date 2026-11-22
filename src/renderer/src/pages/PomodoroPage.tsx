@@ -14,7 +14,6 @@ import {
   type PomodoroPhase,
   type PomodoroState
 } from '../../../shared/pomodoro'
-import type { Task } from '../../../shared/task'
 import { Button, ContentSection, NumberInput, SelectPicker } from '../components/ui'
 import { notify } from '../services/notifications'
 
@@ -85,17 +84,10 @@ export function PomodoroPage({
             .map(({ name }) => name)
         )
         const options: { value: string; label: string }[] = []
-        function collect(items: Task[], parent?: string): void {
-          for (const task of items) {
-            if (!terminalStatuses.has(task.status))
-              options.push({
-                value: task.id,
-                label: parent ? `${task.title} · ${parent}` : task.title
-              })
-            collect(task.subtasks, task.title)
-          }
+        for (const task of tasks) {
+          if (terminalStatuses.has(task.status)) continue
+          options.push({ value: task.id, label: task.title })
         }
-        collect(tasks)
         setTaskOptions(options)
         setTaskLoadError('')
       })
