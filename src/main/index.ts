@@ -38,6 +38,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import type { CreateTaskInput, TaskStatus, UpdateTaskInput } from '../shared/task'
 import {
   cancelTask,
+  endRecurrence,
   closeDatabase,
   completeTask,
   createTask,
@@ -235,6 +236,9 @@ function registerTaskHandlers(): void {
   )
   ipcMain.handle('tasks:cancel', (_event, id: unknown) =>
     handleStorageOperation(() => cancelTask(id as string))
+  )
+  ipcMain.handle('tasks:end-recurrence', (_event, id: unknown) =>
+    handleStorageOperation(() => endRecurrence(id as string))
   )
   ipcMain.handle('tasks:delete', (_event, id: unknown) =>
     handleStorageOperation(() => deleteTask(id as string))

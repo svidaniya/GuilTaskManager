@@ -5,6 +5,7 @@ import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/
 import { Button, DateTimePicker, SelectPicker } from '../../components/ui'
 import { StatusPicker } from './TaskRow'
 import { formatDateTime, formatEstimate, toIsoDateTime, toLocalDateTime } from './taskUtils'
+import { RecurringTaskMark } from './RecurringTaskMark'
 
 type GanttScale = 'day' | 'week' | 'month'
 type Tick = { start: Date; end: Date; label: string; detail: string; width: number }
@@ -194,6 +195,7 @@ export function GanttBoard({
             >
               {task.title}
             </button>
+            {task.recurrenceSeriesId && <RecurringTaskMark />}
             <button
               className="gantt-task-open"
               type="button"

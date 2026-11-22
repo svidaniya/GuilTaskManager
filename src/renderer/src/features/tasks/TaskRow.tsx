@@ -15,6 +15,7 @@ import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/
 import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { TimeTrackerControl } from './TimeTrackerControl'
+import { RecurringTaskMark } from './RecurringTaskMark'
 
 export function TaskRow({
   task,
@@ -65,7 +66,7 @@ export function TaskRow({
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
         <div className="task-row-copy">
-          <span className="task-title">{task.title}</span>
+          <span className="task-title"><span className="task-title-text">{task.title}</span>{task.recurrenceSeriesId && <RecurringTaskMark />}</span>
           <div className="task-row-subtitle">
             {task.startAt && (
               <span className="task-meta-item">

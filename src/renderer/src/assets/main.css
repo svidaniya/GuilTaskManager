@@ -1546,7 +1546,9 @@ button:focus-visible {
   overflow: hidden;
 }
 .task-table-title {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   max-width: 100%;
   overflow: hidden;
   padding: 2px 0;
@@ -2085,6 +2087,7 @@ button:focus-visible {
   gap: 3px;
 }
 .gantt-task-select {
+  flex: 1 1 auto;
   overflow: hidden;
   min-width: 0;
   padding: 0;
@@ -2697,11 +2700,27 @@ button:focus-visible {
   gap: 5px 10px;
 }
 .task-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
   overflow: hidden;
   color: var(--foreground);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.task-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recurring-task-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--subtle);
+  opacity: 0.85;
 }
 .task-status-label {
   color: var(--muted);

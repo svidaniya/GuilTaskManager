@@ -63,6 +63,7 @@ declare global {
         complete: (id: string) => Promise<Task>
         reopen: (id: string) => Promise<Task>
         cancel: (id: string) => Promise<Task>
+        endRecurrence: (id: string) => Promise<Task>
         delete: (id: string) => Promise<boolean>
       }
       tracker: {

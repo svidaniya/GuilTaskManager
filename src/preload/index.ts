@@ -81,6 +81,7 @@ const api = {
     complete: (id: string): Promise<Task> => invokeStorage('tasks:complete', id),
     reopen: (id: string): Promise<Task> => invokeStorage('tasks:reopen', id),
     cancel: (id: string): Promise<Task> => invokeStorage('tasks:cancel', id),
+    endRecurrence: (id: string): Promise<Task> => invokeStorage('tasks:end-recurrence', id),
     delete: (id: string): Promise<boolean> => invokeStorage('tasks:delete', id)
   },
   tracker: {

@@ -33,6 +33,16 @@ export const taskPriorities = ['Urgente', 'Alta', 'Normal', 'Baixa'] as const
 
 export type TaskPriority = (typeof taskPriorities)[number]
 
+export type RecurrenceFrequency = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'interval'
+export interface RecurrenceRule {
+  frequency: RecurrenceFrequency
+  interval: number
+  weekdays: number[]
+  dayOfMonth?: number | null
+  endDate: string | null
+  active: boolean
+}
+
 export interface Task {
   id: string
   title: string
@@ -47,6 +57,8 @@ export interface Task {
   estimatedSeconds: number | null
   priority: TaskPriority | null
   completeWhenSubtasksComplete: boolean
+  recurrence: RecurrenceRule | null
+  recurrenceSeriesId: string | null
   tags: Tag[]
   subtasks: Task[]
   subtaskProgress: { completed: number; total: number }
@@ -59,6 +71,7 @@ export interface CreateTaskInput {
   startAt?: string | null
   dueAt?: string | null
   priority?: TaskPriority | null
+  recurrence?: RecurrenceRule | null
 }
 
 export interface UpdateTaskInput {
@@ -71,6 +84,8 @@ export interface UpdateTaskInput {
   priority?: TaskPriority | null
   tagIds?: string[]
   completeWhenSubtasksComplete?: boolean
+  recurrence?: RecurrenceRule | null
+  recurrenceScope?: 'occurrence' | 'future'
 }
 
 export interface TimeTrackerState {
