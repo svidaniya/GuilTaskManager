@@ -13,10 +13,15 @@ const module = { exports: {} }
 runInNewContext(code, { module, exports: module.exports })
 const {
   completePomodoroPhase,
+  clearGeneralPomodoroCycles,
+  DEFAULT_LONG_BREAK_AFTER_CYCLES,
   DEFAULT_POMODORO_DURATIONS,
   DEFAULT_POMODORO_STATE,
+  getNextPomodoroBreakPhase,
+  getCompletedPomodoroCycles,
   getPomodoroDurationSeconds,
   getPomodoroRemainingSeconds,
+  skipPomodoroBreak,
   validatePomodoroState
 } = module.exports
 
@@ -27,15 +32,22 @@ test('Pomodoro timer derives remaining time from its deadline and never goes neg
   assert.equal(getPomodoroRemainingSeconds(DEFAULT_POMODORO_STATE, 10_000), 1_500)
 })
 
-test('completed focus sessions alternate breaks and schedule a long break every fourth cycle', () => {
+test('a cycle completes only after its break finishes', () => {
   const first = completePomodoroPhase(DEFAULT_POMODORO_STATE)
   assert.equal(first.phase, 'shortBreak')
-  assert.equal(first.completedFocusSessions, 1)
+  assert.equal(getCompletedPomodoroCycles(first), 0)
   assert.equal(
     first.remainingSeconds,
     getPomodoroDurationSeconds('shortBreak', DEFAULT_POMODORO_DURATIONS)
   )
-  assert.equal(completePomodoroPhase(first).phase, 'focus')
+  const firstCycle = completePomodoroPhase(first)
+  assert.equal(firstCycle.phase, 'focus')
+  assert.equal(getCompletedPomodoroCycles(firstCycle), 1)
+  const skippedFirstBreak = skipPomodoroBreak(first)
+  assert.equal(skippedFirstBreak.phase, 'focus')
+  assert.equal(skippedFirstBreak.pendingCycle, null)
+  assert.equal(getCompletedPomodoroCycles(skippedFirstBreak), 1)
+  assert.throws(() => skipPomodoroBreak(DEFAULT_POMODORO_STATE))
 
   const customDurations = { ...DEFAULT_POMODORO_DURATIONS, shortBreak: 7 }
   const custom = completePomodoroPhase({
@@ -45,20 +57,85 @@ test('completed focus sessions alternate breaks and schedule a long break every 
   })
   assert.equal(custom.remainingSeconds, 7 * 60)
   assert.equal(custom.taskId, 'task-1')
+  assert.equal(getCompletedPomodoroCycles(custom), 0)
 
-  const fourth = completePomodoroPhase({
+  const thirdCycleComplete = {
     ...DEFAULT_POMODORO_STATE,
-    completedFocusSessions: 3
-  })
-  assert.equal(fourth.phase, 'longBreak')
-  assert.equal(fourth.completedFocusSessions, 4)
+    completedCyclesByTask: { '': 3 }
+  }
+  assert.equal(getNextPomodoroBreakPhase(thirdCycleComplete), 'longBreak')
+  const fourthFocusComplete = completePomodoroPhase(thirdCycleComplete)
+  assert.equal(fourthFocusComplete.phase, 'longBreak')
+  assert.equal(getCompletedPomodoroCycles(fourthFocusComplete), 3)
   assert.equal(
-    fourth.remainingSeconds,
+    fourthFocusComplete.remainingSeconds,
     getPomodoroDurationSeconds('longBreak', DEFAULT_POMODORO_DURATIONS)
   )
+  const skippedLongBreak = skipPomodoroBreak(fourthFocusComplete)
+  assert.equal(getCompletedPomodoroCycles(skippedLongBreak), 4)
+  assert.equal(getNextPomodoroBreakPhase(skippedLongBreak), 'shortBreak')
+  const fourthCycleComplete = completePomodoroPhase(fourthFocusComplete)
+  assert.equal(getCompletedPomodoroCycles(fourthCycleComplete), 4)
+  assert.equal(getNextPomodoroBreakPhase(fourthCycleComplete), 'shortBreak')
+  assert.equal(
+    getNextPomodoroBreakPhase({
+      ...DEFAULT_POMODORO_STATE,
+      completedCyclesByTask: { '': 2 },
+      longBreakAfterCycles: 2
+    }),
+    'longBreak'
+  )
+
+  const taskFocusComplete = completePomodoroPhase({
+    ...DEFAULT_POMODORO_STATE,
+    taskId: 'task-1'
+  })
+  const completedForOriginalTask = completePomodoroPhase({
+    ...taskFocusComplete,
+    taskId: 'task-2'
+  })
+  assert.equal(completedForOriginalTask.completedCyclesByTask['task-1'], 1)
+  assert.equal(completedForOriginalTask.completedCyclesByTask['task-2'], undefined)
+
+  const standaloneBreak = completePomodoroPhase({
+    ...DEFAULT_POMODORO_STATE,
+    phase: 'shortBreak'
+  })
+  assert.equal(getCompletedPomodoroCycles(standaloneBreak), 0)
+})
+
+test('focus cycles and long-break cadence are independent for each task and general use', () => {
+  const taskA = {
+    ...DEFAULT_POMODORO_STATE,
+    taskId: 'task-a',
+    completedCyclesByTask: { '': 2, 'task-a': 3, 'task-b': 1 }
+  }
+  const taskAFocus = completePomodoroPhase(taskA)
+  assert.equal(taskAFocus.phase, 'longBreak')
+  assert.equal(getCompletedPomodoroCycles(taskAFocus), 3)
+  const completedTaskA = completePomodoroPhase(taskAFocus)
+  assert.equal(getCompletedPomodoroCycles(completedTaskA), 4)
+  assert.equal(completedTaskA.completedCyclesByTask['task-b'], 1)
+
+  const taskB = { ...taskA, taskId: 'task-b', phase: 'focus' }
+  const taskBFocus = completePomodoroPhase(taskB)
+  assert.equal(taskBFocus.phase, 'shortBreak')
+  assert.equal(getCompletedPomodoroCycles(taskBFocus), 1)
+  const completedTaskB = completePomodoroPhase(taskBFocus)
+  assert.equal(getCompletedPomodoroCycles(completedTaskB), 2)
+
+  const general = { ...taskA, taskId: null }
+  assert.equal(getCompletedPomodoroCycles(general), 2)
+  assert.equal(getCompletedPomodoroCycles({ ...DEFAULT_POMODORO_STATE, taskId: 'toString' }), 0)
+  const cleared = clearGeneralPomodoroCycles(taskA)
+  assert.equal(Object.hasOwn(cleared.completedCyclesByTask, ''), false)
+  assert.equal(getCompletedPomodoroCycles({ ...cleared, taskId: null }), 0)
+  assert.equal(getCompletedPomodoroCycles(cleared), 3)
+  assert.equal(cleared.completedCyclesByTask['task-b'], 1)
 })
 
 test('persisted Pomodoro state is validated and invalid durations are rejected', () => {
+  assert.equal(DEFAULT_POMODORO_STATE.longBreakAfterCycles, DEFAULT_LONG_BREAK_AFTER_CYCLES)
   assert.equal(
     JSON.stringify(validatePomodoroState(DEFAULT_POMODORO_STATE)),
     JSON.stringify(DEFAULT_POMODORO_STATE)
@@ -71,10 +148,40 @@ test('persisted Pomodoro state is validated and invalid durations are rejected',
       durations: { ...DEFAULT_POMODORO_DURATIONS, focus: 181 }
     })
   )
-  const legacyState = { ...DEFAULT_POMODORO_STATE }
+  assert.throws(() =>
+    validatePomodoroState({ ...DEFAULT_POMODORO_STATE, longBreakAfterCycles: 13 })
+  )
+  assert.throws(() =>
+    validatePomodoroState({ ...DEFAULT_POMODORO_STATE, longBreakAfterCycles: null })
+  )
+  const legacyState = {
+    ...DEFAULT_POMODORO_STATE,
+    phase: 'shortBreak',
+    taskId: 'task-1',
+    remainingSeconds: DEFAULT_POMODORO_DURATIONS.shortBreak * 60,
+    completedFocusSessionsByTask: { '': 6, 'task-1': 3 }
+  }
+  delete legacyState.completedCyclesByTask
+  delete legacyState.pendingCycle
+  delete legacyState.longBreakAfterCycles
   delete legacyState.durations
-  delete legacyState.taskId
   const migrated = validatePomodoroState(legacyState)
   assert.equal(migrated.durations.focus, 25)
-  assert.equal(migrated.taskId, null)
+  assert.equal(migrated.longBreakAfterCycles, 3)
+  assert.equal(migrated.pendingCycle.taskId, 'task-1')
+  assert.equal(migrated.completedCyclesByTask['task-1'], 2)
+  assert.equal(migrated.completedCyclesByTask[''], 6)
+  assert.equal(
+    getCompletedPomodoroCycles({
+      ...clearGeneralPomodoroCycles(migrated),
+      taskId: null
+    }),
+    0
+  )
+  assert.throws(() =>
+    validatePomodoroState({
+      ...DEFAULT_POMODORO_STATE,
+      completedCyclesByTask: { 'task-1': -1 }
+    })
+  )
 })

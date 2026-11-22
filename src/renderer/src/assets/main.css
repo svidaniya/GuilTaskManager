@@ -548,6 +548,17 @@ button:focus-visible {
   color: var(--subtle);
   font-size: 9px;
 }
+.pomodoro-cycle-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.pomodoro-cycle-setting .setting-description {
+  margin-top: 4px;
+}
 .pomodoro-task-setting {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(180px, 280px);
@@ -3088,6 +3099,9 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
   .pomodoro-task-setting {
+    grid-template-columns: 1fr;
+  }
+  .pomodoro-cycle-setting {
     grid-template-columns: 1fr;
   }
   .page-heading {

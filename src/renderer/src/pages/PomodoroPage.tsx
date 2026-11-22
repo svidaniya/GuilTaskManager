@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pause, Play, RotateCcw } from 'lucide-react'
+import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
 import {
   completePomodoroPhase,
+  clearGeneralPomodoroCycles,
   DEFAULT_POMODORO_STATE,
+  getCompletedPomodoroCycles,
+  getNextPomodoroBreakPhase,
   getPomodoroDurationSeconds,
   getPomodoroRemainingSeconds,
   POMODORO_STORAGE_KEY,
+  skipPomodoroBreak,
   validatePomodoroState,
   type PomodoroPhase,
   type PomodoroState
@@ -47,7 +51,9 @@ export function PomodoroPage({
     window.api.storage
       .get(POMODORO_STORAGE_KEY)
       .then((stored) => {
-        const next = stored === null ? DEFAULT_POMODORO_STATE : validatePomodoroState(stored)
+        const next = clearGeneralPomodoroCycles(
+          stored === null ? DEFAULT_POMODORO_STATE : validatePomodoroState(stored)
+        )
         if (!cancelled) {
           stateRef.current = next
           setState(next)
@@ -104,7 +110,7 @@ export function PomodoroPage({
   }, [taskAttempt])
 
   const saveState = useCallback(async (next: PomodoroState): Promise<void> => {
-    await window.api.storage.set(POMODORO_STORAGE_KEY, next)
+    await window.api.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
     stateRef.current = next
     setState(next)
     setError('')
@@ -177,7 +183,9 @@ export function PomodoroPage({
       const message =
         current.phase === 'focus'
           ? 'Sessão de foco concluída. Hora de fazer uma pausa.'
-          : 'Pausa concluída. Pronto para voltar ao foco?'
+          : current.pendingCycle
+            ? 'Pausa concluída. Ciclo completo; pronto para voltar ao foco?'
+            : 'Pausa concluída. Pronto para voltar ao foco?'
       setCompletionMessage(message)
       onNotify(message)
       void notifyCompletion(message)
@@ -255,15 +263,29 @@ export function PomodoroPage({
   }
 
   async function selectPhase(phase: PomodoroPhase): Promise<void> {
-    if (saving || stateRef.current.endsAt !== null || phase === stateRef.current.phase) return
+    const current = stateRef.current
+    if (
+      saving ||
+      current.endsAt !== null ||
+      current.phase !== 'focus' ||
+      phase !== getNextPomodoroBreakPhase(current)
+    )
+      return
     await runOperation(async () => {
-      const current = stateRef.current
       await saveState({
         ...current,
         phase,
         remainingSeconds: getPomodoroDurationSeconds(phase, current.durations),
         endsAt: null
       })
+    })
+  }
+
+  async function skipBreak(): Promise<void> {
+    const current = stateRef.current
+    if (saving || !loaded || current.phase === 'focus') return
+    await runOperation(async () => {
+      await saveState(skipPomodoroBreak(current))
     })
   }
 
@@ -313,6 +335,13 @@ export function PomodoroPage({
     })
   }
 
+  async function updateLongBreakAfterCycles(cycles: number): Promise<void> {
+    if (saving || stateRef.current.endsAt !== null) return
+    await runOperation(async () => {
+      await saveState({ ...stateRef.current, longBreakAfterCycles: cycles })
+    })
+  }
+
   async function updateTask(taskId: string): Promise<void> {
     if (saving || stateRef.current.endsAt !== null) return
     await runOperation(async () => {
@@ -326,10 +355,20 @@ export function PomodoroPage({
   const minutes = Math.floor(remaining / 60)
   const seconds = remaining % 60
   const activePhase = phaseOptions.find((phase) => phase.id === state.phase)!
+  const visibleBreakPhase = state.phase === 'focus' ? getNextPomodoroBreakPhase(state) : state.phase
+  const visiblePhaseOptions = phaseOptions.filter(
+    ({ id }) => id === 'focus' || id === visibleBreakPhase
+  )
   const taskOptionsWithCurrent =
     state.taskId && !taskOptions.some(({ value }) => value === state.taskId)
       ? [...taskOptions, { value: state.taskId, label: 'Tarefa não disponível' }]
       : taskOptions
+  const completedCycles = getCompletedPomodoroCycles(state)
+  const cycleScopeLabel =
+    state.taskId === null
+      ? 'geral'
+      : (taskOptionsWithCurrent.find(({ value }) => value === state.taskId)?.label ??
+        'atividade vinculada')
 
   if (!active) return null
 
@@ -364,13 +403,19 @@ export function PomodoroPage({
 
       <div className={`pomodoro-card${state.endsAt !== null ? ' is-running' : ''}`}>
         <div className="pomodoro-phase-selector" role="group" aria-label="Etapa do Pomodoro">
-          {phaseOptions.map((phase) => (
+          {visiblePhaseOptions.map((phase) => (
             <Button
               key={phase.id}
               variant={state.phase === phase.id ? 'secondary' : 'ghost'}
               type="button"
               aria-pressed={state.phase === phase.id}
-              disabled={!loaded || saving || state.endsAt !== null}
+              disabled={
+                !loaded ||
+                saving ||
+                state.endsAt !== null ||
+                (state.phase === 'focus' && phase.id !== 'focus') ||
+                (state.phase !== 'focus' && phase.id === 'focus')
+              }
               onClick={() => void selectPhase(phase.id)}
             >
               {phase.label}
@@ -380,18 +425,20 @@ export function PomodoroPage({
 
         <div
           className="pomodoro-clock"
-          role="timer"
-          aria-label={`${activePhase.shortLabel}: ${minutes} minutos e ${seconds} segundos restantes`}
           style={{ '--pomodoro-progress': `${progress}%` } as React.CSSProperties}
         >
           <div className="pomodoro-clock-face">
             <span className="pomodoro-phase-label">{activePhase.shortLabel}</span>
-            <span className="pomodoro-time" aria-hidden="true">
+            <span
+              className="pomodoro-time"
+              role="timer"
+              aria-label={`${activePhase.shortLabel}: ${minutes} minutos e ${seconds} segundos restantes`}
+            >
               {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
             </span>
             <span className="pomodoro-session-count">
-              {state.completedFocusSessions}{' '}
-              {state.completedFocusSessions === 1 ? 'ciclo' : 'ciclos'} concluídos
+              {completedCycles} {completedCycles === 1 ? 'ciclo' : 'ciclos'} concluídos ·{' '}
+              {cycleScopeLabel}
             </span>
           </div>
         </div>
@@ -406,7 +453,11 @@ export function PomodoroPage({
             onClick={() => void toggleTimer()}
           >
             {state.endsAt !== null ? <Pause size={16} /> : <Play size={16} />}
-            {state.endsAt !== null ? 'Pausar' : 'Iniciar foco'}
+            {state.endsAt !== null
+              ? 'Pausar'
+              : state.phase === 'focus'
+                ? 'Iniciar foco'
+                : 'Iniciar pausa'}
           </Button>
           <Button
             variant="outline"
@@ -419,6 +470,17 @@ export function PomodoroPage({
             <RotateCcw size={15} />
             Reiniciar
           </Button>
+          {state.phase !== 'focus' && (
+            <Button
+              variant="outline"
+              type="button"
+              disabled={!loaded || saving}
+              onClick={() => void skipBreak()}
+            >
+              <SkipForward size={15} />
+              Pular pausa
+            </Button>
+          )}
         </div>
 
         <p className="pomodoro-guidance">
@@ -436,8 +498,8 @@ export function PomodoroPage({
         collapsible
       >
         <p className="setting-description">
-          Escolha a duração de cada etapa e, se quiser, vincule uma tarefa para contar o tempo de
-          foco.
+          Escolha a duração das etapas, quantos ciclos completos antecedem a pausa longa e, se
+          quiser, vincule uma tarefa.
         </p>
         <div className="pomodoro-duration-grid">
           {phaseOptions.map((phase) => (
@@ -457,6 +519,26 @@ export function PomodoroPage({
             </label>
           ))}
         </div>
+        <div className="pomodoro-cycle-setting">
+          <div>
+            <span className="preference-label">Pausa longa após</span>
+            <p className="setting-description">
+              A pausa longa substitui a curta no ciclo seguinte a essa quantidade de ciclos
+              completos.
+            </p>
+          </div>
+          <span className="pomodoro-duration-control">
+            <NumberInput
+              label="Ciclos completos antes da pausa longa"
+              value={state.longBreakAfterCycles}
+              min={1}
+              max={12}
+              disabled={!loaded || saving || state.endsAt !== null}
+              onChange={(cycles) => void updateLongBreakAfterCycles(cycles)}
+            />
+            <span className="pomodoro-duration-unit">ciclos</span>
+          </span>
+        </div>
         <div className="pomodoro-task-setting">
           <div>
             <span className="preference-label">Tarefa vinculada (opcional)</span>
@@ -468,7 +550,7 @@ export function PomodoroPage({
             label="Tarefa vinculada ao Pomodoro"
             value={state.taskId ?? ''}
             options={[{ value: '', label: 'Sem tarefa vinculada' }, ...taskOptionsWithCurrent]}
-            disabled={!loaded || saving || state.endsAt !== null}
+            disabled={!loaded || saving || state.endsAt !== null || state.pendingCycle !== null}
             onChange={(taskId) => void updateTask(taskId)}
           />
         </div>
