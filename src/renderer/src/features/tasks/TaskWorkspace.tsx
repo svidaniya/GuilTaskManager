@@ -219,7 +219,6 @@ export function TaskWorkspace({
     <div className="task-workspace">
       <div className="section-caption-row task-section-heading">
         <div>
-          <h2 className="subheading">Todas as tarefas</h2>
           <p className="subheading-description">
             {hasFilters
               ? `${filteredTasks.length} de ${tasks.length} tarefas`
