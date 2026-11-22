@@ -1,3 +1,4 @@
+import { markdownToPlainText } from './markdown'
 import type { Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { parseDuration } from './taskUtils'
 
@@ -79,7 +80,7 @@ export function filterTasks(
   const dueTo = filters.dueTo ? new Date(filters.dueTo).getTime() : null
 
   return tasks.filter((task) => {
-    if (query && !`${task.title}\n${task.description}`.toLocaleLowerCase('pt-BR').includes(query))
+    if (query && !`${task.title}\n${markdownToPlainText(task.description)}`.toLocaleLowerCase('pt-BR').includes(query))
       return false
     if (selectedStatuses.size && !selectedStatuses.has(task.status)) return false
 

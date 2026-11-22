@@ -28,9 +28,10 @@ import {
   ContentSection,
   DateTimePicker,
   Input,
-  TagMultiSelect,
-  Textarea
+  TagMultiSelect
 } from '../../components/ui'
+import { MarkdownDescription } from './MarkdownDescription'
+import { normalizeTaskDescription } from './markdown'
 import {
   formatEstimate,
   formatDateTime,
@@ -85,7 +86,7 @@ export function TaskDetailsDialog({
     range: preferences.humanDateRange
   }
   const [title, setTitle] = useState(task.title)
-  const [description, setDescription] = useState(task.description)
+  const [description, setDescription] = useState(() => normalizeTaskDescription(task.description))
   const [startAt, setStartAt] = useState(toLocalDateTime(task.startAt))
   const [dueAt, setDueAt] = useState(toLocalDateTime(task.dueAt))
   const [estimate, setEstimate] = useState(formatEstimate(task.estimatedSeconds))
@@ -328,7 +329,7 @@ export function TaskDetailsDialog({
         <form className="task-details-form" onSubmit={submit}>
           <ContentSection
             title="Informações gerais"
-            className="form-field full-field task-form-section"
+            className="form-field full-field task-form-section task-description-section"
           >
             <label className="form-field">
               <span>Título</span>
@@ -340,20 +341,14 @@ export function TaskDetailsDialog({
                 onChange={(event) => setTitle(event.target.value)}
               />
             </label>
-            <label className="form-field mt-4">
+            <div className="form-field mt-4">
               <span>
                 Descrição <small>Opcional</small>
               </span>
-              <Textarea
-                maxLength={10000}
-                rows={4}
-                placeholder="Adicione contexto ou informações úteis..."
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </label>
+              <MarkdownDescription value={description} onChange={setDescription} />
+            </div>
           </ContentSection>
-          <ContentSection title="Data e tempo" className="form-field full-field task-form-section">
+          <ContentSection collapsible defaultCollapsed title="Data e tempo" className="form-field full-field task-form-section">
             <div className="task-date-fields">
               <DateTimeField
                 label="Data e hora de início"
@@ -394,7 +389,7 @@ export function TaskDetailsDialog({
               </fieldset>
             </div>
           </ContentSection>
-          <ContentSection title="Marcadores" className="form-field full-field task-form-section">
+          <ContentSection collapsible defaultCollapsed title="Marcadores" className="form-field full-field task-form-section">
             <div className="task-marker-fields">
               <label className="form-field priority-field">
                 <span>
