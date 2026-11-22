@@ -2479,7 +2479,9 @@ button:focus-visible {
   background: color-mix(in srgb, var(--surface) 38%, transparent);
 }
 .task-row-cancelled .task-row-copy,
-.task-row-cancelled .task-actions {
+.task-row-cancelled .task-actions,
+.task-row-completed .task-row-copy,
+.task-row-completed .task-actions {
   opacity: 0.58;
 }
 .task-row-copy {
@@ -2751,10 +2753,6 @@ button:focus-visible {
 .task-deadline.due-today {
   color: var(--today);
   font-weight: 700;
-}
-.task-deadline .late-date {
-  color: var(--danger);
-  font-weight: 650;
 }
 .task-priority {
   display: inline-flex;

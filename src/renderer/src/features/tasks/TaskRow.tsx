@@ -48,15 +48,11 @@ export function TaskRow({
     range: preferences.humanDateRange
   }
   const statusDefinition = statuses.find((item) => item.name === task.status)
+  const isCompleted = Boolean(statusDefinition?.isCompleted)
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
   const dueToday = Boolean(task.dueAt && !isClosed && isDueToday(task.dueAt, currentTime))
   const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
-  const completedLate = Boolean(
-    statusDefinition?.isCompleted &&
-    task.completedAt &&
-    dueTime < new Date(task.completedAt).getTime()
-  )
 
   function changeStatus(status: TaskStatus): void {
     void onUpdate(() => window.api.tasks.setStatus(task.id, status))
@@ -64,7 +60,7 @@ export function TaskRow({
 
   return (
     <article
-      className={`task-row${isClosed ? ' task-row-closed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
+      className={`task-row${isClosed ? ' task-row-closed' : ''}${isCompleted ? ' task-row-completed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
     >
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
@@ -79,14 +75,12 @@ export function TaskRow({
             {task.dueAt && (
               <span
                 className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}${dueToday ? ' due-today' : ''}`}
-                aria-label={`${completedLate ? 'Concluída fora do prazo' : isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
+                aria-label={`${isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
               >
                 {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
                 {dueToday && <Flag size={12} aria-hidden="true" />}
                 {isOverdue ? 'Vencida' : 'Prazo'}{' '}
-                <time className={completedLate ? 'late-date' : undefined} dateTime={task.dueAt}>
-                  {formatDateTime(task.dueAt, humanDateOptions)}
-                </time>
+                <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
               </span>
             )}
             {task.estimatedSeconds !== null && (
@@ -124,17 +118,19 @@ export function TaskRow({
           )}
         </div>
         <div className="task-actions">
-          <TimeTrackerControl
-            taskId={task.id}
-            taskTitle={task.title}
-            active={trackerActive}
-            startedAt={trackerStartedAt}
-            totalSeconds={trackedSeconds}
-            currentTime={currentTime}
-            disabled={(isClosed && !trackerActive) || trackerDisabled}
-            onToggle={onTrackerToggle}
-            compact
-          />
+          {(!isClosed || trackerActive) && (
+            <TimeTrackerControl
+              taskId={task.id}
+              taskTitle={task.title}
+              active={trackerActive}
+              startedAt={trackerStartedAt}
+              totalSeconds={trackedSeconds}
+              currentTime={currentTime}
+              disabled={(isClosed && !trackerActive) || trackerDisabled}
+              onToggle={onTrackerToggle}
+              compact
+            />
+          )}
           {isClosed ? (
             <button
               className="task-icon-action"
