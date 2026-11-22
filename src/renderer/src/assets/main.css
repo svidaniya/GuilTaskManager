@@ -3850,7 +3850,12 @@ button:focus-visible {
   border: 1px solid var(--border);
   border-radius: 50%;
   color: var(--success, #47b881);
+  background: transparent;
+  cursor: pointer;
 }
+.task-detail-subtask-check:hover:not(:disabled) { border-color: var(--success, #47b881); background: color-mix(in srgb, var(--success, #47b881) 10%, transparent); }
+.task-detail-subtask-check:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.task-detail-subtask-check:disabled { opacity: 0.5; cursor: wait; }
 .task-detail-subtasks small { margin-left: auto; color: var(--muted); font-size: 9px; }
 .task-detail-sessions li { justify-content: space-between; border-top: 1px solid var(--border-soft); }
 .task-detail-view > .task-dialog-footer { padding: 8px 0 0; }

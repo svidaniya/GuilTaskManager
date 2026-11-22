@@ -903,7 +903,27 @@ export function TaskDetailsDialog({
             </ContentSection>
             <ContentSection title="Subtarefas" className="task-detail-section">
               <div className="task-detail-section-heading"><span>{task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas</span></div>
-              {task.subtasks.length ? <ul className="task-detail-subtasks">{task.subtasks.map((subtask) => <li key={subtask.id} className={subtask.completedAt ? 'completed' : ''}><span className="task-detail-subtask-check">{subtask.completedAt ? <Check size={14} /> : null}</span><span>{subtask.title}</span><small>{subtask.status}</small></li>)}</ul> : <p className="task-detail-empty">Nenhuma subtarefa.</p>}
+              {task.subtasks.length ? <ul className="task-detail-subtasks">{task.subtasks.map((subtask) => {
+                const completed = Boolean(subtask.completedAt) || Boolean(statuses.find((status) => status.name === subtask.status)?.isCompleted)
+                return <li key={subtask.id} className={completed ? 'completed' : ''}>
+                  <button
+                    className="task-detail-subtask-check"
+                    type="button"
+                    aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
+                    title={`${completed ? 'Reabrir' : 'Concluir'} subtarefa`}
+                    aria-pressed={completed}
+                    disabled={subtaskBusy}
+                    onClick={() => void mutateSubtask(() => completed
+                      ? window.api.tasks.reopen(subtask.id)
+                      : window.api.tasks.complete(subtask.id))}
+                  >
+                    {completed ? <Check size={14} /> : null}
+                  </button>
+                  <span>{subtask.title}</span>
+                  <small>{subtask.status}</small>
+                </li>
+              })}</ul> : <p className="task-detail-empty">Nenhuma subtarefa.</p>}
+              {subtaskError && <p className="setting-feedback error" role="alert">{subtaskError}</p>}
               <p className="task-detail-note">{task.completeWhenSubtasksComplete ? 'Concluir todas as subtarefas também conclui esta tarefa.' : 'A tarefa não é concluída automaticamente com as subtarefas.'}</p>
             </ContentSection>
             <ContentSection title="Rastreamento de tempo" className="task-detail-section">
