@@ -35,7 +35,6 @@ import {
 } from './ai'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import icon from '../../resources/icon.png?asset'
 import type { CreateTaskInput, TaskStatus, UpdateTaskInput } from '../shared/task'
 import {
   cancelTask,
@@ -71,7 +70,7 @@ let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
 let linuxAutoLauncher: AutoLaunch | null = null
-
+const icon = join(__dirname, '../../resources/icon.ico')
 function getLinuxAutoLauncher(): AutoLaunch {
   if (!linuxAutoLauncher) {
     linuxAutoLauncher = new AutoLaunch({
@@ -267,7 +266,7 @@ function createWindow(): void {
     minHeight: 500,
     show: false,
     autoHideMenuBar: true,
-    ...(process.platform === 'linux' ? { icon } : {}),
+    icon: icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
