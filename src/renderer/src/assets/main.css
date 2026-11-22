@@ -3193,6 +3193,30 @@ button:focus-visible {
   width: 264px;
   padding: 10px;
 }
+.ui-calendar-datetime-entry {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.ui-calendar-datetime-entry input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--foreground);
+  background: var(--background);
+  font: inherit;
+  font-size: 10px;
+}
+.ui-calendar-datetime-entry input:focus {
+  border-color: var(--primary-border);
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
 .ui-calendar-header {
   display: flex;
   align-items: center;
@@ -3331,20 +3355,26 @@ button:focus-visible {
   cursor: not-allowed;
 }
 .ui-number-input-field {
-  display: inline-flex;
   width: 42px;
   height: 100%;
-  align-items: center;
-  justify-content: center;
   padding: 0 2px;
   border: 0;
+  border-radius: 0;
   color: var(--foreground);
   background: transparent;
   font: inherit;
   font-size: 11px;
   text-align: center;
-  cursor: ns-resize;
+  cursor: text;
   outline: 0;
+}
+.ui-number-input-field::-webkit-inner-spin-button,
+.ui-number-input-field::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+.ui-number-input-field {
+  appearance: textfield;
 }
 .ui-number-input:focus-within {
   border-color: var(--primary-border);

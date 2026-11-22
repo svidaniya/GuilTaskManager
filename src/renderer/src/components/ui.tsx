@@ -154,6 +154,33 @@ export function NumberInput({
   onChange: (value: number) => void
   disabled?: boolean
 }): React.JSX.Element {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (inputRef.current && document.activeElement !== inputRef.current)
+      inputRef.current.value = String(value)
+  }, [value])
+
+  function commitDraft(input: HTMLInputElement): void {
+    const raw = input.value
+    const parsed = Number(raw)
+    if (!raw.trim() || !Number.isFinite(parsed)) {
+      input.value = String(value)
+      return
+    }
+
+    const next = Math.min(max, Math.max(min, Math.trunc(parsed)))
+    input.value = String(next)
+    if (next !== value) onChange(next)
+  }
+
+  function stepValue(amount: number): void {
+    const current = Number(inputRef.current?.value || value)
+    const next = Math.min(max, Math.max(min, current + amount))
+    if (inputRef.current) inputRef.current.value = String(next)
+    if (next !== value) onChange(next)
+  }
+
   return (
     <div className="ui-number-input">
       <button
@@ -161,40 +188,37 @@ export function NumberInput({
         type="button"
         aria-label={`Diminuir ${label}`}
         disabled={disabled || value <= min}
-        onClick={() => onChange(value - 1)}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => stepValue(-1)}
       >
         <Minus size={13} />
       </button>
-      <span
+      <input
         className="ui-number-input-field"
-        role="spinbutton"
+        type="number"
         aria-label={label}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={value}
-        aria-valuetext={`${value} minutos`}
-        aria-readonly="true"
-        aria-disabled={disabled || undefined}
-        tabIndex={disabled ? -1 : 0}
+        min={min}
+        max={max}
+        step={1}
+        defaultValue={value}
+        ref={inputRef}
+        disabled={disabled}
+        onBlur={(event) => commitDraft(event.currentTarget)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && value > min) {
+          if (event.key === 'Enter') {
             event.preventDefault()
-            onChange(value - 1)
-          }
-          if (event.key === 'ArrowUp' && value < max) {
-            event.preventDefault()
-            onChange(value + 1)
+            commitDraft(event.currentTarget)
+            event.currentTarget.blur()
           }
         }}
-      >
-        {value}
-      </span>
+      />
       <button
         className="ui-number-input-button"
         type="button"
         aria-label={`Aumentar ${label}`}
         disabled={disabled || value >= max}
-        onClick={() => onChange(value + 1)}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => stepValue(1)}
       >
         <Plus size={13} />
       </button>
@@ -575,11 +599,13 @@ function NumberStepper({
 export function DateTimePicker({
   value,
   label,
-  onChange
+  onChange,
+  allowTextEntry = false
 }: {
   value: string
   label: string
   onChange: (value: string) => void
+  allowTextEntry?: boolean
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [month, setMonth] = useState(() =>
@@ -652,6 +678,21 @@ export function DateTimePicker({
               <ChevronRight size={14} />
             </button>
           </header>
+          {allowTextEntry && (
+            <label className="ui-calendar-datetime-entry">
+              <span>Digitar data e hora</span>
+              <input
+                type="datetime-local"
+                aria-label={`${label} (digitar data e hora)`}
+                value={datePart ? `${datePart}T${timePart || '09:00'}` : ''}
+                onChange={(event) => {
+                  const next = event.currentTarget.value
+                  if (next) setMonth(new Date(`${next.slice(0, 10)}T12:00:00`))
+                  onChange(next)
+                }}
+              />
+            </label>
+          )}
           <div className="ui-calendar-grid">
             {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, index) => (
               <span className="ui-calendar-weekday" key={`${day}${index}`}>

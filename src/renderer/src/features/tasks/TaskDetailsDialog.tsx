@@ -864,7 +864,7 @@ export function DateTimeField({
       <span>
         {label} <small>Opcional</small>
       </span>
-      <DateTimePicker label={label} value={value} onChange={onChange} />
+      <DateTimePicker label={label} value={value} onChange={onChange} allowTextEntry />
       <div className="date-field-actions">
         <details ref={pickerRef} className="quick-date-picker">
           <summary>Datas rápidas</summary>
