@@ -48,6 +48,7 @@ const migrations: Migration[] = [
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
+
     CREATE TABLE task_statuses (
       name TEXT PRIMARY KEY NOT NULL,
       color TEXT NOT NULL,
@@ -91,11 +92,9 @@ const migrations: Migration[] = [
       tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
       PRIMARY KEY (task_id, tag_id)
     );
-    CREATE INDEX idx_task_tags_tag_id ON task_tags(tag_id);`
-  },
-  {
-    version: 2,
-    sql: `CREATE TABLE time_entries (
+    CREATE INDEX idx_task_tags_tag_id ON task_tags(tag_id);
+
+    CREATE TABLE time_entries (
       id TEXT PRIMARY KEY NOT NULL,
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
       started_at TEXT NOT NULL,
@@ -103,21 +102,17 @@ const migrations: Migration[] = [
       CHECK (ended_at IS NULL OR ended_at >= started_at)
     );
     CREATE INDEX idx_time_entries_task ON time_entries(task_id, started_at);
-    CREATE UNIQUE INDEX idx_time_entries_single_active ON time_entries((1)) WHERE ended_at IS NULL;`
-  },
-  {
-    version: 3,
-    sql: `CREATE TABLE time_adjustments (
+    CREATE UNIQUE INDEX idx_time_entries_single_active ON time_entries((1)) WHERE ended_at IS NULL;
+
+    CREATE TABLE time_adjustments (
       id TEXT PRIMARY KEY NOT NULL,
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
       seconds INTEGER NOT NULL CHECK (seconds <> 0),
       created_at TEXT NOT NULL
     );
-    CREATE INDEX idx_time_adjustments_task ON time_adjustments(task_id, created_at);`
-  },
-  {
-    version: 5,
-    sql: `CREATE TABLE task_templates (
+    CREATE INDEX idx_time_adjustments_task ON time_adjustments(task_id, created_at);
+
+    CREATE TABLE task_templates (
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) BETWEEN 1 AND 200),
       title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 500),
@@ -126,84 +121,25 @@ const migrations: Migration[] = [
       estimated_seconds INTEGER CHECK (estimated_seconds IS NULL OR estimated_seconds >= 0),
       tag_ids_json TEXT NOT NULL,
       subtasks_json TEXT NOT NULL,
+      start_schedule_mode TEXT,
+      start_day_offset INTEGER,
+      start_fixed_time TEXT,
+      start_elapsed_minutes INTEGER,
+      due_schedule_mode TEXT,
+      due_day_offset INTEGER,
+      due_fixed_time TEXT,
+      due_elapsed_minutes INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
-    CREATE INDEX idx_task_templates_name ON task_templates(name COLLATE NOCASE);`
-  },
-  {
-    version: 6,
-    sql: `UPDATE task_templates
-      SET subtasks_json = COALESCE((
-        SELECT json_group_array(json_object('title', json_extract(item.value, '$.title')))
-        FROM json_each(task_templates.subtasks_json) AS item
-      ), '[]');`
-  },
-  {
-    version: 7,
-    sql: `ALTER TABLE task_templates ADD COLUMN start_offset_days INTEGER;
-    ALTER TABLE task_templates ADD COLUMN start_time TEXT;
-    ALTER TABLE task_templates ADD COLUMN due_offset_days INTEGER;
-    ALTER TABLE task_templates ADD COLUMN due_time TEXT;`
-  },
-  {
-    version: 8,
-    sql: `ALTER TABLE task_templates ADD COLUMN start_offset_minutes INTEGER;
-    ALTER TABLE task_templates ADD COLUMN due_offset_minutes INTEGER;
-    UPDATE task_templates SET start_offset_minutes = start_offset_days * 1440
-      WHERE start_offset_days IS NOT NULL;
-    UPDATE task_templates SET due_offset_minutes = due_offset_days * 1440
-      WHERE due_offset_days IS NOT NULL;`
-  },
-  {
-    version: 9,
-    sql: `ALTER TABLE task_templates ADD COLUMN start_schedule_mode TEXT;
-    ALTER TABLE task_templates ADD COLUMN start_day_offset INTEGER;
-    ALTER TABLE task_templates ADD COLUMN start_fixed_time TEXT;
-    ALTER TABLE task_templates ADD COLUMN start_elapsed_minutes INTEGER;
-    ALTER TABLE task_templates ADD COLUMN due_schedule_mode TEXT;
-    ALTER TABLE task_templates ADD COLUMN due_day_offset INTEGER;
-    ALTER TABLE task_templates ADD COLUMN due_fixed_time TEXT;
-    ALTER TABLE task_templates ADD COLUMN due_elapsed_minutes INTEGER;
-    UPDATE task_templates SET
-      start_schedule_mode = CASE
-        WHEN start_offset_days IS NOT NULL AND start_time IS NOT NULL THEN 'fixed'
-        WHEN start_offset_minutes IS NOT NULL THEN 'after' ELSE NULL END,
-      start_day_offset = CASE
-        WHEN start_offset_days IS NOT NULL AND start_time IS NOT NULL THEN start_offset_days
-        WHEN start_offset_minutes IS NOT NULL THEN CAST(start_offset_minutes / 1440 AS INTEGER)
-        ELSE NULL END,
-      start_fixed_time = CASE
-        WHEN start_offset_days IS NOT NULL AND start_time IS NOT NULL THEN start_time
-        ELSE NULL END,
-      start_elapsed_minutes = CASE
-        WHEN start_offset_minutes IS NOT NULL AND NOT (start_offset_days IS NOT NULL AND start_time IS NOT NULL)
-          THEN start_offset_minutes % 1440 ELSE NULL END,
-      due_schedule_mode = CASE
-        WHEN due_offset_days IS NOT NULL AND due_time IS NOT NULL THEN 'fixed'
-        WHEN due_offset_minutes IS NOT NULL THEN 'after' ELSE NULL END,
-      due_day_offset = CASE
-        WHEN due_offset_days IS NOT NULL AND due_time IS NOT NULL THEN due_offset_days
-        WHEN due_offset_minutes IS NOT NULL THEN CAST(due_offset_minutes / 1440 AS INTEGER)
-        ELSE NULL END,
-      due_fixed_time = CASE
-        WHEN due_offset_days IS NOT NULL AND due_time IS NOT NULL THEN due_time
-        ELSE NULL END,
-      due_elapsed_minutes = CASE
-        WHEN due_offset_minutes IS NOT NULL AND NOT (due_offset_days IS NOT NULL AND due_time IS NOT NULL)
-          THEN due_offset_minutes % 1440 ELSE NULL END;`
-  },
-  {
-    version: 10,
-    sql: `CREATE TABLE task_routines (
+    CREATE INDEX idx_task_templates_name ON task_templates(name COLLATE NOCASE);
+
+    CREATE TABLE task_routines (
       id TEXT PRIMARY KEY NOT NULL,
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL
-    );`
-  },
-  {
-    version: 11,
-    sql: `CREATE TABLE routine_executions (
+    );
+    CREATE TABLE routine_executions (
       item_id TEXT NOT NULL,
       occurrence_at TEXT NOT NULL,
       task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
@@ -214,7 +150,6 @@ const migrations: Migration[] = [
     CREATE INDEX idx_routine_executions_occurrence ON routine_executions(occurrence_at);`
   }
 ]
-
 let database: DatabaseSync | null = null
 let profileDatabasePath: string | null = null
 
