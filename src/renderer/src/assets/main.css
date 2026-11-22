@@ -1023,6 +1023,16 @@ button:focus-visible {
 .setting-feedback.error {
   color: var(--danger);
 }
+.backup-version-warning {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning, #e3a940) 38%, transparent);
+  border-radius: 7px;
+  color: var(--warning, #e3a940);
+  background: color-mix(in srgb, var(--warning, #e3a940) 9%, transparent);
+  font-size: 10px;
+  line-height: 1.5;
+}
 
 .task-workspace {
   margin-top: 31px;

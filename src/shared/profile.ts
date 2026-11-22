@@ -7,6 +7,9 @@ export interface Profile {
 
 export interface BackupPreview {
   token: string
+  appVersion: string | null
+  versionMismatch: boolean
+  skippedRecords: number
   tasks: number
   tags: number
   statuses: number

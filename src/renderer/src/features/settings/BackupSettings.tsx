@@ -75,6 +75,13 @@ export function BackupSettings(): React.JSX.Element {
       </p>
       {preview && (
         <Modal title="Restaurar backup neste perfil?" busy={busy} onClose={() => setPreview(null)}>
+          {preview.versionMismatch && (
+            <p className="backup-version-warning" role="alert">
+              {preview.appVersion
+                ? `Este backup foi exportado pelo GuiL ${preview.appVersion}, diferente da versão atual. Isso pode causar erros. O app vai tentar importar os dados compatíveis e continuar mesmo se alguns registros não puderem ser recuperados.`
+                : 'Este backup não informa a versão do app em que foi exportado. Isso pode causar erros. O app vai tentar importar os dados compatíveis e continuar mesmo se alguns registros não puderem ser recuperados.'}
+            </p>
+          )}
           <p className="setting-description">
             Backup de {new Date(preview.exportedAt).toLocaleString('pt-BR')}: {preview.tasks}{' '}
             tarefas, {preview.tags} tags, {preview.statuses} status e {preview.sessions} sessões de
@@ -89,6 +96,12 @@ export function BackupSettings(): React.JSX.Element {
             Uma cópia dos dados atuais será salva automaticamente antes da recuperação. Os
             cronômetros serão restaurados pausados.
           </p>
+          {preview.skippedRecords > 0 && (
+            <p className="backup-version-warning" role="status">
+              {preview.skippedRecords} registro(s) não puderam ser preparados e serão ignorados na
+              importação.
+            </p>
+          )}
           {error && (
             <p className="setting-feedback error" role="alert">
               {message}
