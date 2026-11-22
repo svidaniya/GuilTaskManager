@@ -2715,13 +2715,6 @@ button:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.recurring-task-mark {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  color: var(--subtle);
-  opacity: 0.85;
-}
 .task-status-label {
   color: var(--muted);
   font-size: 9px;
@@ -3230,6 +3223,31 @@ button:focus-visible {
 .ui-calendar-popover {
   width: 264px;
   padding: 10px;
+}
+.ui-calendar-popover.has-quick-dates {
+  display: grid;
+  width: 482px;
+  grid-template-columns: 264px 190px;
+  align-items: start;
+  gap: 8px;
+}
+.ui-calendar-main {
+  min-width: 0;
+}
+.quick-dates-left .ui-calendar-main {
+  grid-column: 2;
+  grid-row: 1;
+}
+.ui-calendar-popover.has-quick-dates > .ui-calendar-quick-dates {
+  position: static;
+  inset: auto;
+  width: 190px;
+  max-height: min(360px, 60vh);
+  grid-column: 2;
+  grid-row: 1;
+}
+.quick-dates-left.ui-calendar-popover.has-quick-dates > .ui-calendar-quick-dates {
+  grid-column: 1;
 }
 .ui-calendar-quick-dates {
   position: absolute;
@@ -4144,6 +4162,25 @@ button:focus-visible {
     width: auto;
     max-height: 220px;
     margin-top: 8px;
+  }
+  .ui-calendar-popover.has-quick-dates {
+    width: 284px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-calendar-main,
+  .quick-dates-left .ui-calendar-main,
+  .ui-calendar-popover.has-quick-dates > .ui-calendar-quick-dates,
+  .quick-dates-left.ui-calendar-popover.has-quick-dates > .ui-calendar-quick-dates {
+    width: auto;
+    grid-column: 1;
+  }
+  .ui-calendar-main {
+    grid-row: 1;
+  }
+  .ui-calendar-popover.has-quick-dates > .ui-calendar-quick-dates {
+    grid-row: 2;
+    max-height: 220px;
+    margin-top: 0;
   }
 }
 .task-marker-fields .priority-picker,

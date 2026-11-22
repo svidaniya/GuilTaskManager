@@ -1,4 +1,3 @@
-import { ArrowUpRight, Layers3 } from 'lucide-react'
 import { TaskWorkspace } from '../features/tasks/TaskWorkspace'
 
 export function HomePage({

@@ -14,7 +14,6 @@ import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/
 import { AdaptivePopover } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { TimeTrackerControl } from './TimeTrackerControl'
-import { RecurringTaskMark } from './RecurringTaskMark'
 
 export function TaskRow({
   task,
@@ -65,11 +64,11 @@ export function TaskRow({
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
         <div className="task-row-copy">
-          <span className="task-title"><span className="task-title-text">{task.title}</span>{task.recurrenceSeriesId && <RecurringTaskMark />}</span>
+          <span className="task-title"><span className="task-title-text">{task.title}</span></span>
           <div className="task-row-subtitle">
             {task.startAt && (
               <span className="task-meta-item">
-                InÃ­cio {formatDateTime(task.startAt, humanDateOptions)}
+                Início: {formatDateTime(task.startAt, humanDateOptions)}
               </span>
             )}
             {task.dueAt && (
@@ -79,7 +78,7 @@ export function TaskRow({
               >
                 {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
                 {dueToday && <Flag size={12} aria-hidden="true" />}
-                {isOverdue ? 'Vencida' : 'Prazo'}{' '}
+                {isOverdue ? 'Vencida' : 'Prazo'}{':'}
                 <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
               </span>
             )}

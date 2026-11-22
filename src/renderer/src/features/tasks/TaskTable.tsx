@@ -15,7 +15,6 @@ import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { StatusPicker } from './TaskRow'
 import { TimeTrackerControl } from './TimeTrackerControl'
-import { RecurringTaskMark } from './RecurringTaskMark'
 import type { TaskSortField } from './organizeTasks'
 
 type Group = { name: string; tasks: Task[] }
@@ -97,7 +96,7 @@ export function TaskTable({
             onClick={() => onOpenDetails(task)}
             title="Abrir detalhes da tarefa"
           >
-            <span className="task-title-text">{task.title}</span>{task.recurrenceSeriesId && <RecurringTaskMark />}
+            <span className="task-title-text">{task.title}</span>
           </Button>
         </td>
         <td>

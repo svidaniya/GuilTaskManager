@@ -731,10 +731,11 @@ export function DateTimePicker({
           role="dialog"
           aria-label={label}
         >
-          <header className="ui-calendar-header">
-            <button type="button" aria-label="MÃªs anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={14} /></button>
+          <div className="ui-calendar-main">
+            <header className="ui-calendar-header">
+            <button type="button" aria-label={'M\u00eas anterior'} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={14} /></button>
             <strong>{new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(month)}</strong>
-            <button type="button" aria-label="PrÃ³ximo mÃªs" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} /></button>
+            <button type="button" aria-label={'Pr\u00f3ximo m\u00eas'} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} /></button>
           </header>
           {allowTextEntry && (
             <label className="ui-calendar-datetime-entry">
@@ -748,12 +749,13 @@ export function DateTimePicker({
               <button type="button" key={`${month.getMonth()}-${day}`} className={`ui-calendar-day${selected?.getDate() === day && selected.getMonth() === month.getMonth() && selected.getFullYear() === month.getFullYear() ? ' selected' : ''}${new Date().toDateString() === new Date(month.getFullYear(), month.getMonth(), day).toDateString() ? ' today' : ''}`} onClick={() => chooseDay(day)}>{day}</button>
             ) : <span key={`empty-${index}`} />)}
           </div>
-          <div className="ui-calendar-time"><span>HorÃ¡rio</span><NumberStepper label="hora" value={hour} min={0} max={23} onChange={(next) => chooseTime(next, minute)} /><b>:</b><NumberStepper label="minutos" value={minute} min={0} max={59} onChange={(next) => chooseTime(hour, next)} /></div>
+          <div className="ui-calendar-time"><span>{'Hor\u00e1rio'}</span><NumberStepper label="hora" value={hour} min={0} max={23} onChange={(next) => chooseTime(next, minute)} /><b>:</b><NumberStepper label="minutos" value={minute} min={0} max={59} onChange={(next) => chooseTime(hour, next)} /></div>
           <footer className="ui-calendar-footer">
             <Button variant="ghost" type="button" onClick={() => { onChange(''); setOpen(false) }}>Limpar</Button>
             <Button variant="primary" type="button" onClick={() => { if (!datePart) { const today = new Date(); onChange(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`) }; setOpen(false) }}>Concluir</Button>
           </footer>
-          {quickDates && <aside className="ui-calendar-quick-dates" aria-label="Datas rÃ¡pidas"><strong>Datas rÃ¡pidas</strong><div>{quickDates.map(({ label: presetLabel, value: presetValue }) => <button key={presetLabel} type="button" onClick={() => { onChange(presetValue); setOpen(false) }}>{presetLabel}</button>)}</div></aside>}
+          </div>
+          {quickDates && <aside className="ui-calendar-quick-dates" aria-label={'Datas r\u00e1pidas'}><strong>{'Datas r\u00e1pidas'}</strong><div>{quickDates.map(({ label: presetLabel, value: presetValue }) => <button key={presetLabel} type="button" onClick={() => { onChange(presetValue); setOpen(false) }}>{presetLabel}</button>)}</div></aside>}
         </div>
       ) : null
   return (

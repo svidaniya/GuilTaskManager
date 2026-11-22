@@ -18,7 +18,6 @@ import type {
   TaskStatus,
   TaskStatusDefinition,
   TaskStatusInput,
-  RecurrenceRule,
   Tag,
   TagInput,
   UpdateTaskInput
@@ -109,14 +108,6 @@ const migrations: Migration[] = [
       created_at TEXT NOT NULL
     );
     CREATE INDEX idx_time_adjustments_task ON time_adjustments(task_id, created_at);`
-  },
-  {
-    version: 4,
-    sql: `ALTER TABLE tasks ADD COLUMN recurrence_json TEXT;
-      ALTER TABLE tasks ADD COLUMN recurrence_series_id TEXT;
-      ALTER TABLE tasks ADD COLUMN occurrence_key TEXT;
-      CREATE UNIQUE INDEX idx_tasks_recurrence_occurrence ON tasks(recurrence_series_id, occurrence_key)
-        WHERE recurrence_series_id IS NOT NULL AND occurrence_key IS NOT NULL;`
   }
 ]
 
@@ -387,21 +378,11 @@ export function listTasks(): Task[] {
               completed_at AS completedAt,
               description, start_at AS startAt, due_at AS dueAt,
               estimated_seconds AS estimatedSeconds, priority,
-              complete_when_subtasks_complete AS completeWhenSubtasksComplete,
-              recurrence_json AS recurrence, recurrence_series_id AS recurrenceSeriesId
+              complete_when_subtasks_complete AS completeWhenSubtasksComplete
        FROM tasks WHERE parent_task_id IS NULL ORDER BY position ASC, created_at ASC, id ASC`
     )
     .all() as unknown as Omit<Task, 'tags'>[]
-  return attachSubtasks(attachTags(tasks).map(parseTaskRecurrence))
-}
-
-function parseTaskRecurrence(task: Task): Task {
-  const raw = task.recurrence as unknown
-  let recurrence: RecurrenceRule | null = null
-  if (typeof raw === 'string') {
-    try { recurrence = JSON.parse(raw) as RecurrenceRule } catch { recurrence = null }
-  } else if (raw && typeof raw === 'object') recurrence = raw as RecurrenceRule
-  return { ...task, recurrence }
+  return attachSubtasks(attachTags(tasks))
 }
 
 export function listTags(): Tag[] {
@@ -647,7 +628,6 @@ export function createTask(input: CreateTaskInput): Task {
   const startAt = input.startAt == null ? null : validateDate(input.startAt, 'início')
   const dueAt = input.dueAt == null ? null : validateDate(input.dueAt, 'prazo')
   const priority = input.priority == null ? null : validatePriority(input.priority)
-  const recurrence = input.recurrence == null ? null : validateRecurrence(input.recurrence)
   if (startAt && dueAt && startAt > dueAt) throw new Error('O prazo deve ser posterior ao início.')
   const connection = getDatabase()
   const parentTaskId = input?.parentTaskId === undefined ? null : input.parentTaskId
@@ -683,16 +663,14 @@ export function createTask(input: CreateTaskInput): Task {
     estimatedSeconds: null,
     priority,
     completeWhenSubtasksComplete: false,
-    recurrence,
-    recurrenceSeriesId: recurrence ? randomUUID() : null,
     tags: [],
     subtasks: [],
     subtaskProgress: { completed: 0, total: 0 }
   }
   connection
     .prepare(
-      `INSERT INTO tasks (id, title, status, position, created_at, updated_at, parent_task_id, description, start_at, due_at, priority, recurrence_json, recurrence_series_id, occurrence_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO tasks (id, title, status, position, created_at, updated_at, parent_task_id, description, start_at, due_at, priority)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       task.id,
@@ -705,10 +683,7 @@ export function createTask(input: CreateTaskInput): Task {
       task.description,
       task.startAt,
       task.dueAt,
-      task.priority,
-      recurrence ? JSON.stringify(recurrence) : null,
-      task.recurrenceSeriesId,
-      recurrence ? occurrenceKey(dueAt ?? startAt ?? now) : null
+      task.priority
     )
   return parentTaskId ? getTask(parentTaskId) : getTask(task.id)
 }
@@ -740,7 +715,6 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
   const priority =
     input.priority === undefined ? currentTask.priority : validatePriority(input.priority)
   const tagIds = input.tagIds === undefined ? undefined : validateTagIds(input.tagIds)
-  const recurrence = input.recurrence === undefined ? currentTask.recurrence : input.recurrence === null ? null : validateRecurrence(input.recurrence)
   const updatedAt = new Date().toISOString()
   const db = getDatabase()
   db.exec('BEGIN')
@@ -748,7 +722,7 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
     const result = db
       .prepare(
         `UPDATE tasks SET title = ?, description = ?, start_at = ?, due_at = ?,
-       estimated_seconds = ?, priority = ?, complete_when_subtasks_complete = ?, recurrence_json = ?, recurrence_series_id = ?, updated_at = ? WHERE id = ?`
+       estimated_seconds = ?, priority = ?, complete_when_subtasks_complete = ?, updated_at = ? WHERE id = ?`
       )
       .run(
         title,
@@ -760,20 +734,11 @@ export function updateTask(id: string, input: UpdateTaskInput): Task {
         input.completeWhenSubtasksComplete === undefined
           ? Number(currentTask.completeWhenSubtasksComplete)
           : Number(validateAutoCompleteSetting(input.completeWhenSubtasksComplete)),
-        recurrence ? JSON.stringify(recurrence) : null,
-        recurrence ? ((getDatabase().prepare('SELECT recurrence_series_id AS id FROM tasks WHERE id=?').get(id) as {id:string|null}).id ?? randomUUID()) : null,
         updatedAt,
         id
       )
     if (result.changes === 0) throw new Error('A tarefa não foi encontrada.')
     if (tagIds !== undefined) replaceTaskTags(id, tagIds)
-    if (currentTask.recurrenceSeriesId && input.recurrenceScope === 'future') {
-      db.prepare(`UPDATE tasks SET title=?,description=?,start_at=?,due_at=?,estimated_seconds=?,priority=?,recurrence_json=?,updated_at=?
-        WHERE recurrence_series_id=? AND occurrence_key>? AND completed_at IS NULL`)
-        .run(title, description, startAt, dueAt, estimatedSeconds, priority,
-          recurrence ? JSON.stringify(recurrence) : null, updatedAt, currentTask.recurrenceSeriesId,
-          occurrenceKey(currentTask.dueAt ?? currentTask.startAt ?? currentTask.createdAt))
-    }
     if (input.status !== undefined && input.status !== currentTask.status)
       updateStatus(id, input.status)
     db.exec('COMMIT')
@@ -795,74 +760,7 @@ export function completeTask(id: string): Task {
   validateTaskId(id)
   const status = listTaskStatuses().find((item) => item.isCompleted)
   if (!status) throw new Error('Defina um status de conclusão nas configurações.')
-  const db = getDatabase()
-  const task = getTask(id)
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const fresh = db.prepare('SELECT status, recurrence_json AS recurrence, recurrence_series_id AS seriesId, occurrence_key AS occurrenceKey, parent_task_id AS parentId FROM tasks WHERE id=?').get(id) as {status:string;recurrence:string|null;seriesId:string|null;occurrenceKey:string|null;parentId:string|null}
-    const alreadyCompleted = listTaskStatuses().some((item) => item.name === fresh.status && item.isCompleted)
-    updateStatus(id, status.name)
-    if (!alreadyCompleted && fresh.recurrence && fresh.seriesId && !fresh.parentId) {
-      const rule = validateRecurrence(JSON.parse(fresh.recurrence))
-      if (rule.active) createNextOccurrence(task, rule, fresh.seriesId, fresh.occurrenceKey)
-    }
-    db.exec('COMMIT')
-  } catch (error) {
-    db.exec('ROLLBACK')
-    throw error
-  }
-  return getTask(id)
-}
-
-export function endRecurrence(id: string): Task {
-  validateTaskId(id)
-  const db = getDatabase()
-  const row = db.prepare('SELECT recurrence_series_id AS seriesId FROM tasks WHERE id=?').get(id) as {seriesId:string|null}|undefined
-  if (!row) throw new Error('A tarefa não foi encontrada.')
-  if (row.seriesId) db.prepare("UPDATE tasks SET recurrence_json = json_set(recurrence_json, '$.active', 0) WHERE recurrence_series_id = ? AND recurrence_json IS NOT NULL").run(row.seriesId)
-  return getTask(id)
-}
-
-function validateRecurrence(value: unknown): RecurrenceRule {
-  const rule = value as RecurrenceRule
-  if (!rule || !['daily','weekdays','weekly','monthly','interval'].includes(rule.frequency)) throw new Error('Regra de recorrência inválida.')
-  const interval = rule.frequency === 'interval' ? rule.interval : Math.max(1, rule.interval || 1)
-  if (!Number.isInteger(interval) || interval < 1 || interval > 365) throw new Error('O intervalo deve estar entre 1 e 365.')
-  const weekdays = Array.isArray(rule.weekdays) ? [...new Set(rule.weekdays)] : []
-  if (weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) throw new Error('Selecione dias da semana válidos.')
-  const endDate = rule.endDate || null
-  if (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw new Error('Data final inválida.')
-  if (rule.frequency === 'weekly' && !weekdays.length) throw new Error('Selecione ao menos um dia da semana.')
-  const dayOfMonth = rule.dayOfMonth == null ? null : Number(rule.dayOfMonth)
-  if (dayOfMonth !== null && (!Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31)) throw new Error('Dia do mês inválido.')
-  return { frequency: rule.frequency, interval, weekdays, dayOfMonth, endDate, active: rule.active !== false }
-}
-
-function occurrenceKey(value: string): string { return value.slice(0, 10) }
-function createNextOccurrence(task: Task, rule: RecurrenceRule, seriesId: string, previousKey: string|null): void {
-  let date = new Date(task.dueAt ?? task.startAt ?? task.createdAt)
-  const persistentRule = { ...rule, dayOfMonth: rule.dayOfMonth ?? date.getDate() }
-  if (previousKey && occurrenceKey(date.toISOString()) < previousKey) date = new Date(`${previousKey}T12:00:00`)
-  const originalDay = persistentRule.dayOfMonth!
-  const sourceDate = new Date(date)
-  for (let tries = 0; tries < 3700; tries++) {
-    if (rule.frequency === 'daily') date.setDate(date.getDate() + rule.interval)
-    else if (rule.frequency === 'weekdays') { do { date.setDate(date.getDate() + 1) } while (date.getDay() === 0 || date.getDay() === 6) }
-    else if (rule.frequency === 'weekly') { do { date.setDate(date.getDate() + 1) } while (!rule.weekdays.includes(date.getDay())) }
-    else if (rule.frequency === 'monthly') { date.setDate(1); date.setMonth(date.getMonth() + rule.interval); date.setDate(Math.min(originalDay, new Date(date.getFullYear(), date.getMonth()+1, 0).getDate())) }
-    else date.setDate(date.getDate() + rule.interval)
-    const key = occurrenceKey(date.toISOString())
-    if (rule.endDate && key > rule.endDate) return
-    if (key === previousKey) continue
-    const db = getDatabase()
-    const position = (db.prepare('SELECT COALESCE(MAX(position),-1)+1 AS next FROM tasks WHERE parent_task_id IS NULL').get() as {next:number}).next
-    const now = new Date().toISOString()
-    const startAt = task.startAt ? new Date(new Date(task.startAt).getTime() + (date.getTime() - new Date(task.dueAt ?? task.startAt ?? task.createdAt).getTime())).toISOString() : null
-    const dueAt = task.dueAt ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), sourceDate.getHours(), sourceDate.getMinutes(), sourceDate.getSeconds(), sourceDate.getMilliseconds()).toISOString() : null
-    db.prepare(`INSERT OR IGNORE INTO tasks(id,title,status,position,created_at,updated_at,description,start_at,due_at,estimated_seconds,priority,complete_when_subtasks_complete,recurrence_json,recurrence_series_id,occurrence_key)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(randomUUID(),task.title,listTaskStatuses().find(s=>s.isInitial)?.name ?? 'Pendente',position,now,now,task.description,startAt,dueAt,task.estimatedSeconds,task.priority,Number(task.completeWhenSubtasksComplete),JSON.stringify(persistentRule),seriesId,key)
-    return
-  }
+  return setTaskStatus(id, status.name)
 }
 
 export function reopenTask(id: string): Task {
@@ -938,19 +836,18 @@ function getTask(id: string): Task {
          completed_at AS completedAt,
          description, start_at AS startAt, due_at AS dueAt,
          estimated_seconds AS estimatedSeconds, priority,
-         complete_when_subtasks_complete AS completeWhenSubtasksComplete,
-         recurrence_json AS recurrence, recurrence_series_id AS recurrenceSeriesId
+         complete_when_subtasks_complete AS completeWhenSubtasksComplete
        FROM tasks WHERE id = ?`
     )
     .get(id) as Task | undefined
   if (!task) throw new Error('A tarefa não foi encontrada.')
-  const base = parseTaskRecurrence({
+  const base = ({
     ...task,
     completeWhenSubtasksComplete: Boolean(task.completeWhenSubtasksComplete),
     tags: readTaskTags(id),
     subtasks: [],
     subtaskProgress: { completed: 0, total: 0 }
-  })
+  }) as Task
   const isSubtask = Boolean(
     (
       getDatabase().prepare('SELECT parent_task_id FROM tasks WHERE id=?').get(id) as {
@@ -970,7 +867,6 @@ function attachSubtasks(tasks: Task[]): Task[] {
     completed_at AS completedAt, description, start_at AS startAt, due_at AS dueAt,
     estimated_seconds AS estimatedSeconds, priority,
     complete_when_subtasks_complete AS completeWhenSubtasksComplete,
-    recurrence_json AS recurrence, recurrence_series_id AS recurrenceSeriesId,
     parent_task_id AS parentTaskId
     FROM tasks WHERE parent_task_id IN (${ids.map(() => '?').join(',')}) ORDER BY position, created_at, id`
     )

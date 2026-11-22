@@ -19,8 +19,7 @@ import type {
   Tag,
   TimeSession,
   TimeTrackerState,
-  UpdateTaskInput,
-  RecurrenceRule
+  UpdateTaskInput
 } from '../../../../shared/task'
 import {
   AdaptivePopover,
@@ -29,7 +28,6 @@ import {
   ContentSection,
   DateTimePicker,
   Input,
-  SelectPicker,
   TagMultiSelect,
   Textarea
 } from '../../components/ui'
@@ -44,6 +42,7 @@ import {
 import { TimeTrackerControl } from './TimeTrackerControl'
 
 const TIME_SESSION_PAGE_SIZE = 8
+
 
 export function TaskDetailsDialog({
   task,
@@ -97,8 +96,6 @@ export function TaskDetailsDialog({
   const [completeWhenSubtasksComplete, setCompleteWhenSubtasksComplete] = useState(
     task.completeWhenSubtasksComplete
   )
-  const [recurrence, setRecurrence] = useState<RecurrenceRule | null>(task.recurrence)
-  const [recurrenceScope, setRecurrenceScope] = useState<'occurrence' | 'future'>('occurrence')
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
   const [subtaskError, setSubtaskError] = useState('')
   const [subtaskBusy, setSubtaskBusy] = useState(false)
@@ -261,9 +258,7 @@ export function TaskDetailsDialog({
         estimatedSeconds,
         priority,
         tagIds: selectedTagIds,
-        completeWhenSubtasksComplete,
-        recurrence,
-        recurrenceScope
+        completeWhenSubtasksComplete
       })
     } finally {
       setIsSaving(false)
@@ -426,25 +421,6 @@ export function TaskDetailsDialog({
                   </a>
                 )}
               </div>
-            </div>
-          </ContentSection>
-          <ContentSection title="Recorrência" className="form-field full-field task-form-section recurrence-section" collapsible defaultCollapsed>
-            <p className="setting-description">{task.recurrenceSeriesId ? 'Esta tarefa pertence a uma série.' : 'Configure uma série para criar a próxima tarefa ao concluir esta ocorrência.'}</p>
-            <div className="task-marker-fields">
-              <label className="form-field">
-                <span>Repetir</span>
-                <SelectPicker label="Frequência da recorrência" value={recurrence?.frequency ?? 'none'} options={[
-                  {value:'none',label:'Não repetir'}, {value:'daily',label:'Diariamente'}, {value:'weekdays',label:'Dias úteis'}, {value:'weekly',label:'Semanalmente'}, {value:'monthly',label:'Mensalmente'}, {value:'interval',label:'A cada intervalo'}
-                ]} onChange={(value) => setRecurrence(value === 'none' ? null : { frequency: value as RecurrenceRule['frequency'], interval: recurrence?.interval ?? 1, weekdays: recurrence?.weekdays ?? [new Date(task.dueAt ?? task.startAt ?? Date.now()).getDay()], endDate: recurrence?.endDate ?? null, active: true })} />
-              </label>
-              {recurrence && <>
-                {recurrence.frequency === 'interval' && <label className="form-field"><span>Intervalo em dias</span><Input aria-label="Intervalo em dias" type="text" inputMode="numeric" value={String(recurrence.interval)} onChange={(event) => setRecurrence({...recurrence, interval:Number(event.target.value) || 1})} /></label>}
-                {recurrence.frequency === 'weekly' && <div className="form-field"><span>Dias da semana</span><div className="weekday-picker">{['D','S','T','Q','Q','S','S'].map((day,index) => <Button key={index} variant={recurrence.weekdays.includes(index) ? 'secondary' : 'ghost'} type="button" aria-pressed={recurrence.weekdays.includes(index)} onClick={() => setRecurrence({...recurrence,weekdays:recurrence.weekdays.includes(index)?recurrence.weekdays.filter(item=>item!==index):[...recurrence.weekdays,index]})}>{day}</Button>)}</div></div>}
-                <label className="form-field"><span>Encerrar em <small>Opcional</small></span><DateTimePicker label="Data final da recorrência" value={toLocalDateTime(recurrence.endDate ? `${recurrence.endDate}T12:00:00` : null)} onChange={(value) => setRecurrence({...recurrence,endDate:value ? toIsoDateTime(value)?.slice(0,10) ?? null : null})} /></label>
-                <label className="form-field"><span>Aplicar edição</span><SelectPicker label="Escopo da edição" value={recurrenceScope} options={[{value:'occurrence',label:'Somente esta ocorrência'},{value:'future',label:'Esta e as futuras'}]} onChange={(value) => setRecurrenceScope(value as 'occurrence'|'future')} /></label>
-                <Button variant="outline" type="button" onClick={() => setRecurrence({...recurrence,active:!recurrence.active})}>{recurrence.active ? 'Pausar recorrência' : 'Retomar recorrência'}</Button>
-                {task.recurrenceSeriesId && <Button variant="ghost" type="button" onClick={() => void window.api.tasks.endRecurrence(task.id).then(() => {setRecurrence({...recurrence,active:false}); return onRefresh()})}>Encerrar série</Button>}
-              </>}
             </div>
           </ContentSection>
           <ContentSection
@@ -811,8 +787,7 @@ export function TaskDetailsDialog({
             void removeSession(session)
           }}
         />
-      )}
-    </div>
+      )}    </div>
   )
 }
 

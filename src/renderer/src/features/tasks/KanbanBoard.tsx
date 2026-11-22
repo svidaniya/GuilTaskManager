@@ -4,7 +4,6 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Flag, GripVertical } from 'lu
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
 import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
-import { RecurringTaskMark } from './RecurringTaskMark'
 
 export function KanbanBoard({
   tasks,
@@ -142,7 +141,7 @@ export function KanbanBoard({
                           type="button"
                           onClick={() => onOpenDetails(task)}
                         >
-                          <span className="task-title-text">{task.title}</span>{task.recurrenceSeriesId && <RecurringTaskMark />}
+                          <span className="task-title-text">{task.title}</span>
                         </Button>
                         <GripVertical className="kanban-drag-handle" size={15} aria-hidden="true" />
                       </div>
