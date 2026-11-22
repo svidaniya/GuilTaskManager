@@ -1,10 +1,16 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
-import { useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { Button, DateTimePicker, SelectPicker } from '../../components/ui'
 import { StatusPicker } from './TaskRow'
-import { formatDateTime, formatEstimate, toIsoDateTime, toLocalDateTime } from './taskUtils'
+import {
+  formatDateTime,
+  formatEstimate,
+  getTaskDateQuickOptions,
+  toIsoDateTime,
+  toLocalDateTime
+} from './taskUtils'
 
 type GanttScale = 'day' | 'week' | 'month'
 type Tick = { start: Date; end: Date; label: string; detail: string; width: number }
@@ -12,6 +18,17 @@ const DAY_WIDTH = 42
 const WEEK_WIDTH = 112
 const MONTH_WIDTH = 128
 const DAY_MS = 86_400_000
+const SCROLL_EDGE_THRESHOLD = 120
+const LABEL_WIDTH = 280
+
+function tickCountFor(scale: GanttScale): number {
+  return scale === 'day' ? 350 : 120
+}
+
+function initialOffsetFor(scale: GanttScale): number {
+  const count = tickCountFor(scale)
+  return scale === 'day' ? 7 - Math.floor(count / 2) : -Math.floor(count / 2)
+}
 
 function dayStart(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -23,14 +40,14 @@ function addDays(date: Date, amount: number): Date {
   return result
 }
 
-function ticksFor(scale: GanttScale, offset: number, today: Date): Tick[] {
+function ticksFor(scale: GanttScale, offset: number, today: Date, count: number): Tick[] {
   const formatShort = (date: Date): string =>
     new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
       .format(date)
       .replace('.', '')
   if (scale === 'day') {
-    const first = addDays(dayStart(today), -7 + offset * 28)
-    return Array.from({ length: 35 }, (_, index) => {
+    const first = addDays(dayStart(today), -7 + offset)
+    return Array.from({ length: count }, (_, index) => {
       const start = addDays(first, index)
       return {
         start,
@@ -45,8 +62,8 @@ function ticksFor(scale: GanttScale, offset: number, today: Date): Tick[] {
   }
   if (scale === 'week') {
     const mondayOffset = (dayStart(today).getDay() + 6) % 7
-    const first = addDays(dayStart(today), -mondayOffset + offset * 84)
-    return Array.from({ length: 12 }, (_, index) => {
+    const first = addDays(dayStart(today), -mondayOffset + offset * 7)
+    return Array.from({ length: count }, (_, index) => {
       const start = addDays(first, index * 7)
       const end = addDays(start, 7)
       return {
@@ -58,8 +75,8 @@ function ticksFor(scale: GanttScale, offset: number, today: Date): Tick[] {
       }
     })
   }
-  const firstMonth = new Date(today.getFullYear(), today.getMonth() + offset * 12, 1)
-  return Array.from({ length: 12 }, (_, index) => {
+  const firstMonth = new Date(today.getFullYear(), today.getMonth() + offset, 1)
+  return Array.from({ length: count }, (_, index) => {
     const start = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + index, 1)
     const end = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + index + 1, 1)
     return {
@@ -120,29 +137,184 @@ export function GanttBoard({
     range: preferences.humanDateRange
   }
   const [scale, setScale] = useState<GanttScale>('day')
-  const [offset, setOffset] = useState(0)
+  const [offset, setOffset] = useState(() => initialOffsetFor('day'))
+  const [tickCount, setTickCount] = useState(() => tickCountFor('day'))
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const [dateError, setDateError] = useState('')
-  const today = new Date()
-  const ticks = ticksFor(scale, offset, today)
-  const chartTasks = tasks.filter((task) => task.startAt || task.dueAt)
+  const [isDragging, setIsDragging] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const pendingScrollAdjustment = useRef(0)
+  const pendingCenterDate = useRef<Date | null>(dayStart(new Date()))
+  const isRepositioning = useRef(false)
+  const dragState = useRef<{ pointerId: number; startX: number; startScrollLeft: number } | null>(
+    null
+  )
+  const [today, setToday] = useState(() => dayStart(new Date()))
+  const ticks = useMemo(
+    () => ticksFor(scale, offset, today, tickCount),
+    [scale, offset, today, tickCount]
+  )
+  const chartTasks = tasks
   const selectedTask = chartTasks.find((task) => task.id === selectedTaskId) ?? null
   const totalWidth = ticks.reduce((total, tick) => total + tick.width, 0)
-  const todayStart = dayStart(today)
+  const todayStart = today
   const todayX = positionFor(todayStart, ticks)
   const rangeStart = ticks[0].start
   const rangeEnd = addDays(ticks[ticks.length - 1].end, -1)
   const rangeLabel = `${formatDate(rangeStart)} – ${formatDate(rangeEnd)}${rangeStart.getFullYear() !== rangeEnd.getFullYear() ? `, ${rangeEnd.getFullYear()}` : ` ${rangeEnd.getFullYear()}`}`
   const tickWidth = ticks[0].width
 
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setToday((current) => {
+        const next = dayStart(new Date())
+        return current.getTime() === next.getTime() ? current : next
+      })
+    }, 60_000)
+    return () => window.clearInterval(interval)
+  }, [])
+
+  const setScrollLeft = useCallback((scrollLeft: number): void => {
+    if (!scrollRef.current) return
+    isRepositioning.current = true
+    scrollRef.current.scrollLeft = scrollLeft
+    window.requestAnimationFrame(() => {
+      isRepositioning.current = false
+    })
+  }, [])
+
+  const centerDateInViewport = useCallback(
+    (date: Date, dateTicks: Tick[]): void => {
+      const scrollElement = scrollRef.current
+      if (!scrollElement) return
+      const timelineViewportWidth = Math.max(0, scrollElement.clientWidth - LABEL_WIDTH)
+      setScrollLeft(positionFor(date, dateTicks) - timelineViewportWidth / 2)
+    },
+    [setScrollLeft]
+  )
+
+  useLayoutEffect(() => {
+    const scrollElement = scrollRef.current
+    const centerDate = pendingCenterDate.current
+    if (scrollElement && centerDate) {
+      pendingCenterDate.current = null
+      pendingScrollAdjustment.current = 0
+      centerDateInViewport(centerDate, ticks)
+      return
+    }
+    if (scrollElement && pendingScrollAdjustment.current) {
+      scrollElement.scrollLeft += pendingScrollAdjustment.current
+      pendingScrollAdjustment.current = 0
+      isRepositioning.current = false
+    }
+  }, [centerDateInViewport, offset, scale, tickCount, ticks])
+
+  function shiftTimeline(direction: -1 | 1, amount = 1): boolean {
+    const scrollElement = scrollRef.current
+    if (!scrollElement || isRepositioning.current) return false
+    const maxScrollLeft = scrollElement.scrollWidth - scrollElement.clientWidth
+    const shiftWidth = tickWidth * amount
+    if (maxScrollLeft <= shiftWidth) return false
+    isRepositioning.current = true
+    pendingScrollAdjustment.current = direction < 0 ? shiftWidth : -shiftWidth
+    setOffset((current) => current + direction * amount)
+    return true
+  }
+
+  function handleTimelineScroll(event: React.UIEvent<HTMLDivElement>): void {
+    if (isRepositioning.current) return
+    const element = event.currentTarget
+    const maxScrollLeft = element.scrollWidth - element.clientWidth
+    if (maxScrollLeft <= tickWidth) return
+    const edgeThreshold = Math.min(SCROLL_EDGE_THRESHOLD, Math.floor(tickWidth / 2) - 1)
+    if (element.scrollLeft <= edgeThreshold) {
+      shiftTimeline(-1)
+    } else if (maxScrollLeft - element.scrollLeft <= edgeThreshold) {
+      shiftTimeline(1)
+    }
+  }
+
+  function handleTimelineWheel(event: React.WheelEvent<HTMLDivElement>): void {
+    const element = event.currentTarget
+    const deltaX = event.shiftKey ? event.deltaY : event.deltaX
+    const maxScrollLeft = element.scrollWidth - element.clientWidth
+    if (deltaX < 0 && element.scrollLeft <= 1) {
+      if (shiftTimeline(-1)) event.preventDefault()
+    } else if (deltaX > 0 && maxScrollLeft - element.scrollLeft <= 1) {
+      if (shiftTimeline(1)) event.preventDefault()
+    }
+  }
+
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>): void {
+    if (event.button !== 0) return
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, input, select, textarea, a, [role="button"], [role="combobox"]')
+    ) {
+      return
+    }
+    dragState.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScrollLeft: event.currentTarget.scrollLeft
+    }
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setIsDragging(true)
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>): void {
+    const drag = dragState.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    event.currentTarget.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX)
+    event.preventDefault()
+  }
+
+  function endPointerDrag(event: React.PointerEvent<HTMLDivElement>): void {
+    if (dragState.current?.pointerId !== event.pointerId) return
+    dragState.current = null
+    setIsDragging(false)
+  }
+
+  function resetTimeline(): void {
+    pendingScrollAdjustment.current = 0
+    const initialOffset = initialOffsetFor(scale)
+    const initialTickCount = tickCountFor(scale)
+    pendingCenterDate.current = todayStart
+    setOffset(initialOffset)
+    setTickCount(initialTickCount)
+    if (offset === initialOffset && tickCount === initialTickCount) {
+      pendingCenterDate.current = null
+      centerDateInViewport(todayStart, ticks)
+    }
+  }
+
+  function navigatePeriod(direction: -1 | 1): void {
+    const scrollElement = scrollRef.current
+    if (!scrollElement) return
+    scrollElement.scrollBy({
+      left: direction * Math.max(tickWidth, scrollElement.clientWidth * 0.8),
+      behavior: 'smooth'
+    })
+  }
+
   function navigateTo(date: Date): void {
     const difference = Math.round((dayStart(date).getTime() - todayStart.getTime()) / DAY_MS)
-    if (scale === 'day') setOffset(Math.floor((difference + 7) / 28))
-    else if (scale === 'week') setOffset(Math.floor(difference / 84))
-    else {
+    let nextOffset: number
+    if (scale === 'day') nextOffset = difference - Math.floor(tickCount / 2) + 7
+    else if (scale === 'week') {
+      const mondayOffset = (todayStart.getDay() + 6) % 7
+      nextOffset = Math.floor((difference + mondayOffset) / 7) - Math.floor(tickCount / 2)
+    } else {
       const monthDifference =
         (date.getFullYear() - today.getFullYear()) * 12 + date.getMonth() - today.getMonth()
-      setOffset(Math.floor(monthDifference / 12))
+      nextOffset = monthDifference - Math.floor(tickCount / 2)
+    }
+    pendingCenterDate.current = dayStart(date)
+    setOffset(nextOffset)
+    if (offset === nextOffset) {
+      pendingCenterDate.current = null
+      centerDateInViewport(dayStart(date), ticks)
     }
   }
 
@@ -159,8 +331,13 @@ export function GanttBoard({
   }
 
   function renderTask(task: Task): React.JSX.Element {
-    const start = dateOnly(task.startAt) ?? dateOnly(task.dueAt)!
+    const hasPlannedDates = Boolean(task.startAt || task.dueAt)
+    const start =
+      dateOnly(task.startAt) ?? dateOnly(task.dueAt) ?? dateOnly(task.createdAt) ?? todayStart
     const end = dateOnly(task.dueAt) ?? start
+    const dateDescription = hasPlannedDates
+      ? `${task.startAt ? `Início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}`.trim()
+      : `Sem datas planejadas · criada em ${formatDateTime(task.createdAt, humanDateOptions)}`
     const startPosition = positionFor(start, ticks)
     const endPosition = positionFor(addDays(end, 1), ticks)
     const left = Math.max(0, Math.min(totalWidth, startPosition))
@@ -245,8 +422,8 @@ export function GanttBoard({
             <button
               className={`gantt-offscreen-marker ${outsideLeft ? 'left' : 'right'}`}
               type="button"
-              title={`${task.title}: ${task.startAt ? `Início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}`}
-              aria-label={`${task.title}, período fora da janela visível. Navegar até o período da tarefa.`}
+              title={`${task.title}: ${dateDescription}`}
+              aria-label={`${task.title}, período fora da janela visível. ${dateDescription}. Navegar até o período da tarefa.`}
               onClick={() => navigateTo(outsideLeft ? start : end)}
             >
               {outsideLeft ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
@@ -254,7 +431,7 @@ export function GanttBoard({
           ) : (
             <>
               <button
-                className={`gantt-bar${status?.isCancelled ? ' cancelled' : ''}${partiallyLeft ? ' clipped-left' : ''}${partiallyRight ? ' clipped-right' : ''}`}
+                className={`gantt-bar${status?.isCancelled ? ' cancelled' : ''}${!hasPlannedDates ? ' context-date' : ''}${partiallyLeft ? ' clipped-left' : ''}${partiallyRight ? ' clipped-right' : ''}`}
                 style={
                   {
                     left,
@@ -265,8 +442,8 @@ export function GanttBoard({
                   } as React.CSSProperties
                 }
                 type="button"
-                title={`${task.title} · ${task.startAt ? `Início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}`}
-                aria-label={`${task.title}; status ${task.status}; ${task.startAt ? `início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}. Selecionar para ajustar as datas.`}
+                title={`${task.title} · ${dateDescription}`}
+                aria-label={`${task.title}; status ${task.status}; ${dateDescription}. Selecionar para ajustar as datas.`}
                 aria-pressed={selected}
                 onClick={() => {
                   setSelectedTaskId(task.id)
@@ -277,7 +454,11 @@ export function GanttBoard({
                 className="gantt-bar-title"
                 type="button"
                 style={{ left: labelLeft, maxWidth: clippedWidth }}
-                title={`${task.title}: ${formatDate(start)} – ${formatDate(end)}`}
+                title={
+                  hasPlannedDates
+                    ? `${task.title}: ${formatDate(start)} – ${formatDate(end)}`
+                    : `${task.title}: criada em ${formatDate(start)}`
+                }
                 onClick={() => onOpenDetails(task)}
               >
                 {task.title}
@@ -298,7 +479,7 @@ export function GanttBoard({
             type="button"
             aria-label="Período anterior"
             title="Período anterior"
-            onClick={() => setOffset((current) => current - 1)}
+            onClick={() => navigatePeriod(-1)}
           >
             <ChevronLeft size={16} />
           </Button>
@@ -306,7 +487,7 @@ export function GanttBoard({
             variant="ghost"
             className="gantt-today-button"
             type="button"
-            onClick={() => setOffset(0)}
+            onClick={resetTimeline}
           >
             <CalendarDays size={14} />
             Hoje
@@ -316,7 +497,7 @@ export function GanttBoard({
             type="button"
             aria-label="Próximo período"
             title="Próximo período"
-            onClick={() => setOffset((current) => current + 1)}
+            onClick={() => navigatePeriod(1)}
           >
             <ChevronRight size={16} />
           </Button>
@@ -331,8 +512,12 @@ export function GanttBoard({
             { value: 'month', label: 'Meses' }
           ]}
           onChange={(value) => {
-            setScale(value as GanttScale)
-            setOffset(0)
+            const nextScale = value as GanttScale
+            pendingCenterDate.current = todayStart
+            setScale(nextScale)
+            pendingScrollAdjustment.current = 0
+            setOffset(initialOffsetFor(nextScale))
+            setTickCount(tickCountFor(nextScale))
           }}
         />
       </div>
@@ -349,6 +534,9 @@ export function GanttBoard({
               label={`Data de início de ${selectedTask.title}`}
               value={toLocalDateTime(selectedTask.startAt)}
               onChange={(value) => updateDate(selectedTask, 'startAt', value)}
+              allowTextEntry
+              quickDatesSide="right"
+              quickDates={getTaskDateQuickOptions('start')}
             />
           </label>
           <label>
@@ -357,8 +545,24 @@ export function GanttBoard({
               label={`Prazo de ${selectedTask.title}`}
               value={toLocalDateTime(selectedTask.dueAt)}
               onChange={(value) => updateDate(selectedTask, 'dueAt', value)}
+              allowTextEntry
+              quickDatesSide="left"
+              quickDates={getTaskDateQuickOptions('due')}
             />
           </label>
+          <Button
+            variant="ghost"
+            className="gantt-date-editor-close"
+            type="button"
+            aria-label="Fechar painel de datas planejadas"
+            title="Fechar painel de datas planejadas"
+            onClick={() => {
+              setSelectedTaskId(null)
+              setDateError('')
+            }}
+          >
+            <X size={14} aria-hidden="true" />
+          </Button>
         </div>
       )}
       {dateError && (
@@ -368,7 +572,15 @@ export function GanttBoard({
       )}
 
       <div
-        className="gantt-scroll"
+        className={`gantt-scroll${isDragging ? ' is-dragging' : ''}`}
+        ref={scrollRef}
+        onScroll={handleTimelineScroll}
+        onWheel={handleTimelineWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endPointerDrag}
+        onPointerCancel={endPointerDrag}
+        onLostPointerCapture={endPointerDrag}
         role="region"
         aria-label="Cronograma; role horizontalmente para navegar"
         tabIndex={0}
@@ -377,7 +589,7 @@ export function GanttBoard({
           className="gantt-grid"
           style={
             {
-              '--gantt-label-width': '280px',
+              '--gantt-label-width': `${LABEL_WIDTH}px`,
               '--gantt-total-width': `${totalWidth}px`,
               '--gantt-tick-width': `${tickWidth}px`
             } as React.CSSProperties
@@ -405,7 +617,7 @@ export function GanttBoard({
             chartTasks.map(renderTask)
           ) : (
             <div className="gantt-empty" style={{ width: totalWidth }}>
-              Nenhuma tarefa com data de início ou prazo nos resultados atuais.
+              Nenhuma tarefa nos resultados atuais.
             </div>
           )}
         </div>

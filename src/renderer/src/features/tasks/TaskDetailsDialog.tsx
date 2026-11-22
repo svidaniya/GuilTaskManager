@@ -38,7 +38,7 @@ import { normalizeTaskDescription } from './markdown'
 import {
   formatEstimate,
   formatDateTime,
-  getPresetDate,
+  getTaskDateQuickOptions,
   parseDuration,
   toIsoDateTime,
   toLocalDateTime
@@ -992,22 +992,6 @@ export function DateTimeField({
   value: string
   onChange: (value: string) => void
 }): React.JSX.Element {
-  const presets = [
-    { id: 'today', label: 'Hoje' },
-    { id: 'later', label: 'Mais tarde' },
-    { id: 'tomorrow', label: 'Amanhã' },
-    { id: 'weekend', label: 'Este final de semana' },
-    { id: 'nextWeek', label: 'Semana que vem' },
-    { id: 'nextWeekend', label: 'Próximo final de semana' },
-    { id: 'twoWeeks', label: '2 semanas' },
-    { id: 'fourWeeks', label: '4 semanas' },
-    { id: 'yesterday', label: 'Ontem' },
-    { id: 'dayBeforeYesterday', label: 'Anteontem' },
-    { id: 'lastWeek', label: 'Semana passada' },
-    { id: 'twoWeeksAgo', label: '2 semanas atrás' },
-    { id: 'fourWeeksAgo', label: '4 semanas atrás' }
-  ]
-
   return (
     <div className="form-field date-time-field">
       <span>
@@ -1019,10 +1003,7 @@ export function DateTimeField({
         onChange={onChange}
         allowTextEntry
         quickDatesSide={field === 'start' ? 'right' : 'left'}
-        quickDates={presets.map(({ id, label: presetLabel }) => ({
-          label: presetLabel,
-          value: getPresetDate(id, field)
-        }))}
+        quickDates={getTaskDateQuickOptions(field)}
       />
     </div>
   )

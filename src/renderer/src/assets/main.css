@@ -2045,6 +2045,11 @@ button:focus-visible {
   min-height: 31px;
   font-size: 9px;
 }
+.gantt-date-editor-close {
+  min-width: 29px;
+  min-height: 31px;
+  padding: 4px;
+}
 .gantt-date-error {
   margin: -5px 2px 0;
   color: var(--danger);
@@ -2056,7 +2061,13 @@ button:focus-visible {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 35%, transparent);
+  cursor: grab;
   scrollbar-color: var(--border) transparent;
+}
+.gantt-scroll.is-dragging,
+.gantt-scroll.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
 }
 .gantt-scroll:focus-visible {
   outline: 2px solid var(--primary);
@@ -2234,6 +2245,7 @@ button:focus-visible {
 }
 .gantt-track {
   position: relative;
+  z-index: 1;
   display: flex;
   height: 56px;
   overflow: visible;
@@ -2285,6 +2297,10 @@ button:focus-visible {
   border-color: var(--bar-color);
   background: color-mix(in srgb, var(--bar-color) 30%, var(--surface));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--bar-color) 12%, transparent);
+}
+.gantt-bar.context-date {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--bar-color) 8%, var(--surface));
 }
 .gantt-bar:focus-visible,
 .gantt-bar-title:focus-visible,

@@ -1,3 +1,19 @@
+const TASK_DATE_PRESETS = [
+  { id: 'today', label: 'Hoje' },
+  { id: 'later', label: 'Mais tarde' },
+  { id: 'tomorrow', label: 'Amanhã' },
+  { id: 'weekend', label: 'Este final de semana' },
+  { id: 'nextWeek', label: 'Semana que vem' },
+  { id: 'nextWeekend', label: 'Próximo final de semana' },
+  { id: 'twoWeeks', label: '2 semanas' },
+  { id: 'fourWeeks', label: '4 semanas' },
+  { id: 'yesterday', label: 'Ontem' },
+  { id: 'dayBeforeYesterday', label: 'Anteontem' },
+  { id: 'lastWeek', label: 'Semana passada' },
+  { id: 'twoWeeksAgo', label: '2 semanas atrás' },
+  { id: 'fourWeeksAgo', label: '4 semanas atrás' }
+] as const
+
 export function getPresetDate(
   preset: string,
   field: 'start' | 'due',
@@ -78,6 +94,16 @@ export function getPresetDate(
     date.setSeconds(0, 0)
   }
   return dateToLocalInputValue(date)
+}
+
+export function getTaskDateQuickOptions(field: 'start' | 'due'): {
+  label: string
+  value: string
+}[] {
+  return TASK_DATE_PRESETS.map(({ id, label }) => ({
+    label,
+    value: getPresetDate(id, field)
+  }))
 }
 
 export function dateToLocalInputValue(date: Date): string {
