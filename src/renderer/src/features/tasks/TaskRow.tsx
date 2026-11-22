@@ -1,6 +1,5 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useRef, useState } from 'react'
 import {
   AlertTriangle,
   Check,
@@ -12,7 +11,7 @@ import {
   X
 } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
-import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
+import { AdaptivePopover } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { TimeTrackerControl } from './TimeTrackerControl'
 import { RecurringTaskMark } from './RecurringTaskMark'
@@ -70,7 +69,7 @@ export function TaskRow({
           <div className="task-row-subtitle">
             {task.startAt && (
               <span className="task-meta-item">
-                Início {formatDateTime(task.startAt, humanDateOptions)}
+                InÃ­cio {formatDateTime(task.startAt, humanDateOptions)}
               </span>
             )}
             {task.dueAt && (
@@ -98,7 +97,7 @@ export function TaskRow({
             {task.subtaskProgress.total > 0 && (
               <span
                 className="task-subtask-summary"
-                aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluídas`}
+                aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluÃ­das`}
               >
                 {task.subtaskProgress.completed}/{task.subtaskProgress.total} subtarefas
               </span>
@@ -191,19 +190,13 @@ export function TaskRow({
 export function StatusPicker({
   status,
   statuses,
-  onChange,
-  portal = false
+  onChange
 }: {
   status: TaskStatus
   statuses: TaskStatusDefinition[]
   onChange: (status: TaskStatus) => void
-  portal?: boolean
 }): React.JSX.Element {
-  return portal ? (
-    <PortalStatusPicker status={status} statuses={statuses} onChange={onChange} />
-  ) : (
-    <InlineStatusPicker status={status} statuses={statuses} onChange={onChange} />
-  )
+  return <InlineStatusPicker status={status} statuses={statuses} onChange={onChange} />
 }
 
 function InlineStatusPicker({
@@ -216,13 +209,16 @@ function InlineStatusPicker({
   onChange: (status: TaskStatus) => void
 }): React.JSX.Element {
   const pickerRef = useRef<HTMLDetailsElement>(null)
-  useDismissDetailsOnOutsideClick(pickerRef)
+  const triggerRef = useRef<HTMLElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
   const definition = statuses.find((item) => item.name === status)
   const colorStyle = { '--status-color': definition?.color ?? '#8d909b' } as React.CSSProperties
 
   return (
-    <details ref={pickerRef} className="status-picker">
+    <details ref={pickerRef} className="status-picker" onToggle={() => setOpen(pickerRef.current?.open ?? false)}>
       <summary
+        ref={triggerRef}
         className={`status-dot-trigger${definition?.isCancelled ? ' status-cancelled' : ''}`}
         style={colorStyle}
         aria-label={`Status: ${status}`}
@@ -230,6 +226,7 @@ function InlineStatusPicker({
       >
         <i />
       </summary>
+      {open && <AdaptivePopover anchorRef={triggerRef} containerRef={menuRef} onDismiss={() => { setOpen(false); pickerRef.current?.removeAttribute('open') }}>
       <div className="status-menu" role="menu">
         {statuses.map((item) => (
           <button
@@ -239,9 +236,10 @@ function InlineStatusPicker({
             role="menuitemradio"
             aria-checked={status === item.name}
             style={{ '--status-color': item.color } as React.CSSProperties}
-            onClick={(event) => {
+            onClick={() => {
               onChange(item.name)
-              event.currentTarget.closest('details')?.removeAttribute('open')
+              setOpen(false)
+              pickerRef.current?.removeAttribute('open')
             }}
           >
             <i />
@@ -250,121 +248,7 @@ function InlineStatusPicker({
           </button>
         ))}
       </div>
-    </details>
-  )
-}
-
-function PortalStatusPicker({
-  status,
-  statuses,
-  onChange
-}: {
-  status: TaskStatus
-  statuses: TaskStatusDefinition[]
-  onChange: (status: TaskStatus) => void
-}): React.JSX.Element {
-  const pickerRef = useRef<HTMLDetailsElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
-  const definition = statuses.find((item) => item.name === status)
-  const colorStyle = { '--status-color': definition?.color ?? '#8d909b' } as React.CSSProperties
-
-  useLayoutEffect(() => {
-    if (!open) return
-    const updatePosition = (): void => {
-      const trigger = pickerRef.current?.querySelector('summary')
-      const menu = menuRef.current
-      if (!trigger || !menu) return
-      const triggerRect = trigger.getBoundingClientRect()
-      const menuRect = menu.getBoundingClientRect()
-      const left = Math.max(8, Math.min(triggerRect.left, window.innerWidth - menuRect.width - 8))
-      const below = triggerRect.bottom + 7
-      const top =
-        below + menuRect.height <= window.innerHeight - 8
-          ? below
-          : Math.max(8, triggerRect.top - menuRect.height - 7)
-      setPosition({ top, left })
-    }
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      window.removeEventListener('scroll', updatePosition, true)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const dismiss = (event: PointerEvent): void => {
-      const target = event.target
-      if (
-        !(target instanceof Node) ||
-        pickerRef.current?.contains(target) ||
-        menuRef.current?.contains(target)
-      )
-        return
-      pickerRef.current?.removeAttribute('open')
-      setOpen(false)
-    }
-    const dismissEscape = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      pickerRef.current?.removeAttribute('open')
-      setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', dismissEscape)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', dismissEscape)
-    }
-  }, [open])
-
-  return (
-    <details
-      ref={pickerRef}
-      className="status-picker gantt-status-picker"
-      onToggle={() => setOpen(pickerRef.current?.open ?? false)}
-    >
-      <summary
-        className={`status-dot-trigger${definition?.isCancelled ? ' status-cancelled' : ''}`}
-        style={colorStyle}
-        aria-label={`Status: ${status}`}
-        title={`Status: ${status}`}
-      >
-        <i />
-      </summary>
-      {open &&
-        createPortal(
-          <div
-            ref={menuRef}
-            className="status-menu status-menu-portal"
-            role="menu"
-            style={{ top: position.top, left: position.left }}
-          >
-            {statuses.map((item) => (
-              <button
-                key={item.name}
-                className={`status-menu-item${status === item.name ? ' selected' : ''}${item.isCancelled ? ' status-cancelled' : ''}`}
-                type="button"
-                role="menuitemradio"
-                aria-checked={status === item.name}
-                style={{ '--status-color': item.color } as React.CSSProperties}
-                onClick={() => {
-                  onChange(item.name)
-                  pickerRef.current?.removeAttribute('open')
-                  setOpen(false)
-                }}
-              >
-                <i />
-                <span>{item.name}</span>
-                {status === item.name && <Check size={14} />}
-              </button>
-            ))}
-          </div>,
-          document.body
-        )}
+      </AdaptivePopover>}
     </details>
   )
 }

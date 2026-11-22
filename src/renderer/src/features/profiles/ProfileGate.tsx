@@ -19,6 +19,7 @@ export function ProfileGate(): React.JSX.Element {
   const [editing, setEditing] = useState<Profile | 'new' | null>(null)
   const [name, setName] = useState('')
   const [avatar, setAvatar] = useState<string | null>(null)
+  const [profileDatabasePath, setProfileDatabasePath] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   async function load(): Promise<void> {
     try {
@@ -58,6 +59,19 @@ export function ProfileGate(): React.JSX.Element {
   useEffect(() => {
     if (!active) document.documentElement.dataset.theme = 'dark'
   }, [active])
+  useEffect(() => {
+    if (!editing || editing === 'new') {
+      setProfileDatabasePath(null)
+      return
+    }
+    let cancelled = false
+    window.api.profiles.databasePath(editing.id).then((path) => {
+      if (!cancelled) setProfileDatabasePath(path)
+    }).catch(() => {
+      if (!cancelled) setProfileDatabasePath(null)
+    })
+    return () => { cancelled = true }
+  }, [editing])
   async function run(action: () => Promise<void>): Promise<void> {
     setBusy(true)
     setError('')
@@ -313,6 +327,11 @@ export function ProfileGate(): React.JSX.Element {
                     ))}
                   </div>
                 </div>
+                {editing !== 'new' && profileDatabasePath && (
+                  <p className="setting-description profile-database-path">
+                    Banco de dados deste perfil: <code>{profileDatabasePath}</code>
+                  </p>
+                )}
                 <div className="profile-form-field">
                   <label htmlFor="profile-name">Nome</label>
                   <Input

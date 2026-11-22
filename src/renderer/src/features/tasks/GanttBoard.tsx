@@ -211,7 +211,6 @@ export function GanttBoard({
               status={task.status}
               statuses={statuses}
               onChange={(nextStatus) => void onUpdateStatus(task, nextStatus)}
-              portal
             />
             <span className={status?.isCancelled ? 'gantt-cancelled-label' : ''}>
               {task.status}

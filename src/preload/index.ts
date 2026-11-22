@@ -44,6 +44,7 @@ const api = {
   profiles: {
     delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),
     list: (): Promise<Profile[]> => invokeStorage('profiles:list'),
+    databasePath: (id: string): Promise<string | null> => invokeStorage('profiles:database-path', id),
     save: (input: { name: string; avatar: string | null }, id?: string): Promise<Profile> =>
       invokeStorage('profiles:save', input, id),
     activate: (id: string): Promise<Profile> => invokeStorage('profiles:activate', id),

@@ -33,6 +33,7 @@ declare global {
       profiles: {
         delete: (id: string) => Promise<void>
         list: () => Promise<Profile[]>
+        databasePath: (id: string) => Promise<string | null>
         save: (input: { name: string; avatar: string | null }, id?: string) => Promise<Profile>
         activate: (id: string) => Promise<Profile>
         leave: () => Promise<void>

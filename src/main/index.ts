@@ -17,7 +17,8 @@ import {
   deleteProfile,
   activateProfile,
   leaveProfile,
-  requireProfile
+  requireProfile,
+  getProfileDatabasePath
 } from './profiles'
 import { exportBackup, inspectBackup, restoreBackup } from './backup'
 import {
@@ -382,6 +383,13 @@ app.whenReady().then(() => {
   )
 
   ipcMain.handle('profiles:list', () => handleStorageOperation(listProfiles, false))
+  ipcMain.handle('profiles:database-path', (_event, id: unknown) =>
+    handleStorageOperation(() => {
+      if (app.isPackaged) return null
+      if (typeof id !== 'string') throw new Error('Perfil inválido.')
+      return getProfileDatabasePath(id)
+    }, false)
+  )
   ipcMain.handle('profiles:delete', (_event, id) =>
     handleStorageOperation(() => {
       deleteProfile(id)

@@ -2970,6 +2970,25 @@ button:focus-visible {
   max-height: 240px;
   overflow-y: auto;
 }
+.ui-adaptive-popover {
+  z-index: 10000;
+  box-sizing: border-box;
+}
+.ui-adaptive-popover > .ui-select-menu,
+.ui-adaptive-popover > .ui-color-popover,
+.ui-adaptive-popover > .ui-tag-popover,
+.ui-adaptive-popover > .ui-calendar-popover,
+.ui-adaptive-popover > .task-filter-popover,
+.ui-adaptive-popover > .status-menu,
+.ui-adaptive-popover > .priority-menu {
+  position: static;
+  inset: auto;
+  box-sizing: border-box;
+}
+.ui-adaptive-popover > .ui-select-menu {
+  width: 100%;
+  max-height: inherit;
+}
 .ui-select-option {
   display: flex;
   width: 100%;
@@ -4827,6 +4846,13 @@ button:focus-visible {
 }
 .profile-form > .setting-description {
   margin: 0;
+}
+.profile-database-path code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font: inherit;
 }
 .profile-file {
   cursor: pointer;

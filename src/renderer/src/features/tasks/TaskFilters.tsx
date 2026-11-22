@@ -1,10 +1,11 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { PRIORITIES } from '../../../../shared/preferences'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Filter, Search, X } from 'lucide-react'
 import type { TaskStatusDefinition, Tag } from '../../../../shared/task'
 import {
   Button,
+  AdaptivePopover,
   DateTimePicker,
   Input,
   MultiSelectPicker,
@@ -67,27 +68,8 @@ export function TaskFilters({
     { value: NO_PRIORITY_FILTER, label: 'Sem prioridade' }
   ]
   const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    function dismissOutside(event: PointerEvent): void {
-      if (
-        popoverRef.current &&
-        event.target instanceof Node &&
-        !popoverRef.current.contains(event.target)
-      )
-        setOpen(false)
-    }
-    function dismissEscape(event: KeyboardEvent): void {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismissOutside)
-    document.addEventListener('keydown', dismissEscape)
-    return () => {
-      document.removeEventListener('pointerdown', dismissOutside)
-      document.removeEventListener('keydown', dismissEscape)
-    }
-  }, [])
 
   function update(next: Partial<TaskFiltersState>): void {
     onChange({ ...value, ...next })
@@ -202,7 +184,7 @@ export function TaskFilters({
             </button>
           )}
         </div>
-        <div className="task-filter-popover-anchor" ref={popoverRef}>
+        <div className="task-filter-popover-anchor" ref={anchorRef}>
           <Button
             variant={open || activeFilterCount ? 'outline' : 'ghost'}
             className={`task-filter-trigger${activeFilterCount ? ' has-filters' : ''}`}
@@ -215,7 +197,7 @@ export function TaskFilters({
             Filtros
             {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
           </Button>
-          {open && (
+          {open && <AdaptivePopover anchorRef={anchorRef} containerRef={popoverRef} onDismiss={() => setOpen(false)}>
             <div className="task-filter-popover" role="dialog" aria-label="Filtros de tarefas">
               <div className="task-filter-popover-heading">
                 <div>
@@ -327,7 +309,7 @@ export function TaskFilters({
                 )}
               </div>
             </div>
-          )}
+          </AdaptivePopover>}
         </div>
         {activeFilterCount > 0 && (
           <Button

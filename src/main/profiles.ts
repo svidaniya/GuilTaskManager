@@ -11,6 +11,11 @@ export function getProfileSession(): number {
   return session
 }
 const root = (): string => join(app.getPath('userData'), 'data')
+export function getProfileDatabasePath(id: string): string {
+  const profile = listProfiles().find((item) => item.id === id)
+  if (!profile) throw new Error('Perfil não encontrado.')
+  return join(root(), profile.legacy ? 'guil.sqlite' : `profile-${profile.id}.sqlite`)
+}
 function writeProfiles(profiles: Profile[]): void {
   mkdirSync(root(), { recursive: true })
   writeFileSync(join(root(), 'profiles.json.tmp'), JSON.stringify(profiles), 'utf8')
@@ -105,7 +110,7 @@ export function activateProfile(id: string): Profile {
   const profile = listProfiles().find((p) => p.id === id)
   if (!profile) throw new Error('Perfil não encontrado.')
   if (active && active.id !== id) leaveProfile()
-  selectDatabase(join(root(), profile.legacy ? 'guil.sqlite' : `profile-${profile.id}.sqlite`))
+  selectDatabase(getProfileDatabasePath(profile.id))
   getDatabase()
   active = profile
   session++

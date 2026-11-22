@@ -23,6 +23,7 @@ import type {
   RecurrenceRule
 } from '../../../../shared/task'
 import {
+  AdaptivePopover,
   Button,
   Checkbox,
   ContentSection,
@@ -32,7 +33,6 @@ import {
   TagMultiSelect,
   Textarea
 } from '../../components/ui'
-import { useDismissDetailsOnOutsideClick } from './useDismissDetailsOnOutsideClick'
 import {
   formatEstimate,
   formatDateTime,
@@ -428,7 +428,7 @@ export function TaskDetailsDialog({
               </div>
             </div>
           </ContentSection>
-          <ContentSection title="Recorrência" className="form-field full-field task-form-section" collapsible defaultCollapsed>
+          <ContentSection title="Recorrência" className="form-field full-field task-form-section recurrence-section" collapsible defaultCollapsed>
             <p className="setting-description">{task.recurrenceSeriesId ? 'Esta tarefa pertence a uma série.' : 'Configure uma série para criar a próxima tarefa ao concluir esta ocorrência.'}</p>
             <div className="task-marker-fields">
               <label className="form-field">
@@ -824,19 +824,23 @@ export function PriorityPicker({
   onChange: (priority: TaskPriority | null) => void
 }): React.JSX.Element {
   const pickerRef = useRef<HTMLDetailsElement>(null)
-  useDismissDetailsOnOutsideClick(pickerRef)
+  const triggerRef = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
   const priorities: (TaskPriority | null)[] = [null, 'Urgente', 'Alta', 'Normal', 'Baixa']
   const priorityLabel = usePriorityLabel()
   const selectedLabel = priorityLabel(priority)
   return (
-    <details ref={pickerRef} className="priority-picker">
+    <details ref={pickerRef} className="priority-picker" onToggle={() => setOpen(pickerRef.current?.open ?? false)}>
       <summary
+        ref={triggerRef}
         className={`priority-picker-trigger ${priority ? `priority-${priority.toLowerCase()}` : 'priority-none'}`}
       >
         <Flag size={14} fill={priority ? 'currentColor' : 'none'} />
         <span>{selectedLabel}</span>
         <ChevronDown size={13} />
       </summary>
+      {open && <AdaptivePopover anchorRef={triggerRef} containerRef={menuRef} onDismiss={() => { setOpen(false); pickerRef.current?.removeAttribute('open') }}>
       <div className="priority-menu" role="menu">
         {priorities.map((item) => (
           <button
@@ -845,9 +849,10 @@ export function PriorityPicker({
             type="button"
             role="menuitemradio"
             aria-checked={item === priority}
-            onClick={(event) => {
+            onClick={() => {
               onChange(item)
-              event.currentTarget.closest('details')?.removeAttribute('open')
+              setOpen(false)
+              pickerRef.current?.removeAttribute('open')
             }}
           >
             <Flag size={14} fill={item ? 'currentColor' : 'none'} />
@@ -856,6 +861,7 @@ export function PriorityPicker({
           </button>
         ))}
       </div>
+      </AdaptivePopover>}
     </details>
   )
 }
