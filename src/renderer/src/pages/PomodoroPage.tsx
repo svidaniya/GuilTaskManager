@@ -550,7 +550,12 @@ export function PomodoroPage({
           <SelectPicker
             label="Tarefa vinculada ao Pomodoro"
             value={state.taskId ?? ''}
-            options={[{ value: '', label: 'Sem tarefa vinculada' }, ...taskOptionsWithCurrent]}
+            options={[{ value: '', label: 'Sem tarefa vinculada' }, ...taskOptions]}
+            selectedLabel={
+              state.taskId && !taskOptions.some(({ value }) => value === state.taskId)
+                ? 'Tarefa não disponível'
+                : undefined
+            }
             disabled={!loaded || saving || state.endsAt !== null || state.pendingCycle !== null}
             onChange={(taskId) => void updateTask(taskId)}
           />

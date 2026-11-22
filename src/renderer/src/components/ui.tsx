@@ -369,12 +369,14 @@ export function SelectPicker({
   value,
   options,
   label,
+  selectedLabel,
   onChange,
   disabled = false
 }: {
   value: string
   options: { value: string; label: string }[]
   label: string
+  selectedLabel?: string
   onChange: (value: string) => void
   disabled?: boolean
 }): React.JSX.Element {
@@ -382,7 +384,7 @@ export function SelectPicker({
   const ref = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const selected = options.find((option) => option.value === value)?.label ?? value
+  const selected = selectedLabel ?? options.find((option) => option.value === value)?.label ?? value
   return (
     <div className="ui-select" ref={ref}>
       <button
