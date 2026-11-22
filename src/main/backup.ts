@@ -17,7 +17,9 @@ const tables = [
   'time_entries',
   'time_adjustments',
   'app_settings',
-  'task_templates'
+  'task_templates',
+  'task_routines',
+  'routine_executions'
 ] as const
 type Rows = Record<(typeof tables)[number], Record<string, SQLInputValue>[]>
 interface Backup {
@@ -74,16 +76,18 @@ function insertRows(db: DatabaseSync, data: Rows): number {
       notnull: number
       dflt_value: unknown
     }[]
+    const columnNames = new Set(info.map((column) => column.name))
     const sourceRows = Array.isArray(data[table]) ? data[table] : []
     if (!Array.isArray(data[table])) skipped++
     if (sourceRows.length > 100_000) skipped += sourceRows.length - 100_000
     const rows = sourceRows.slice(0, 100_000)
-    if (table === 'tasks') {
-      rows.sort((a, b) => Number(a.parent_task_id != null) - Number(b.parent_task_id != null))
-    }
     const imported: Record<string, SQLInputValue>[] = []
     for (const row of rows) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        skipped++
+        continue
+      }
+      if (Object.keys(row).some((column) => !columnNames.has(column))) {
         skipped++
         continue
       }
@@ -129,7 +133,10 @@ function insertRows(db: DatabaseSync, data: Rows): number {
           .prepare(`SELECT * FROM ${table} WHERE rowid=?`)
           .get(result.lastInsertRowid)
         if (importedRow) imported.push(importedRow as Record<string, SQLInputValue>)
-      } catch {
+      } catch (error) {
+        if (/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error))) {
+          throw new Error('Backup contains duplicate records.', { cause: error })
+        }
         skipped++
       }
     }
@@ -278,6 +285,13 @@ function validateBackup(value: unknown): Backup {
     for (const row of schema) stage.exec(row.sql)
     stage.exec('BEGIN')
     backup.skippedRecords += insertRows(stage, backup.data)
+    const invalidTaskStatuses = stage
+      .prepare(
+        `SELECT COUNT(*) AS count FROM tasks
+         WHERE status NOT IN (SELECT name FROM task_statuses)`
+      )
+      .get() as { count: number }
+    if (invalidTaskStatuses.count > 0) throw new Error('Backup tasks reference unknown statuses.')
     let violations = stage.prepare('PRAGMA foreign_key_check').all() as {
       table: string
       rowid: number | null
@@ -539,6 +553,7 @@ function validateBackup(value: unknown): Backup {
       0
     )
     backup.skippedRecords = Math.max(backup.skippedRecords, sourceRecordCount - importedRecordCount)
+    if (backup.skippedRecords > 0) throw new Error('Backup contains invalid records.')
     stage.exec('COMMIT')
     return backup
   } finally {

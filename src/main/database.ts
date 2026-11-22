@@ -24,7 +24,9 @@ import type {
   TaskTemplate,
   TaskTemplateContent,
   TaskTemplateSubtask,
-  SaveTaskTemplateInput
+  SaveTaskTemplateInput,
+  TaskRoutine,
+  RoutineItem
 } from '../shared/task'
 
 type Migration = { version: number; sql: string }
@@ -190,6 +192,26 @@ const migrations: Migration[] = [
       due_elapsed_minutes = CASE
         WHEN due_offset_minutes IS NOT NULL AND NOT (due_offset_days IS NOT NULL AND due_time IS NOT NULL)
           THEN due_offset_minutes % 1440 ELSE NULL END;`
+  },
+  {
+    version: 10,
+    sql: `CREATE TABLE task_routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );`
+  },
+  {
+    version: 11,
+    sql: `CREATE TABLE routine_executions (
+      item_id TEXT NOT NULL,
+      occurrence_at TEXT NOT NULL,
+      task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+      error TEXT,
+      completed_at TEXT,
+      PRIMARY KEY (item_id, occurrence_at)
+    );
+    CREATE INDEX idx_routine_executions_occurrence ON routine_executions(occurrence_at);`
   }
 ]
 
@@ -570,12 +592,17 @@ export function deleteTaskTemplate(id: string): boolean {
   return getDatabase().prepare('DELETE FROM task_templates WHERE id=?').run(id).changes > 0
 }
 
-export function createTasksFromTemplate(input: TaskTemplateContent): Task {
+export function createTasksFromTemplate(
+  input: TaskTemplateContent,
+  occurrenceAt: string | Date = new Date(),
+  onCreated?: (task: Task) => void
+): Task {
   const content = validateTaskTemplateContent(input)
   const db = getDatabase()
   db.exec('BEGIN')
   try {
-    const usedAt = new Date()
+    const usedAt = new Date(occurrenceAt)
+    if (!Number.isFinite(usedAt.getTime())) throw new Error('Horário da ocorrência inválido.')
     const root = createTask({
       title: content.title,
       description: content.description,
@@ -606,6 +633,7 @@ export function createTasksFromTemplate(input: TaskTemplateContent): Task {
         parentTaskId: root.id
       })
     }
+    onCreated?.(getTask(root.id))
     db.exec('COMMIT')
     return getTask(root.id)
   } catch (error) {
@@ -1377,4 +1405,412 @@ function validateKey(key: string): void {
   if (typeof key !== 'string' || key.trim().length === 0 || key.length > 200) {
     throw new Error('A chave deve conter entre 1 e 200 caracteres.')
   }
+}
+
+export function listTaskRoutines(): TaskRoutine[] {
+  return getDatabase()
+    .prepare('SELECT data_json AS data FROM task_routines ORDER BY updated_at DESC')
+    .all()
+    .map((row) => JSON.parse((row as { data: string }).data) as TaskRoutine)
+}
+
+export function saveTaskRoutine(input: TaskRoutine): TaskRoutine {
+  const name = typeof input?.name === 'string' ? input.name.trim() : ''
+  if (!name) throw new Error('Informe o nome da rotina.')
+  if (!Array.isArray(input.items)) throw new Error('A lista de itens da rotina é inválida.')
+  const startsAt = validateRoutineDate(input.startsAt, 'início')
+  const endsAt =
+    input.endsAt == null || input.endsAt === ''
+      ? null
+      : validateRoutineDate(input.endsAt, 'término')
+  if (endsAt && endsAt < startsAt)
+    throw new Error('O término da rotina deve ser posterior ao início.')
+  const db = getDatabase()
+  const existing = input.id
+    ? (db.prepare('SELECT data_json AS data FROM task_routines WHERE id=?').get(input.id) as
+        { data: string } | undefined)
+    : undefined
+  const oldRoutine = existing ? (JSON.parse(existing.data) as TaskRoutine) : null
+  const now = new Date()
+  const startChanged = oldRoutine !== null && oldRoutine.startsAt !== startsAt
+  const routine: TaskRoutine = {
+    ...input,
+    id: input.id || randomUUID(),
+    name,
+    description: typeof input.description === 'string' ? input.description.trim() : '',
+    startsAt,
+    endsAt,
+    items: input.items.map((item) =>
+      validateRoutineItem(
+        item,
+        startChanged ? undefined : oldRoutine?.items.find((old) => old.id === item.id),
+        oldRoutine
+          ? new Date(Math.max(now.getTime(), new Date(startsAt).getTime()))
+          : new Date(new Date(startsAt).getTime() - 1)
+      )
+    )
+  }
+  if (routine.setupPending) routine.status = 'paused'
+  if (!oldRoutine && input.runImmediately) {
+    routine.items.forEach((item) => {
+      item.nextRunAt = startsAt
+    })
+  } else if (!oldRoutine) {
+    routine.items
+      .filter((item) => item.frequency === 'once')
+      .forEach((item) => {
+        item.nextRunAt = startsAt
+      })
+    routine.items
+      .filter(
+        (item) =>
+          item.frequency === 'recurring' && (item.unit === 'minutes' || item.unit === 'hours')
+      )
+      .forEach((item) => {
+        const interval = item.interval * (item.unit === 'hours' ? 3_600_000 : 60_000)
+        item.nextRunAt = new Date(new Date(startsAt).getTime() + interval).toISOString()
+      })
+  }
+  if (routine.status !== 'paused' && endsAt && new Date(endsAt) < now) routine.status = 'ended'
+  else if (routine.status !== 'paused' && new Date(startsAt) > now) routine.status = 'waiting'
+  else if (routine.status === 'waiting' || !routine.status) routine.status = 'active'
+  db.prepare(
+    `INSERT INTO task_routines(id,data_json,updated_at) VALUES(?,?,?)
+    ON CONFLICT(id) DO UPDATE SET data_json=excluded.data_json,updated_at=excluded.updated_at`
+  ).run(routine.id, JSON.stringify(routine), now.toISOString())
+  return routine
+}
+
+export function deleteTaskRoutine(id: string): boolean {
+  const db = getDatabase()
+  const routine = db.prepare('SELECT data_json AS data FROM task_routines WHERE id=?').get(id) as
+    { data: string } | undefined
+  if (!routine) return false
+  const itemIds = (JSON.parse(routine.data) as TaskRoutine).items.map((item) => item.id)
+  db.exec('BEGIN')
+  try {
+    const remove = db.prepare('DELETE FROM routine_executions WHERE item_id=?')
+    itemIds.forEach((itemId) => remove.run(itemId))
+    db.prepare('DELETE FROM task_routines WHERE id=?').run(id)
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+  return true
+}
+
+export function setRoutinePaused(id: string, paused: boolean, itemId?: string): TaskRoutine {
+  const db = getDatabase()
+  const row = db.prepare('SELECT data_json AS data FROM task_routines WHERE id=?').get(id) as
+    { data: string } | undefined
+  if (!row) throw new Error('A rotina não foi encontrada.')
+  const routine = JSON.parse(row.data) as TaskRoutine
+  const now = new Date()
+  if (routine.endsAt && new Date(routine.endsAt) <= now && routine.status === 'paused') {
+    routine.status = 'ended'
+    routine.items.forEach((item) => {
+      item.status = 'ended'
+      item.nextRunAt = null
+    })
+    db.prepare('UPDATE task_routines SET data_json=?,updated_at=? WHERE id=?').run(
+      JSON.stringify(routine),
+      now.toISOString(),
+      id
+    )
+    return routine
+  }
+  if (itemId) {
+    const item = routine.items.find((entry) => entry.id === itemId)
+    if (!item) throw new Error('O item da rotina não foi encontrado.')
+    if (paused) item.status = 'paused'
+    else if (item.status === 'paused') {
+      item.status = 'active'
+      item.nextRunAt =
+        item.frequency === 'once'
+          ? new Date(now.getTime() + 60_000).toISOString()
+          : nextItemOccurrence(item, now)
+    }
+    if (item.status === 'active' && routine.status === 'paused')
+      routine.status = new Date(routine.startsAt) > now ? 'waiting' : 'active'
+    else if (routine.items.every((entry) => entry.status === 'paused' || entry.status === 'ended'))
+      routine.status = 'paused'
+  } else if (paused) {
+    routine.pausedItemStates = Object.fromEntries(
+      routine.items.filter((item) => item.status !== 'ended').map((item) => [item.id, item.status])
+    )
+    routine.items.forEach((item) => {
+      if (item.status !== 'ended') item.status = 'paused'
+    })
+    routine.status = 'paused'
+  } else if (routine.status === 'paused') {
+    routine.status = new Date(routine.startsAt) > now ? 'waiting' : 'active'
+    routine.items.forEach((item) => {
+      if (item.status !== 'paused') return
+      const previous = routine.pausedItemStates?.[item.id] ?? 'active'
+      item.status = previous
+      if (item.status === 'active' || item.status === 'failed') {
+        item.nextRunAt =
+          item.frequency === 'once'
+            ? new Date(now.getTime() + 60_000).toISOString()
+            : nextItemOccurrence(item, now)
+      }
+    })
+    delete routine.pausedItemStates
+  }
+  db.prepare('UPDATE task_routines SET data_json=?,updated_at=? WHERE id=?').run(
+    JSON.stringify(routine),
+    now.toISOString(),
+    id
+  )
+  return routine
+}
+
+function validateRoutineDate(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !Number.isFinite(new Date(value).getTime()))
+    throw new Error(`A data de ${label} é inválida.`)
+  return new Date(value).toISOString()
+}
+
+function validateRoutineItem(
+  item: RoutineItem,
+  oldItem: RoutineItem | undefined,
+  anchor: Date
+): RoutineItem {
+  if (!item || typeof item.id !== 'string' || !item.id)
+    throw new Error('Identificador de item inválido.')
+  const content = validateTaskTemplateContent(item.content)
+  if (item.frequency !== 'once' && item.frequency !== 'recurring')
+    throw new Error('Selecione a frequência do item.')
+  if (item.frequency === 'recurring' && (!Number.isSafeInteger(item.interval) || item.interval < 1))
+    throw new Error('A frequência recorrente deve ser maior que zero.')
+  if (!['minutes', 'hours', 'days', 'weekdays'].includes(item.unit))
+    throw new Error('Selecione uma unidade de frequência válida.')
+  const validateTime = (value: unknown, label: string): string => {
+    if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
+      throw new Error(`O horário de ${label} é inválido.`)
+    return value
+  }
+  const dailyTime = validateTime(item.dailyTime, 'execução')
+  const weekdays = [...new Set(item.weekdays ?? [])].sort((left, right) => left - right)
+  if (
+    item.frequency === 'recurring' &&
+    item.unit === 'weekdays' &&
+    (!weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6))
+  ) {
+    throw new Error('Selecione ao menos um dia da semana para o item.')
+  }
+  const scheduleMinute = (
+    mode: 'fixed' | 'after' | null,
+    dayOffset: number | null,
+    fixedTime: string | null,
+    elapsedMinutes: number | null
+  ): number | null => {
+    if (mode === null || dayOffset === null) return null
+    if (mode === 'after') return dayOffset * 1440 + (elapsedMinutes ?? 0)
+    const [hour, minute] = (fixedTime ?? '09:00').split(':').map(Number)
+    return dayOffset * 1440 + hour * 60 + minute
+  }
+  const taskStart = scheduleMinute(
+    content.startScheduleMode,
+    content.startDayOffset,
+    content.startFixedTime,
+    content.startElapsedMinutes
+  )
+  const taskDue = scheduleMinute(
+    content.dueScheduleMode,
+    content.dueDayOffset,
+    content.dueFixedTime,
+    content.dueElapsedMinutes
+  )
+  if (taskStart !== null && taskDue !== null && taskDue < taskStart)
+    throw new Error('O término da tarefa deve ser posterior ao início.')
+  const changedFrequency =
+    !oldItem ||
+    oldItem.frequency !== item.frequency ||
+    oldItem.interval !== item.interval ||
+    oldItem.unit !== item.unit ||
+    oldItem.dailyTime !== dailyTime ||
+    (oldItem.weekdays ?? []).join(',') !== weekdays.join(',')
+  const nextRunAt =
+    oldItem && !changedFrequency && oldItem.nextRunAt
+      ? oldItem.nextRunAt
+      : nextItemOccurrence(item, anchor)
+  return {
+    ...item,
+    content,
+    dailyTime,
+    weekdays,
+    status: item.status || 'active',
+    addedAt:
+      oldItem?.addedAt ??
+      (item.addedAt && Number.isFinite(new Date(item.addedAt).getTime())
+        ? new Date(item.addedAt).toISOString()
+        : new Date().toISOString()),
+    nextRunAt:
+      item.status === 'paused' || item.status === 'ended' ? (item.nextRunAt ?? null) : nextRunAt
+  }
+}
+
+function nextItemOccurrence(item: RoutineItem, after: Date): string | null {
+  if (item.frequency === 'once') return new Date(after.getTime() + 60_000).toISOString()
+  if (item.unit === 'minutes' || item.unit === 'hours') {
+    const step = item.interval * (item.unit === 'hours' ? 3_600_000 : 60_000)
+    return new Date(after.getTime() + step).toISOString()
+  }
+  const candidate = new Date(after)
+  const [hours, minutes] = item.dailyTime.split(':').map(Number)
+  if (item.unit === 'weekdays') {
+    const selected = new Set(item.weekdays ?? [])
+    for (let dayOffset = 0; dayOffset <= 7; dayOffset++) {
+      const possible = new Date(after)
+      possible.setDate(possible.getDate() + dayOffset)
+      possible.setHours(hours, minutes, 0, 0)
+      if (selected.has(possible.getDay()) && possible > after) return possible.toISOString()
+    }
+    return null
+  }
+  candidate.setHours(hours, minutes, 0, 0)
+  if (candidate <= after) candidate.setDate(candidate.getDate() + item.interval)
+  return candidate.toISOString()
+}
+
+export function processTaskRoutineOccurrences(
+  nowValue = new Date()
+): { routineName: string; taskTitles: string[]; failures: string[] }[] {
+  const now = new Date(nowValue)
+  if (!Number.isFinite(now.getTime())) throw new Error('Horário atual inválido.')
+  const db = getDatabase()
+  const results: { routineName: string; taskTitles: string[]; failures: string[] }[] = []
+  for (const routine of listTaskRoutines()) {
+    const routineStart = new Date(routine.startsAt)
+    const routineEnd = routine.endsAt ? new Date(routine.endsAt) : null
+    if (routine.status === 'paused') {
+      if (routineEnd && routineEnd <= now) {
+        routine.status = 'ended'
+        routine.items.forEach((item) => {
+          item.status = 'ended'
+          item.nextRunAt = null
+        })
+        db.prepare('UPDATE task_routines SET data_json=?,updated_at=? WHERE id=?').run(
+          JSON.stringify(routine),
+          now.toISOString(),
+          routine.id
+        )
+      }
+      continue
+    }
+    if (routineStart > now) {
+      routine.status = 'waiting'
+      db.prepare('UPDATE task_routines SET data_json=?,updated_at=? WHERE id=?').run(
+        JSON.stringify(routine),
+        now.toISOString(),
+        routine.id
+      )
+      continue
+    }
+    const execution = {
+      routineName: routine.name,
+      taskTitles: [] as string[],
+      failures: [] as string[]
+    }
+    for (const item of routine.items) {
+      if (item.status === 'paused' || item.status === 'ended') continue
+      const failedRows = db
+        .prepare(
+          'SELECT occurrence_at AS occurrenceAt FROM routine_executions WHERE item_id=? AND error IS NOT NULL ORDER BY occurrence_at'
+        )
+        .all(item.id) as { occurrenceAt: string }[]
+      const pending = [...failedRows.map((row) => row.occurrenceAt)]
+      const pendingKeys = new Set(pending)
+      let occurrence = item.nextRunAt
+        ? new Date(item.nextRunAt)
+        : new Date(Math.max(routineStart.getTime(), new Date(item.addedAt).getTime()))
+      while (occurrence <= now && (!routineEnd || occurrence <= routineEnd)) {
+        const key = occurrence.toISOString()
+        if (!pendingKeys.has(key)) {
+          pending.push(key)
+          pendingKeys.add(key)
+        }
+        if (item.frequency === 'once') break
+        occurrence = new Date(nextItemOccurrence(item, occurrence)!)
+      }
+      pending.sort()
+      for (const occurrenceAt of pending) {
+        if (new Date(occurrenceAt) > now || (routineEnd && new Date(occurrenceAt) > routineEnd))
+          continue
+        const logged = db
+          .prepare(
+            'SELECT task_id AS taskId, error FROM routine_executions WHERE item_id=? AND occurrence_at=?'
+          )
+          .get(item.id, occurrenceAt) as { taskId: string | null; error: string | null } | undefined
+        if (logged?.taskId) continue
+        try {
+          db.prepare(
+            `INSERT INTO routine_executions(item_id,occurrence_at) VALUES(?,?) ON CONFLICT(item_id,occurrence_at) DO UPDATE SET error=NULL`
+          ).run(item.id, occurrenceAt)
+          const content = item.content
+          let createdTaskId = ''
+          const task = createTasksFromTemplate(content, occurrenceAt, (created) => {
+            createdTaskId = created.id
+            db.prepare(
+              'UPDATE routine_executions SET task_id=?,error=NULL,completed_at=? WHERE item_id=? AND occurrence_at=?'
+            ).run(created.id, new Date().toISOString(), item.id, occurrenceAt)
+          })
+          if (!createdTaskId) throw new Error('A tarefa não foi confirmada.')
+          execution.taskTitles.push(task.title)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Falha ao gerar a tarefa.'
+          db.prepare(
+            'INSERT INTO routine_executions(item_id,occurrence_at,error) VALUES(?,?,?) ON CONFLICT(item_id,occurrence_at) DO UPDATE SET error=excluded.error'
+          ).run(item.id, occurrenceAt, message)
+          execution.failures.push(`${item.content.title}: ${message}`)
+        }
+      }
+      if (item.frequency === 'once' && pending.some((date) => new Date(date) <= now)) {
+        const failed = db
+          .prepare('SELECT 1 FROM routine_executions WHERE item_id=? AND error IS NOT NULL LIMIT 1')
+          .get(item.id)
+        item.status = failed ? 'failed' : 'ended'
+        item.nextRunAt = failed
+          ? (pending.find((date) =>
+              db
+                .prepare(
+                  'SELECT error FROM routine_executions WHERE item_id=? AND occurrence_at=? AND error IS NOT NULL'
+                )
+                .get(item.id, date)
+            ) ?? null)
+          : null
+      } else if (item.frequency === 'recurring' && item.status === 'active') {
+        let next = item.nextRunAt
+          ? new Date(item.nextRunAt)
+          : new Date(Math.max(routineStart.getTime(), new Date(item.addedAt).getTime()))
+        while (next <= now) next = new Date(nextItemOccurrence(item, next)!)
+        item.nextRunAt = next.toISOString()
+      }
+      const unresolvedFailure = db
+        .prepare('SELECT 1 FROM routine_executions WHERE item_id=? AND error IS NOT NULL LIMIT 1')
+        .get(item.id)
+      if (unresolvedFailure && item.status !== 'ended') item.status = 'failed'
+      else if (!unresolvedFailure && item.status === 'failed') item.status = 'active'
+    }
+    if (execution.taskTitles.length || execution.failures.length) results.push(execution)
+    if (routineEnd && routineEnd <= now) {
+      routine.items.forEach((item) => {
+        if (item.status === 'failed') return
+        item.status = 'ended'
+        item.nextRunAt = null
+      })
+      routine.status = routine.items.some((item) => item.status === 'failed') ? 'failed' : 'ended'
+    } else if (routine.items.every((item) => item.status === 'ended')) routine.status = 'ended'
+    else if (routine.items.every((item) => item.status === 'paused' || item.status === 'ended'))
+      routine.status = 'paused'
+    else routine.status = execution.failures.length ? 'failed' : 'active'
+    db.prepare('UPDATE task_routines SET data_json=?,updated_at=? WHERE id=?').run(
+      JSON.stringify(routine),
+      now.toISOString(),
+      routine.id
+    )
+  }
+  return results
 }

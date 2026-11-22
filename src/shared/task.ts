@@ -123,3 +123,44 @@ export interface SaveTaskTemplateInput {
   name: string
   content: TaskTemplateContent
 }
+
+export type RoutineFrequencyUnit = 'minutes' | 'hours' | 'days' | 'weekdays'
+export type RoutineItemStatus = 'active' | 'paused' | 'ended' | 'failed'
+export type RoutineStatus = 'active' | 'waiting' | 'paused' | 'ended' | 'failed'
+
+export interface RoutineItem {
+  id: string
+  content: TaskTemplateContent
+  frequency: 'once' | 'recurring'
+  interval: number
+  unit: RoutineFrequencyUnit
+  weekdays: number[]
+  dailyTime: string
+  taskStartTime?: string
+  taskDueTime?: string
+  status: RoutineItemStatus
+  nextRunAt: string | null
+  addedAt: string
+}
+
+export interface TaskRoutine {
+  id: string
+  name: string
+  icon?: string
+  description: string
+  startsAt: string
+  endsAt: string | null
+  runImmediately: boolean
+  status: RoutineStatus
+  items: RoutineItem[]
+  pausedItemStates?: Record<string, RoutineItemStatus>
+  setupPending?: boolean
+}
+
+export interface RoutineExecution {
+  itemId: string
+  occurrenceAt: string
+  taskId: string | null
+  error: string | null
+  completedAt: string | null
+}

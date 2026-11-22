@@ -14,6 +14,7 @@ import type {
   SaveTaskTemplateInput,
   TaskTemplateContent
 } from '../shared/task'
+import type { TaskRoutine } from '../shared/task'
 
 import type { Profile, BackupPreview } from '../shared/profile'
 import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
@@ -75,6 +76,12 @@ declare global {
         duplicate: (id: string) => Promise<TaskTemplate>
         delete: (id: string) => Promise<boolean>
         createTask: (content: TaskTemplateContent) => Promise<Task>
+      }
+      routines: {
+        list: () => Promise<TaskRoutine[]>
+        save: (routine: TaskRoutine) => Promise<TaskRoutine>
+        delete: (id: string) => Promise<boolean>
+        setPaused: (id: string, paused: boolean, itemId?: string) => Promise<TaskRoutine>
       }
       tracker: {
         get: () => Promise<TimeTrackerState>

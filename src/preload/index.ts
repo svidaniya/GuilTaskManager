@@ -17,6 +17,7 @@ import type {
   SaveTaskTemplateInput,
   TaskTemplateContent
 } from '../shared/task'
+import type { TaskRoutine } from '../shared/task'
 
 type StorageResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -47,7 +48,8 @@ const api = {
   profiles: {
     delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),
     list: (): Promise<Profile[]> => invokeStorage('profiles:list'),
-    databasePath: (id: string): Promise<string | null> => invokeStorage('profiles:database-path', id),
+    databasePath: (id: string): Promise<string | null> =>
+      invokeStorage('profiles:database-path', id),
     save: (input: { name: string; avatar: string | null }, id?: string): Promise<Profile> =>
       invokeStorage('profiles:save', input, id),
     activate: (id: string): Promise<Profile> => invokeStorage('profiles:activate', id),
@@ -95,6 +97,13 @@ const api = {
     delete: (id: string): Promise<boolean> => invokeStorage('templates:delete', id),
     createTask: (content: TaskTemplateContent): Promise<Task> =>
       invokeStorage('templates:create-task', content)
+  },
+  routines: {
+    list: (): Promise<TaskRoutine[]> => invokeStorage('routines:list'),
+    save: (routine: TaskRoutine): Promise<TaskRoutine> => invokeStorage('routines:save', routine),
+    delete: (id: string): Promise<boolean> => invokeStorage('routines:delete', id),
+    setPaused: (id: string, paused: boolean, itemId?: string): Promise<TaskRoutine> =>
+      invokeStorage('routines:pause', id, paused, itemId)
   },
   tracker: {
     get: (): Promise<TimeTrackerState> => invokeStorage('tracker:get'),

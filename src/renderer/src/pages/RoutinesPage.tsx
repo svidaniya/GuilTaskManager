@@ -1,0 +1,1557 @@
+﻿import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowDown,
+  ArrowUp,
+  Bell,
+  BookOpen,
+  Briefcase,
+  CalendarDays,
+  Camera,
+  CalendarClock,
+  ClipboardList,
+  Clock3,
+  Code2,
+  Coffee,
+  Copy,
+  Dumbbell,
+  Edit3,
+  GraduationCap,
+  Heart,
+  Home,
+  Laptop,
+  ListChecks,
+  Moon,
+  Music2,
+  Pause,
+  PawPrint,
+  Plane,
+  Play,
+  Plus,
+  ShieldCheck,
+  Search,
+  ShoppingCart,
+  Sprout,
+  Sun,
+  Target,
+  Trash2,
+  Utensils,
+  Wallet
+} from 'lucide-react'
+import { ConfirmationDialog } from '../components/ConfirmationDialog'
+import type {
+  RoutineFrequencyUnit,
+  RoutineItem,
+  TaskPriority,
+  TaskRoutine,
+  TaskTemplate,
+  TaskTemplateContent,
+  Tag
+} from '../../../shared/task'
+import {
+  Button,
+  Checkbox,
+  DateTimePicker,
+  IconPicker,
+  Input,
+  NumberInput,
+  SelectPicker,
+  TagMultiSelect,
+  TimePicker,
+  Textarea
+} from '../components/ui'
+import { usePreferences } from '../features/settings/preferencesContext'
+import { MarkdownDescription } from '../features/tasks/MarkdownDescription'
+import { TemplateDateFields } from '../features/tasks/TemplateDateFields'
+import { formatDateTime, formatEstimate, parseDuration } from '../features/tasks/taskUtils'
+
+const priorityOptions = [
+  { value: '', label: 'Sem prioridade' },
+  { value: 'Urgente', label: 'Urgente' },
+  { value: 'Alta', label: 'Alta' },
+  { value: 'Normal', label: 'Normal' },
+  { value: 'Baixa', label: 'Baixa' }
+]
+const unitOptions = [
+  { value: 'minutes', label: 'Minutos' },
+  { value: 'hours', label: 'Horas' },
+  { value: 'days', label: 'Dias' },
+  { value: 'weekdays', label: 'Dias da semana' }
+]
+const weekDays = [
+  { value: 0, label: 'Domingo' },
+  { value: 1, label: 'Segunda-feira' },
+  { value: 2, label: 'Terça-feira' },
+  { value: 3, label: 'Quarta-feira' },
+  { value: 4, label: 'Quinta-feira' },
+  { value: 5, label: 'Sexta-feira' },
+  { value: 6, label: 'Sábado' }
+]
+const routineIconOptions = [
+  { value: 'CalendarDays', label: 'Calendário', icon: CalendarDays },
+  { value: 'Briefcase', label: 'Trabalho', icon: Briefcase },
+  { value: 'BookOpen', label: 'Leitura e estudos', icon: BookOpen },
+  { value: 'Heart', label: 'Saúde e bem-estar', icon: Heart },
+  { value: 'Dumbbell', label: 'Exercícios', icon: Dumbbell },
+  { value: 'GraduationCap', label: 'Aprendizado', icon: GraduationCap },
+  { value: 'Home', label: 'Casa', icon: Home },
+  { value: 'ShoppingCart', label: 'Compras', icon: ShoppingCart },
+  { value: 'Code2', label: 'Programação', icon: Code2 },
+  { value: 'Coffee', label: 'Pausa', icon: Coffee },
+  { value: 'Sprout', label: 'Plantas', icon: Sprout },
+  { value: 'Plane', label: 'Viagem', icon: Plane },
+  { value: 'Wallet', label: 'Finanças', icon: Wallet },
+  { value: 'ListChecks', label: 'Checklist', icon: ListChecks },
+  { value: 'Bell', label: 'Lembretes', icon: Bell },
+  { value: 'Laptop', label: 'Computador', icon: Laptop },
+  { value: 'Sun', label: 'Manhã', icon: Sun },
+  { value: 'Moon', label: 'Noite', icon: Moon },
+  { value: 'Target', label: 'Metas', icon: Target },
+  { value: 'ClipboardList', label: 'Organização', icon: ClipboardList },
+  { value: 'Music2', label: 'Música', icon: Music2 },
+  { value: 'Utensils', label: 'Refeições', icon: Utensils },
+  { value: 'ShieldCheck', label: 'Segurança', icon: ShieldCheck },
+  { value: 'PawPrint', label: 'Pets', icon: PawPrint },
+  { value: 'Camera', label: 'Fotografia', icon: Camera }
+]
+const routineIconMap = new Map(routineIconOptions.map((option) => [option.value, option.icon]))
+const emptyContent = (): TaskTemplateContent => ({
+  title: '',
+  description: '',
+  estimatedSeconds: null,
+  priority: null,
+  tagIds: [],
+  startScheduleMode: null,
+  startDayOffset: null,
+  startFixedTime: null,
+  startElapsedMinutes: null,
+  dueScheduleMode: null,
+  dueDayOffset: null,
+  dueFixedTime: null,
+  dueElapsedMinutes: null,
+  subtasks: []
+})
+
+function localDateTimeValue(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  const pad = (part: number): string => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function frequencyLabel(item: RoutineItem): string {
+  if (item.frequency === 'once') return 'Uma vez'
+  if (item.unit === 'days')
+    return `A cada ${item.interval} ${item.interval === 1 ? 'dia' : 'dias'}, às ${item.dailyTime}`
+  if (item.unit === 'weekdays') {
+    const selectedDays = weekDays
+      .filter((day) => (item.weekdays ?? []).includes(day.value))
+      .map((day) => day.label)
+      .join(', ')
+    return `${selectedDays || 'Dias não definidos'}, às ${item.dailyTime}`
+  }
+  const unit =
+    item.unit === 'hours'
+      ? item.interval === 1
+        ? 'hora'
+        : 'horas'
+      : item.interval === 1
+        ? 'minuto'
+        : 'minutos'
+  return `A cada ${item.interval} ${unit}`
+}
+
+function formatTimeUntil(value: string, now = Date.now()): string {
+  const remainingMinutes = Math.max(0, Math.ceil((new Date(value).getTime() - now) / 60_000))
+  if (remainingMinutes === 0) return 'agora'
+
+  const days = Math.floor(remainingMinutes / 1_440)
+  const hours = Math.floor((remainingMinutes % 1_440) / 60)
+  const minutes = remainingMinutes % 60
+  const parts: string[] = []
+  if (days) parts.push(`${days} ${days === 1 ? 'dia' : 'dias'}`)
+  if (hours && parts.length < 2) parts.push(`${hours} ${hours === 1 ? 'hora' : 'horas'}`)
+  if (minutes && parts.length < 2) parts.push(`${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`)
+  return `em ${parts.join(' e ')}`
+}
+
+function getNextRoutineActivity(routine: TaskRoutine): { title: string; at: string } | null {
+  if (routine.setupPending || (routine.status !== 'active' && routine.status !== 'waiting')) {
+    return null
+  }
+
+  const nextItem = routine.items
+    .filter(
+      (item) =>
+        (item.status === 'active' || item.status === 'failed') &&
+        item.nextRunAt &&
+        Number.isFinite(new Date(item.nextRunAt).getTime())
+    )
+    .sort(
+      (first, second) =>
+        new Date(first.nextRunAt!).getTime() - new Date(second.nextRunAt!).getTime()
+    )[0]
+
+  return nextItem?.nextRunAt ? { title: nextItem.content.title, at: nextItem.nextRunAt } : null
+}
+
+function routineStatusLabel(status: TaskRoutine['status']): string {
+  return {
+    active: 'Ativa',
+    waiting: 'Aguardando início',
+    paused: 'Pausada',
+    ended: 'Encerrada',
+    failed: 'Com falha'
+  }[status]
+}
+
+function itemStatusLabel(status: RoutineItem['status']): string {
+  return { active: 'Ativo', paused: 'Pausado', ended: 'Encerrado', failed: 'Com falha' }[status]
+}
+
+function copyTemplate(template: TaskTemplate): TaskTemplateContent {
+  return {
+    title: template.title,
+    description: template.description,
+    estimatedSeconds: template.estimatedSeconds,
+    priority: template.priority,
+    tagIds: [...template.tagIds],
+    startScheduleMode: template.startScheduleMode,
+    startDayOffset: template.startDayOffset,
+    startFixedTime: template.startFixedTime,
+    startElapsedMinutes: template.startElapsedMinutes,
+    dueScheduleMode: template.dueScheduleMode,
+    dueDayOffset: template.dueDayOffset,
+    dueFixedTime: template.dueFixedTime,
+    dueElapsedMinutes: template.dueElapsedMinutes,
+    subtasks: template.subtasks.map(({ title }) => ({ title }))
+  }
+}
+
+export function RoutinesPage(): React.JSX.Element {
+  const { preferences } = usePreferences()
+  const humanDateOptions = {
+    enabled: preferences.humanDateLabels,
+    range: preferences.humanDateRange
+  }
+  const [routines, setRoutines] = useState<TaskRoutine[]>([])
+  const [templates, setTemplates] = useState<TaskTemplate[]>([])
+  const [tags, setTags] = useState<Tag[]>([])
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [sortBy, setSortBy] = useState('name')
+  const [view, setView] = useState<'list' | 'routine' | 'items' | 'item'>('list')
+  const [routineTarget, setRoutineTarget] = useState<TaskRoutine | null>(null)
+  const [itemTarget, setItemTarget] = useState<RoutineItem | null>(null)
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<RoutineItem | null>(null)
+  const [pendingDeleteRoutines, setPendingDeleteRoutines] = useState<TaskRoutine[] | null>(null)
+  const [selectedRoutineIds, setSelectedRoutineIds] = useState<string[]>([])
+  const [draftItems, setDraftItems] = useState<RoutineItem[]>([])
+  const [routineName, setRoutineName] = useState('')
+  const [routineIcon, setRoutineIcon] = useState('CalendarDays')
+  const [routineDescription, setRoutineDescription] = useState('')
+  const [startsAt, setStartsAt] = useState('')
+  const [endsAt, setEndsAt] = useState('')
+  const [runImmediately, setRunImmediately] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const refresh = useCallback(async (): Promise<void> => {
+    const [nextRoutines, nextTemplates, nextTags] = await Promise.all([
+      window.api.routines.list(),
+      window.api.templates.list(),
+      window.api.tags.list()
+    ])
+    setRoutines(nextRoutines)
+    setTemplates(nextTemplates)
+    setTags(nextTags)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([window.api.routines.list(), window.api.templates.list(), window.api.tags.list()])
+      .then(([nextRoutines, nextTemplates, nextTags]) => {
+        if (cancelled) return
+        setRoutines(nextRoutines)
+        setTemplates(nextTemplates)
+        setTags(nextTags)
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled)
+          setError(cause instanceof Error ? cause.message : 'Não foi possível carregar as rotinas.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void refresh().catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar as rotinas.')
+      })
+    }, 60_000)
+    return () => window.clearInterval(timer)
+  }, [refresh])
+
+  const visibleRoutines = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('pt-BR')
+    const filtered = routines.filter((routine) => {
+      const matchesSearch =
+        !query ||
+        `${routine.name} ${routine.description} ${routine.items.map((item) => item.content.title).join(' ')}`
+          .toLocaleLowerCase('pt-BR')
+          .includes(query)
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'pending' ? routine.setupPending : routine.status === statusFilter)
+      return matchesSearch && matchesStatus
+    })
+
+    return [...filtered].sort((first, second) => {
+      if (sortBy === 'name-desc') {
+        return second.name.localeCompare(first.name, 'pt-BR')
+      }
+      if (sortBy === 'starts-desc') {
+        return new Date(second.startsAt).getTime() - new Date(first.startsAt).getTime()
+      }
+      if (sortBy === 'next') {
+        const firstNext = getNextRoutineActivity(first)?.at ?? '9999-12-31T23:59:59.000Z'
+        const secondNext = getNextRoutineActivity(second)?.at ?? '9999-12-31T23:59:59.000Z'
+        return new Date(firstNext).getTime() - new Date(secondNext).getTime()
+      }
+      if (sortBy === 'tasks-desc') {
+        return second.items.length - first.items.length
+      }
+      return first.name.localeCompare(second.name, 'pt-BR')
+    })
+  }, [routines, search, statusFilter, sortBy])
+  const selectedRoutines = useMemo(
+    () => routines.filter((routine) => selectedRoutineIds.includes(routine.id)),
+    [routines, selectedRoutineIds]
+  )
+  const allVisibleRoutinesSelected =
+    visibleRoutines.length > 0 &&
+    visibleRoutines.every((routine) => selectedRoutineIds.includes(routine.id))
+
+  function openNewRoutine(): void {
+    setRoutineTarget(null)
+    setRoutineName('')
+    setRoutineIcon('CalendarDays')
+    setRoutineDescription('')
+    setStartsAt(localDateTimeValue(new Date().toISOString()))
+    setEndsAt('')
+    setRunImmediately(false)
+    setDraftItems([])
+    setError('')
+    setView('routine')
+  }
+
+  function openRoutine(routine: TaskRoutine, nextView: 'routine' | 'items' = 'routine'): void {
+    setRoutineTarget(routine)
+    setRoutineName(routine.name)
+    setRoutineIcon(routine.icon && routineIconMap.has(routine.icon) ? routine.icon : 'CalendarDays')
+    setRoutineDescription(routine.description)
+    setStartsAt(localDateTimeValue(routine.startsAt))
+    setEndsAt(localDateTimeValue(routine.endsAt))
+    setRunImmediately(routine.runImmediately)
+    setDraftItems(
+      routine.items.map((item) => ({
+        ...item,
+        content: {
+          ...item.content,
+          tagIds: [...item.content.tagIds],
+          subtasks: item.content.subtasks.map((subtask) => ({ ...subtask }))
+        },
+        weekdays: [...(item.weekdays ?? [])]
+      }))
+    )
+    setError('')
+    setView(nextView)
+  }
+
+  async function saveRoutineDetails(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (!startsAt) {
+      setError('Informe a data e a hora de início da rotina.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const startsAtIso = new Date(startsAt).toISOString()
+      const endsAtIso = endsAt ? new Date(endsAt).toISOString() : null
+      const isNew = routineTarget === null
+      const saved = await window.api.routines.save({
+        id: routineTarget?.id ?? crypto.randomUUID(),
+        name: routineName,
+        icon: routineIcon,
+        description: routineDescription.trim(),
+        startsAt: startsAtIso,
+        endsAt: endsAtIso,
+        runImmediately: isNew ? runImmediately : routineTarget.runImmediately,
+        status: isNew ? 'paused' : routineTarget.status,
+        setupPending: isNew || routineTarget.setupPending,
+        items: draftItems
+      })
+      setRoutineTarget(saved)
+      setDraftItems(saved.items)
+      setView('items')
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a rotina.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function openItem(item?: RoutineItem): void {
+    setItemTarget(item ?? null)
+    setError('')
+    setView('item')
+  }
+
+  async function saveItem(item: RoutineItem): Promise<void> {
+    if (!routineTarget) return
+    const nextItems = draftItems.some((entry) => entry.id === item.id)
+      ? draftItems.map((entry) => (entry.id === item.id ? item : entry))
+      : [...draftItems, item]
+    setBusy(true)
+    setError('')
+    try {
+      const saved = await window.api.routines.save({ ...routineTarget, items: nextItems })
+      setRoutineTarget(saved)
+      setDraftItems(saved.items)
+      setView('items')
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a tarefa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeItem(item: RoutineItem): Promise<void> {
+    if (!routineTarget) return
+    setBusy(true)
+    setError('')
+    try {
+      const nextItems = draftItems.filter((entry) => entry.id !== item.id)
+      const saved = await window.api.routines.save({ ...routineTarget, items: nextItems })
+      setRoutineTarget(saved)
+      setDraftItems(saved.items)
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível remover a tarefa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function finishItemSetup(): Promise<void> {
+    if (!routineTarget) return
+    setBusy(true)
+    setError('')
+    try {
+      if (routineTarget.setupPending) {
+        const saved = await window.api.routines.save({
+          ...routineTarget,
+          setupPending: false,
+          status: 'active'
+        })
+        setRoutineTarget(saved)
+      }
+      setView('list')
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a configuração.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function setRoutinePause(routine: TaskRoutine, paused: boolean): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      await window.api.routines.setPaused(routine.id, paused)
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a rotina.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function setItemPause(item: RoutineItem, paused: boolean): Promise<void> {
+    if (!routineTarget) return
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await window.api.routines.setPaused(routineTarget.id, paused, item.id)
+      setRoutineTarget(updated)
+      setDraftItems(updated.items)
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a tarefa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copyRoutine(routine: TaskRoutine): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      const now = new Date()
+      const nowIso = now.toISOString()
+      const suffix = ' (cópia)'
+      const endsAt = routine.endsAt && new Date(routine.endsAt) > now ? routine.endsAt : null
+      await window.api.routines.save({
+        ...routine,
+        id: crypto.randomUUID(),
+        name: `${routine.name.slice(0, 200 - suffix.length)}${suffix}`,
+        startsAt: nowIso,
+        endsAt,
+        runImmediately: false,
+        status: 'paused',
+        setupPending: false,
+        pausedItemStates: {},
+        items: routine.items.map((item) => ({
+          ...item,
+          id: crypto.randomUUID(),
+          status: 'paused',
+          nextRunAt: null,
+          addedAt: nowIso,
+          content: {
+            ...item.content,
+            tagIds: [...item.content.tagIds],
+            subtasks: item.content.subtasks.map(({ title }) => ({ title }))
+          }
+        }))
+      })
+      setSelectedRoutineIds([])
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível copiar a rotina.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function toggleRoutineSelection(routineId: string, checked: boolean): void {
+    setSelectedRoutineIds((current) =>
+      checked ? [...new Set([...current, routineId])] : current.filter((id) => id !== routineId)
+    )
+  }
+
+  function toggleVisibleRoutineSelection(checked: boolean): void {
+    const visibleIds = new Set(visibleRoutines.map((routine) => routine.id))
+    setSelectedRoutineIds((current) =>
+      checked
+        ? [...new Set([...current, ...visibleIds])]
+        : current.filter((id) => !visibleIds.has(id))
+    )
+  }
+
+  async function deleteSelectedRoutines(targets: TaskRoutine[]): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      const results = await Promise.allSettled(
+        targets.map((routine) => window.api.routines.delete(routine.id))
+      )
+      const deletedIds = targets
+        .filter((_, index) => {
+          const result = results[index]
+          return result.status === 'fulfilled' && result.value
+        })
+        .map((routine) => routine.id)
+      const failedCount = results.length - deletedIds.length
+      setSelectedRoutineIds((current) => current.filter((id) => !deletedIds.includes(id)))
+      await refresh()
+      if (failedCount > 0) {
+        setError(
+          failedCount === 1
+            ? 'Não foi possível excluir uma rotina.'
+            : `Não foi possível excluir ${failedCount} rotinas.`
+        )
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível excluir as rotinas.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function moveDraftItem(index: number, offset: -1 | 1): void {
+    setDraftItems((current) => {
+      const nextIndex = index + offset
+      if (nextIndex < 0 || nextIndex >= current.length) return current
+      const next = [...current]
+      ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
+      return next
+    })
+  }
+
+  if (view === 'routine') {
+    return (
+      <section className="page-section routine-page routine-subpage">
+        <header className="routine-subpage-heading">
+          <Button variant="ghost" onClick={() => setView('list')}>
+            <ArrowLeft size={16} /> Voltar para Rotinas
+          </Button>
+          <div className="routine-subpage-heading-copy">
+            <p className="eyebrow">ETAPA 1 DE 2</p>
+            <h1>{routineTarget ? 'Dados da rotina' : 'Criar rotina'}</h1>
+            <p className="setting-description">
+              Defina o nome, o ícone e o período de vigência da rotina.
+            </p>
+          </div>
+          <div className="routine-step-indicator" aria-label="Etapa 1 de 2">
+            <span className="active">1</span>
+            <i />
+            <span>2</span>
+          </div>
+        </header>
+        <form className="routine-details-form" onSubmit={(event) => void saveRoutineDetails(event)}>
+          <section className="routine-form-section">
+            <div className="routine-section-heading">
+              <div>
+                <h2>Identificação</h2>
+                <p>Dê um nome claro e reconhecível para esta rotina.</p>
+              </div>
+            </div>
+            <div className="routine-identification-grid">
+              <div className="routine-identification-main">
+                <label className="form-field">
+                  <span>Nome da rotina</span>
+                  <Input
+                    required
+                    maxLength={200}
+                    value={routineName}
+                    onChange={(event) => setRoutineName(event.target.value)}
+                    placeholder="Ex.: Reuniões"
+                  />
+                </label>
+                <label className="form-field">
+                  <span>
+                    Descrição ou contexto <small>(opcional)</small>
+                  </span>
+                  <Textarea
+                    rows={4}
+                    maxLength={2000}
+                    value={routineDescription}
+                    onChange={(event) => setRoutineDescription(event.target.value)}
+                    placeholder="Explique o objetivo deste grupo de tarefas."
+                  />
+                </label>
+              </div>
+              <IconPicker
+                label="Ícone da rotina"
+                value={routineIcon}
+                options={routineIconOptions}
+                onChange={setRoutineIcon}
+              />
+            </div>
+          </section>
+          <section className="routine-form-section">
+            <h2>Vigência</h2>
+            <p>Escolha quando a rotina começa e, se necessário, quando termina.</p>
+            <div className="routine-date-grid">
+              <div className="form-field">
+                <span>
+                  Data e hora de início <small>(obrigatório)</small>
+                </span>
+                <DateTimePicker
+                  label="Data e hora de início da rotina"
+                  value={startsAt}
+                  onChange={setStartsAt}
+                />
+              </div>
+              <div className="form-field">
+                <span>
+                  Data e hora de término <small>(opcional)</small>
+                </span>
+                <DateTimePicker
+                  label="Data e hora de término da rotina"
+                  value={endsAt}
+                  onChange={setEndsAt}
+                />
+              </div>
+            </div>
+          </section>
+          {!routineTarget && (
+            <section className="routine-form-section routine-first-run-section">
+              <h2>Primeira execução</h2>
+              <Checkbox checked={runImmediately} onChange={setRunImmediately}>
+                Criar as tarefas quando a rotina iniciar
+              </Checkbox>
+              <p>Se desativada, cada tarefa será criada no próximo horário programado.</p>
+            </section>
+          )}
+          {error && (
+            <p className="setting-feedback error" role="alert">
+              {error}
+            </p>
+          )}
+          <footer className="routine-page-footer">
+            <Button type="button" variant="ghost" onClick={() => setView('list')}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Salvando...' : 'Continuar para configurar tarefas'}
+            </Button>
+          </footer>
+        </form>
+      </section>
+    )
+  }
+
+  if (view === 'items' && routineTarget) {
+    return (
+      <section className="page-section routine-page routine-subpage">
+        <header className="routine-subpage-heading">
+          <Button variant="ghost" onClick={() => setView('list')}>
+            <ArrowLeft size={16} /> Voltar para Rotinas
+          </Button>
+          <div className="routine-subpage-heading-copy">
+            <p className="eyebrow">ETAPA 2 DE 2 · {routineName}</p>
+            <h1>Tarefas da rotina</h1>
+            <p className="setting-description">
+              Cada tarefa tem seu próprio conteúdo e frequência. Os horários são relativos a cada
+              ocorrência.
+            </p>
+          </div>
+          <div className="routine-step-indicator" aria-label="Etapa 2 de 2">
+            <span className="completed">1</span>
+            <i />
+            <span className="active">2</span>
+          </div>
+        </header>
+        <div className="routine-items-toolbar">
+          <div>
+            <h2>
+              {draftItems.length}{' '}
+              {draftItems.length === 1 ? 'tarefa configurada' : 'tarefas configuradas'}
+            </h2>
+            <p>Escolha uma tarefa em branco ou use um modelo como ponto de partida.</p>
+          </div>
+          <Button onClick={() => openItem()} disabled={busy}>
+            <Plus size={15} /> Adicionar tarefa
+          </Button>
+        </div>
+        {error && (
+          <p className="setting-feedback error" role="alert">
+            {error}
+          </p>
+        )}
+        {draftItems.length === 0 ? (
+          <div className="routine-items-empty routine-items-empty-large">
+            <CalendarClock size={22} />
+            <p>Ainda não há tarefas nesta rotina.</p>
+            <span>
+              Você pode adicionar tarefas agora ou configurar a rotina mais tarde. Também é possível
+              usar um modelo para preencher os campos iniciais.
+            </span>
+            <Button variant="outline" onClick={() => openItem()}>
+              <Plus size={15} /> Adicionar tarefa
+            </Button>
+          </div>
+        ) : (
+          <div className="routine-management-list">
+            {draftItems.map((item, index) => (
+              <article className="routine-management-item" key={item.id}>
+                <div className="routine-draft-order">{index + 1}</div>
+                <div className="routine-management-copy">
+                  <div className="routine-item-title-row">
+                    <h3>{item.content.title}</h3>
+                    <span className={`routine-item-status routine-item-status-${item.status}`}>
+                      {itemStatusLabel(item.status)}
+                    </span>
+                  </div>
+                  <p>{frequencyLabel(item)}</p>
+                  <span className="routine-next-run">
+                    <Clock3 size={13} />
+                    {item.status === 'ended'
+                      ? 'Sem próximas execuções'
+                      : item.status === 'paused'
+                        ? 'Pausada'
+                        : `Próxima: ${item.nextRunAt ? formatDateTime(item.nextRunAt, humanDateOptions) : 'Calculando próximo horário'}`}
+                  </span>
+                </div>
+                <div className="routine-management-actions">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={`Mover ${item.content.title} para cima`}
+                    disabled={index === 0}
+                    onClick={() => moveDraftItem(index, -1)}
+                  >
+                    <ArrowUp size={14} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={`Mover ${item.content.title} para baixo`}
+                    disabled={index === draftItems.length - 1}
+                    onClick={() => moveDraftItem(index, 1)}
+                  >
+                    <ArrowDown size={14} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={`Editar ${item.content.title}`}
+                    onClick={() => openItem(item)}
+                    disabled={busy || item.status === 'ended'}
+                  >
+                    <Edit3 size={14} /> Editar
+                  </Button>
+                  {item.status === 'paused' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => void setItemPause(item, false)}
+                      disabled={busy}
+                    >
+                      <Play size={14} /> Retomar
+                    </Button>
+                  ) : (
+                    item.status !== 'ended' && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => void setItemPause(item, true)}
+                        disabled={busy}
+                      >
+                        <Pause size={14} /> Pausar
+                      </Button>
+                    )
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label={`Remover ${item.content.title}`}
+                    onClick={() => setPendingDeleteTask(item)}
+                    disabled={busy}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+        <footer className="routine-page-footer">
+          <Button type="button" variant="ghost" onClick={() => setView('routine')}>
+            Editar dados da rotina
+          </Button>
+          <Button type="button" onClick={() => void finishItemSetup()} disabled={busy}>
+            {routineTarget.setupPending
+              ? draftItems.length === 0
+                ? 'Ativar rotina sem tarefas'
+                : 'Concluir e ativar rotina'
+              : 'Concluir'}
+          </Button>
+        </footer>
+        {pendingDeleteTask && (
+          <ConfirmationDialog
+            title="Remover tarefa da rotina?"
+            message={`“${pendingDeleteTask.content.title}” deixará de ser criada por esta rotina. As tarefas já criadas serão mantidas.`}
+            confirmLabel="Remover tarefa"
+            onCancel={() => setPendingDeleteTask(null)}
+            onConfirm={() => {
+              const task = pendingDeleteTask
+              setPendingDeleteTask(null)
+              void removeItem(task)
+            }}
+          />
+        )}
+      </section>
+    )
+  }
+
+  if (view === 'item' && routineTarget) {
+    return (
+      <RoutineItemEditor
+        item={itemTarget}
+        templates={templates}
+        tags={tags}
+        onClose={() => setView('items')}
+        onSave={saveItem}
+      />
+    )
+  }
+
+  return (
+    <section className="page-section routine-page">
+      <header className="page-heading routine-page-heading">
+        <div>
+          <p className="eyebrow">ORGANIZAÇÃO</p>
+          <h1>Rotinas</h1>
+          <p className="setting-description">
+            Agrupe tarefas automáticas e defina quando cada tarefa deve acontecer.
+          </p>
+        </div>
+        <Button onClick={openNewRoutine}>
+          <Plus size={16} /> Nova rotina
+        </Button>
+      </header>
+      {error && (
+        <p className="setting-feedback error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="routine-list-toolbar">
+        <label className="routine-search">
+          <Search size={16} aria-hidden="true" />
+          <Input
+            type="search"
+            aria-label="Buscar rotinas e tarefas"
+            placeholder="Buscar rotina ou tarefa..."
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setSelectedRoutineIds([])
+            }}
+          />
+        </label>
+        <div className="routine-filter-controls">
+          <div className="routine-filter-field">
+            <span>Status</span>
+            <SelectPicker
+              label="Filtrar rotinas por status"
+              value={statusFilter}
+              onChange={(value) => {
+                setStatusFilter(value)
+                setSelectedRoutineIds([])
+              }}
+              options={[
+                { value: 'all', label: 'Todos' },
+                { value: 'pending', label: 'Configuração pendente' },
+                { value: 'active', label: 'Ativas' },
+                { value: 'waiting', label: 'Aguardando início' },
+                { value: 'paused', label: 'Pausadas' },
+                { value: 'ended', label: 'Encerradas' },
+                { value: 'failed', label: 'Com falha' }
+              ]}
+            />
+          </div>
+          <div className="routine-filter-field">
+            <span>Ordenar por</span>
+            <SelectPicker
+              label="Ordenar rotinas"
+              value={sortBy}
+              onChange={setSortBy}
+              options={[
+                { value: 'name', label: 'Nome (A–Z)' },
+                { value: 'name-desc', label: 'Nome (Z–A)' },
+                { value: 'next', label: 'Próxima atividade' },
+                { value: 'starts-desc', label: 'Mais recentes' },
+                { value: 'tasks-desc', label: 'Mais tarefas' }
+              ]}
+            />
+          </div>
+          {(search.trim() || statusFilter !== 'all' || sortBy !== 'name') && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setSearch('')
+                setStatusFilter('all')
+                setSortBy('name')
+                setSelectedRoutineIds([])
+              }}
+            >
+              Limpar
+            </Button>
+          )}
+        </div>
+      </div>
+      {visibleRoutines.length > 0 && (
+        <div className="routine-selection-toolbar">
+          <Checkbox checked={allVisibleRoutinesSelected} onChange={toggleVisibleRoutineSelection}>
+            Selecionar todas as rotinas
+          </Checkbox>
+          {selectedRoutines.length > 0 && (
+            <div className="routine-selection-actions">
+              <span>
+                {selectedRoutines.length}{' '}
+                {selectedRoutines.length === 1 ? 'rotina selecionada' : 'rotinas selecionadas'}
+              </span>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setPendingDeleteRoutines(selectedRoutines)}
+                disabled={busy}
+              >
+                <Trash2 size={14} /> Excluir selecionadas
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setSelectedRoutineIds([])}
+                disabled={busy}
+              >
+                Limpar seleção
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {visibleRoutines.length === 0 ? (
+        <div className="task-template-empty routine-empty">
+          <CalendarClock size={24} aria-hidden="true" />
+          <p>
+            {search.trim() || statusFilter !== 'all'
+              ? 'Nenhuma rotina corresponde aos filtros selecionados.'
+              : 'Crie uma rotina para começar a automatizar suas tarefas.'}
+          </p>
+          {!search.trim() && statusFilter === 'all' ? (
+            <Button variant="outline" onClick={openNewRoutine}>
+              <Plus size={15} /> Criar rotina
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearch('')
+                setStatusFilter('all')
+                setSortBy('name')
+              }}
+            >
+              Limpar filtros
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="routine-list">
+          {visibleRoutines.map((routine) => (
+            <RoutineCard
+              key={routine.id}
+              routine={routine}
+              humanDateOptions={humanDateOptions}
+              busy={busy}
+              selected={selectedRoutineIds.includes(routine.id)}
+              onSelect={(checked) => toggleRoutineSelection(routine.id, checked)}
+              onEdit={() => openRoutine(routine)}
+              onCopy={() => void copyRoutine(routine)}
+              onDelete={() => setPendingDeleteRoutines([routine])}
+              onPause={(paused) => void setRoutinePause(routine, paused)}
+            />
+          ))}
+        </div>
+      )}
+      {pendingDeleteRoutines && (
+        <ConfirmationDialog
+          title={
+            pendingDeleteRoutines.length === 1 ? 'Excluir rotina?' : 'Excluir rotinas selecionadas?'
+          }
+          message={
+            pendingDeleteRoutines.length === 1
+              ? `Excluir “${pendingDeleteRoutines[0].name}”? A rotina e seu histórico de execuções serão removidos, e ela deixará de criar tarefas. As tarefas já criadas serão mantidas. Esta ação não pode ser desfeita.`
+              : `Excluir ${pendingDeleteRoutines.length} rotinas selecionadas? Elas e seus históricos de execuções serão removidos e deixarão de criar tarefas. As tarefas já criadas serão mantidas. Esta ação não pode ser desfeita.`
+          }
+          confirmLabel={pendingDeleteRoutines.length === 1 ? 'Excluir rotina' : 'Excluir rotinas'}
+          onCancel={() => setPendingDeleteRoutines(null)}
+          onConfirm={() => {
+            const targets = pendingDeleteRoutines
+            setPendingDeleteRoutines(null)
+            void deleteSelectedRoutines(targets)
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
+function RoutineCard({
+  routine,
+  humanDateOptions,
+  busy,
+  selected,
+  onSelect,
+  onEdit,
+  onCopy,
+  onDelete,
+  onPause
+}: {
+  routine: TaskRoutine
+  humanDateOptions: { enabled: boolean; range: number }
+  busy: boolean
+  selected: boolean
+  onSelect: (selected: boolean) => void
+  onEdit: () => void
+  onCopy: () => void
+  onDelete: () => void
+  onPause: (paused: boolean) => void
+}): React.JSX.Element {
+  const nextActivity = getNextRoutineActivity(routine)
+  const routineIcon = routineIconMap.get(routine.icon ?? 'CalendarDays') ?? CalendarDays
+
+  return (
+    <article className="routine-card">
+      <header className="routine-card-header">
+        <div className="routine-card-checkbox">
+          <Checkbox checked={selected} onChange={onSelect}>
+            <span className="sr-only">
+              {selected ? 'Desmarcar' : 'Selecionar'} rotina {routine.name}
+            </span>
+          </Checkbox>
+        </div>
+        <div className="routine-card-heading">
+          <span className="routine-card-icon" aria-hidden="true">
+            {createElement(routineIcon, { size: 18 })}
+          </span>
+          <h2>{routine.name}</h2>
+          <span className={`routine-status routine-status-${routine.status}`}>
+            {routine.setupPending ? 'Configuração pendente' : routineStatusLabel(routine.status)}
+          </span>
+        </div>
+        {routine.description && <p className="routine-context">{routine.description}</p>}
+        <div className="routine-validity">
+          <CalendarClock size={14} />
+          <span>
+            Vigência:
+          </span>
+          <strong>
+            {formatDateTime(routine.startsAt, humanDateOptions)}
+            {routine.endsAt
+              ? ` — até ${formatDateTime(routine.endsAt, humanDateOptions)}`
+              : ' — sem término'}
+          </strong>
+        </div>
+        {nextActivity && (
+          <div className="routine-next-activity">
+            <Clock3 size={14} aria-hidden="true" />
+            <span>Próxima atividade:</span>
+            <strong>{nextActivity.title}</strong>
+            <span className="routine-next-activity-time">
+              {formatTimeUntil(nextActivity.at)}
+            </span>
+          </div>
+        )}
+        <div className="routine-actions">
+          <Button type="button" variant="outline" onClick={onEdit} disabled={busy}>
+            Editar rotina
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={`Copiar rotina ${routine.name}`}
+            onClick={onCopy}
+            disabled={busy}
+          >
+            <Copy size={14} />
+          </Button>
+          {routine.status === 'paused' ? (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Retomar rotina ${routine.name}`}
+              onClick={() => onPause(false)}
+              disabled={busy}
+            >
+              <Play size={14} />
+            </Button>
+          ) : (
+            routine.status !== 'ended' && (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={`Pausar rotina ${routine.name}`}
+                onClick={() => onPause(true)}
+                disabled={busy}
+              >
+                <Pause size={14} />
+              </Button>
+            )
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={`Excluir rotina ${routine.name}`}
+            onClick={onDelete}
+            disabled={busy}
+          >
+            <Trash2 size={15} />
+          </Button>
+        </div>
+      </header>
+      {routine.items.length > 0 && (
+        <div className="routine-summary-items">
+          {routine.items.map((item) => (
+            <div className="routine-summary-item" key={item.id}>
+              <strong>{item.content.title}</strong>
+              <span className="routine-summary-frequency">
+                <small>{item.frequency === 'once' ? 'Frequência' : 'Intervalo'}</small>
+                <span>{frequencyLabel(item)}</span>
+              </span>
+              <span className="routine-next-run">
+                <Clock3 size={12} />
+                <span className="routine-summary-detail">
+                  <small>Próxima ativação</small>
+                  <span>
+                    {routine.status === 'paused'
+                      ? 'Rotina pausada'
+                      : item.status === 'ended'
+                        ? 'Encerrado'
+                        : item.status === 'paused'
+                          ? 'Pausada'
+                          : item.nextRunAt
+                            ? formatDateTime(item.nextRunAt, humanDateOptions)
+                            : 'Calculando próximo horário'}
+                  </span>
+                </span>
+              </span>
+              <span className={`routine-item-status routine-item-status-${item.status}`}>
+                {itemStatusLabel(item.status)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function RoutineItemEditor({
+  item,
+  templates,
+  tags,
+  onClose,
+  onSave
+}: {
+  item: RoutineItem | null
+  templates: TaskTemplate[]
+  tags: Tag[]
+  onClose: () => void
+  onSave: (item: RoutineItem) => Promise<void>
+}): React.JSX.Element {
+  const [templateId, setTemplateId] = useState('')
+  const [content, setContent] = useState<TaskTemplateContent>(() =>
+    item ? item.content : emptyContent()
+  )
+  const [estimate, setEstimate] = useState(() =>
+    formatEstimate(item?.content.estimatedSeconds ?? null)
+  )
+  const [frequency, setFrequency] = useState<RoutineItem['frequency']>(
+    item?.frequency ?? 'recurring'
+  )
+  const [interval, setInterval] = useState(item?.interval ?? 1)
+  const [unit, setUnit] = useState<RoutineFrequencyUnit>(item?.unit ?? 'days')
+  const [weekdays, setWeekdays] = useState<number[]>(item?.weekdays ?? [])
+  const [dailyTime, setDailyTime] = useState(item?.dailyTime ?? '09:00')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function updateContent(change: Partial<TaskTemplateContent>): void {
+    setContent((current) => ({ ...current, ...change }))
+  }
+
+  function useTemplate(id: string): void {
+    setTemplateId(id)
+    const template = templates.find((candidate) => candidate.id === id)
+    if (template) {
+      const next = copyTemplate(template)
+      setContent(next)
+      setEstimate(formatEstimate(next.estimatedSeconds))
+    }
+  }
+
+  function toggleWeekday(day: number, checked: boolean): void {
+    setWeekdays((current) =>
+      checked
+        ? [...new Set([...current, day])].sort((a, b) => a - b)
+        : current.filter((value) => value !== day)
+    )
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (!content.title.trim()) {
+      setError('Informe o título da tarefa.')
+      return
+    }
+    if (frequency === 'recurring' && unit === 'weekdays' && weekdays.length === 0) {
+      setError('Selecione ao menos um dia da semana.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const nextContent = { ...content, estimatedSeconds: parseDuration(estimate) }
+      const now = new Date().toISOString()
+      await onSave({
+        id: item?.id ?? crypto.randomUUID(),
+        content: nextContent,
+        frequency,
+        interval: frequency === 'once' ? 1 : interval,
+        unit,
+        weekdays,
+        dailyTime,
+        status: item?.status ?? 'active',
+        nextRunAt: item?.nextRunAt ?? null,
+        addedAt: item?.addedAt ?? now
+      })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a tarefa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="page-section routine-page routine-subpage routine-item-editor-page">
+      <header className="routine-subpage-heading">
+        <Button variant="ghost" onClick={onClose}>
+          <ArrowLeft size={16} /> Voltar às tarefas
+        </Button>
+        <div className="routine-subpage-heading-copy">
+          <p className="eyebrow">TAREFA · CONTEÚDO E FREQUÊNCIA</p>
+          <h1>{item ? 'Editar tarefa da rotina' : 'Configurar nova tarefa'}</h1>
+          <p className="setting-description">
+            Os horários relativos são calculados a partir do momento programado para esta ocorrência.
+          </p>
+        </div>
+      </header>
+      <form className="routine-item-editor" onSubmit={(event) => void submit(event)}>
+        <section className="routine-form-section">
+          <h2>Conteúdo da tarefa</h2>
+          <div className="form-field">
+            <span>Usar um modelo como ponto de partida</span>
+            <SelectPicker
+              label="Modelo para preencher a tarefa"
+              value={templateId}
+              onChange={useTemplate}
+              options={[
+                { value: '', label: 'Criar do zero' },
+                ...templates.map((template) => ({ value: template.id, label: template.name }))
+              ]}
+            />
+          </div>
+          <label className="form-field">
+            <span>Título</span>
+            <Input
+              required
+              maxLength={500}
+              value={content.title}
+              onChange={(event) => updateContent({ title: event.target.value })}
+            />
+          </label>
+          <div className="form-field">
+            <span>Descrição</span>
+            <MarkdownDescription
+              value={content.description}
+              onChange={(description) => updateContent({ description })}
+            />
+          </div>
+          <div className="routine-item-content-grid">
+            <div className="form-field">
+              <span>Prioridade</span>
+              <SelectPicker
+                label="Prioridade"
+                value={content.priority ?? ''}
+                options={priorityOptions}
+                onChange={(value) =>
+                  updateContent({ priority: (value || null) as TaskPriority | null })
+                }
+              />
+            </div>
+            <label className="form-field">
+              <span>Estimativa</span>
+              <Input
+                placeholder="Ex.: 1h 20m"
+                value={estimate}
+                onChange={(event) => setEstimate(event.target.value)}
+              />
+            </label>
+            <div className="form-field">
+              <span>Tags</span>
+              <TagMultiSelect
+                tags={tags}
+                value={content.tagIds}
+                onChange={(tagIds) => updateContent({ tagIds })}
+              />
+            </div>
+          </div>
+        </section>
+        <section className="routine-form-section">
+          <div className="routine-editor-section-heading">
+            <div>
+              <h2>Subtarefas</h2>
+              <p>As subtarefas começam incompletas quando a tarefa é gerada.</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => updateContent({ subtasks: [...content.subtasks, { title: '' }] })}
+            >
+              <Plus size={14} /> Adicionar subtarefa
+            </Button>
+          </div>
+          {content.subtasks.map((subtask, index) => (
+            <div className="routine-subtask-row" key={`${index}-${subtask.title}`}>
+              <Input
+                aria-label={`Título da subtarefa ${index + 1}`}
+                value={subtask.title}
+                onChange={(event) =>
+                  updateContent({
+                    subtasks: content.subtasks.map((entry, entryIndex) =>
+                      entryIndex === index ? { title: event.target.value } : entry
+                    )
+                  })
+                }
+                placeholder="Título da subtarefa"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={`Remover subtarefa ${index + 1}`}
+                onClick={() =>
+                  updateContent({
+                    subtasks: content.subtasks.filter((_, entryIndex) => entryIndex !== index)
+                  })
+                }
+              >
+                <Trash2 size={14} />
+              </Button>
+            </div>
+          ))}
+        </section>
+        <section className="routine-form-section routine-frequency-section">
+          <div className="routine-section-heading">
+            <div>
+              <h2>Frequência da tarefa</h2>
+              <p>Defina quando esta tarefa será criada automaticamente.</p>
+            </div>
+          </div>
+          <div className="routine-frequency-panel">
+            <div
+              className={`routine-frequency-grid routine-frequency-grid-${
+                frequency === 'once'
+                  ? 'one'
+                  : unit === 'weekdays'
+                    ? 'two'
+                    : 'three'
+              }`}
+            >
+              <div className="form-field">
+                <span>Repetição</span>
+                <SelectPicker
+                  label="Repetição da tarefa"
+                  value={frequency}
+                  onChange={(value) => setFrequency(value as RoutineItem['frequency'])}
+                  options={[
+                    { value: 'once', label: 'Uma vez' },
+                    { value: 'recurring', label: 'Recorrente' }
+                  ]}
+                />
+              </div>
+              {frequency === 'recurring' && unit !== 'weekdays' && (
+                <label className="form-field">
+                  <span>A cada</span>
+                  <NumberInput
+                    value={interval}
+                    min={1}
+                    max={10000}
+                    label="Intervalo"
+                    onChange={setInterval}
+                  />
+                </label>
+              )}
+              {frequency === 'recurring' && (
+                <div className="form-field">
+                  <span>Unidade</span>
+                  <SelectPicker
+                    label="Unidade da frequência"
+                    value={unit}
+                    onChange={(value) => setUnit(value as RoutineFrequencyUnit)}
+                    options={unitOptions}
+                  />
+                </div>
+              )}
+            </div>
+            {frequency === 'recurring' && (unit === 'days' || unit === 'weekdays') && (
+              <div className="routine-frequency-time">
+                <label className="form-field">
+                  <span>Horário exato da ocorrência</span>
+                  <TimePicker
+                    value={dailyTime}
+                    label="Horário exato da ocorrência"
+                    onChange={setDailyTime}
+                  />
+                </label>
+              </div>
+            )}
+            {frequency === 'recurring' && unit === 'weekdays' && (
+              <fieldset className="routine-weekday-picker">
+                <legend>Dias da semana</legend>
+                <p>Selecione um ou mais dias em que esta tarefa deve ser criada.</p>
+                <div>
+                  {weekDays.map((day) => (
+                    <Checkbox
+                      key={day.value}
+                      checked={weekdays.includes(day.value)}
+                      onChange={(checked) => toggleWeekday(day.value, checked)}
+                    >
+                      {day.label}
+                    </Checkbox>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <div className="routine-frequency-preview" role="status">
+              <Clock3 size={14} aria-hidden="true" />
+              <span>
+                {frequency === 'once'
+                  ? 'Esta tarefa será criada uma única vez.'
+                  : unit === 'weekdays'
+                    ? `Será criada ${weekdays.length > 0 ? `nos dias selecionados, às ${dailyTime}` : 'quando os dias forem selecionados'}.`
+                    : unit === 'days'
+                      ? `Será criada a cada ${interval} ${interval === 1 ? 'dia' : 'dias'}, às ${dailyTime}.`
+                      : `Será criada a cada ${interval} ${unit === 'hours' ? (interval === 1 ? 'hora' : 'horas') : (interval === 1 ? 'minuto' : 'minutos')}.`}
+              </span>
+            </div>
+          </div>
+        </section>
+        <section className="routine-form-section routine-dates-section">
+          <div className="routine-section-heading">
+            <div>
+              <h2>Datas da tarefa</h2>
+              <p>
+                Opcional. Se a tarefa veio de um modelo, estes valores podem ser ajustados.
+              </p>
+            </div>
+          </div>
+          <TemplateDateFields
+            startScheduleMode={content.startScheduleMode}
+            startDayOffset={content.startDayOffset}
+            startFixedTime={content.startFixedTime}
+            startElapsedMinutes={content.startElapsedMinutes}
+            dueScheduleMode={content.dueScheduleMode}
+            dueDayOffset={content.dueDayOffset}
+            dueFixedTime={content.dueFixedTime}
+            dueElapsedMinutes={content.dueElapsedMinutes}
+            onStartChange={(value) => updateContent(value)}
+            onDueChange={(value) => updateContent(value)}
+          />
+        </section>
+        {error && (
+          <p className="setting-feedback error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer className="routine-page-footer">
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Salvando...' : item ? 'Salvar alterações' : 'Adicionar tarefa à rotina'}
+          </Button>
+        </footer>
+      </form>
+    </section>
+  )
+}

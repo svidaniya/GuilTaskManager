@@ -1,6 +1,17 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, Search, X } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Minus,
+  Plus,
+  Search,
+  X
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import type { Tag } from '../../../shared/task'
 import { COLOR_PICKER_COLORS, MAX_TAGS_PER_TASK, isLimitReached } from '../../../shared/config'
@@ -162,6 +173,39 @@ export function Button({
     <button className={`ui-button ui-button-${variant} ${className}`} {...props}>
       {children}
     </button>
+  )
+}
+
+export function IconPicker({
+  label,
+  value,
+  options,
+  onChange
+}: {
+  label: string
+  value: string
+  options: { value: string; label: string; icon: LucideIcon }[]
+  onChange: (value: string) => void
+}): React.JSX.Element {
+  return (
+    <fieldset className="ui-icon-picker">
+      <legend>{label}</legend>
+      <div className="ui-icon-picker-options">
+        {options.map(({ value: optionValue, label: optionLabel, icon: Icon }) => (
+          <button
+            key={optionValue}
+            type="button"
+            className="ui-icon-picker-option"
+            aria-label={optionLabel}
+            aria-pressed={value === optionValue}
+            title={optionLabel}
+            onClick={() => onChange(optionValue)}
+          >
+            <Icon size={18} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -674,6 +718,167 @@ function NumberStepper({
       >
         <Plus size={11} />
       </button>
+    </div>
+  )
+}
+
+export function TimePicker({
+  value,
+  label,
+  onChange,
+  disabled = false
+}: {
+  value: string
+  label: string
+  onChange: (value: string) => void
+  disabled?: boolean
+}): React.JSX.Element {
+  const [rawHour, rawMinute] = value.split(':')
+  const parsedHour = Number(rawHour)
+  const parsedMinute = Number(rawMinute)
+  const hour = /^\d{1,2}$/.test(rawHour ?? '') && parsedHour <= 23 ? parsedHour : 9
+  const minute = /^\d{1,2}$/.test(rawMinute ?? '') && parsedMinute <= 59 ? parsedMinute : 0
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
+  const hourListRef = useRef<HTMLDivElement>(null)
+  const minuteListRef = useRef<HTMLDivElement>(null)
+  const hours = Array.from({ length: 24 }, (_, index) => index)
+  const minutes = Array.from({ length: 60 }, (_, index) => index)
+
+  useEffect(() => {
+    if (!open || disabled) return
+    const frame = window.requestAnimationFrame(() => {
+      hourListRef.current
+        ?.querySelector<HTMLElement>('[aria-selected="true"]')
+        ?.scrollIntoView({ block: 'center' })
+      minuteListRef.current
+        ?.querySelector<HTMLElement>('[aria-selected="true"]')
+        ?.scrollIntoView({ block: 'center' })
+      if (document.activeElement === triggerRef.current) {
+        hourListRef.current
+          ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+          ?.focus({ preventScroll: true })
+      }
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [disabled, hour, minute, open])
+
+  function setTime(nextHour: number, nextMinute: number): void {
+    onChange(`${String(nextHour).padStart(2, '0')}:${String(nextMinute).padStart(2, '0')}`)
+  }
+
+  function handleOptionKeyDown(
+    event: React.KeyboardEvent<HTMLDivElement>,
+    part: 'hour' | 'minute'
+  ): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const options = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')
+    )
+    const activeIndex = options.indexOf(document.activeElement as HTMLButtonElement)
+    if (activeIndex < 0) return
+    event.preventDefault()
+    const offset = event.key === 'ArrowDown' ? 1 : -1
+    const nextIndex = (activeIndex + offset + options.length) % options.length
+    const nextOption = options[nextIndex]
+    nextOption.focus()
+    const nextValue = Number(nextOption.dataset.value)
+    if (part === 'hour') setTime(nextValue, minute)
+    else setTime(hour, nextValue)
+  }
+
+  return (
+    <div className="ui-time-picker">
+      <button
+        ref={triggerRef}
+        className="ui-time-trigger"
+        type="button"
+        disabled={disabled}
+        aria-label={`${label}: ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`}
+        aria-haspopup="dialog"
+        aria-expanded={open && !disabled}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Clock3 size={14} aria-hidden="true" />
+        <span>
+          {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
+        </span>
+        <ChevronDown size={13} aria-hidden="true" />
+      </button>
+      {open && !disabled && (
+        <AdaptivePopover
+          anchorRef={triggerRef}
+          containerRef={popoverRef}
+          onDismiss={() => setOpen(false)}
+        >
+          <div className="ui-time-popover" role="dialog" aria-label={label}>
+            <header className="ui-time-popover-header">
+              <span>Selecionar horário</span>
+              <strong>
+                {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
+              </strong>
+            </header>
+            <div className="ui-time-columns">
+              <section className="ui-time-column">
+                <h3>Hora</h3>
+                <div
+                  ref={hourListRef}
+                  className="ui-time-options"
+                  role="listbox"
+                  aria-label={`${label}: hora`}
+                  onKeyDown={(event) => handleOptionKeyDown(event, 'hour')}
+                >
+                  {hours.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="option"
+                      data-value={option}
+                      tabIndex={option === hour ? 0 : -1}
+                      aria-selected={option === hour}
+                      className="ui-time-option"
+                      onClick={() => setTime(option, minute)}
+                    >
+                      {String(option).padStart(2, '0')}
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section className="ui-time-column">
+                <h3>Minuto</h3>
+                <div
+                  ref={minuteListRef}
+                  className="ui-time-options"
+                  role="listbox"
+                  aria-label={`${label}: minuto`}
+                  onKeyDown={(event) => handleOptionKeyDown(event, 'minute')}
+                >
+                  {minutes.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="option"
+                      data-value={option}
+                      tabIndex={option === minute ? 0 : -1}
+                      aria-selected={option === minute}
+                      className="ui-time-option"
+                      onClick={() => setTime(hour, option)}
+                    >
+                      {String(option).padStart(2, '0')}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+            <footer className="ui-time-popover-footer">
+              <Button type="button" variant="primary" onClick={() => setOpen(false)}>
+                Concluir
+              </Button>
+            </footer>
+          </div>
+        </AdaptivePopover>
+      )}
     </div>
   )
 }

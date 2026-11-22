@@ -1,7 +1,7 @@
 import type { Profile } from '../../shared/profile'
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useEffect, useState } from 'react'
-import { Check, ListTodo, Moon, Settings2, Sun, Bot, Timer, X } from 'lucide-react'
+import { Check, ListTodo, Moon, Settings2, Sun, Bot, Timer, X, CalendarClock } from 'lucide-react'
 import { AIChatPage } from './pages/AIChatPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
@@ -9,11 +9,13 @@ import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
 import { usePreferences } from './features/settings/preferencesContext'
 import { TaskReminderMonitor } from './features/tasks/TaskReminderMonitor'
+import { RoutinesPage } from './pages/RoutinesPage'
 
-type Section = 'home' | 'pomodoro' | 'appearance' | 'ai'
+type Section = 'home' | 'pomodoro' | 'routines' | 'appearance' | 'ai'
 
 const sections = [
   { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
+  { id: 'routines' as const, label: 'Rotinas', icon: CalendarClock },
   { id: 'pomodoro' as const, label: 'Pomodoro', icon: Timer },
   { id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
@@ -213,6 +215,8 @@ function AppContent({
                 setSection('appearance')
               }}
             />
+          ) : section === 'routines' ? (
+            <RoutinesPage />
           ) : section === 'appearance' || (section === 'ai' && !assistantEnabled) ? (
             <SettingsPage focusAI={focusAISettings} onAIEnabledChange={setAssistantEnabled} />
           ) : null}

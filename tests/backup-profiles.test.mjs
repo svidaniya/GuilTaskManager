@@ -94,6 +94,47 @@ test('backup restores all entities, preferences and history, with recovery and n
       subtasks: [{ title: 'Template child' }]
     }
   })
+  const backupRoutine = db.saveTaskRoutine({
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Backup routine',
+    description: 'Routine backup data',
+    startsAt: '2026-01-01T10:00:00.000Z',
+    endsAt: null,
+    runImmediately: false,
+    status: 'active',
+    items: [
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        content: {
+          title: 'Routine generated task',
+          description: '',
+          estimatedSeconds: null,
+          priority: null,
+          tagIds: [],
+          startScheduleMode: null,
+          startDayOffset: null,
+          startFixedTime: null,
+          startElapsedMinutes: null,
+          dueScheduleMode: null,
+          dueDayOffset: null,
+          dueFixedTime: null,
+          dueElapsedMinutes: null,
+          subtasks: []
+        },
+        frequency: 'once',
+        interval: 1,
+        unit: 'minutes',
+        dailyTime: '09:00',
+        taskStartTime: '09:00',
+        taskDueTime: '10:00',
+        status: 'active',
+        nextRunAt: null,
+        addedAt: '2026-01-01T10:00:00.000Z'
+      }
+    ]
+  })
+  db.processTaskRoutineOccurrences(new Date('2026-01-01T10:00:00.000Z'))
+  assert.equal(db.listTaskRoutines()[0].id, backupRoutine.id)
   db.writeSetting(prefs.PREFERENCES_KEY, prefs.DEFAULT_PREFERENCES)
   const content = backup.exportBackup()
   const expected = JSON.parse(content).data
@@ -112,6 +153,14 @@ test('backup restores all entities, preferences and history, with recovery and n
     expected.tasks.filter((row) => row.parent_task_id === null).length
   )
   assert.equal(db.listTimeSessions(task.id).length, expected.time_entries.length)
+  assert.equal(
+    db.listTaskRoutines().find((item) => item.id === backupRoutine.id).name,
+    'Backup routine'
+  )
+  assert.equal(
+    db.getDatabase().prepare('SELECT COUNT(*) AS count FROM routine_executions').get().count,
+    1
+  )
   assert.throws(() => backup.restoreBackup(preview.token))
 })
 

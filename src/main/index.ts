@@ -36,7 +36,13 @@ import {
 } from './ai'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import type { CreateTaskInput, TaskStatus, UpdateTaskInput, SaveTaskTemplateInput, TaskTemplateContent } from '../shared/task'
+import type {
+  CreateTaskInput,
+  TaskStatus,
+  UpdateTaskInput,
+  SaveTaskTemplateInput,
+  TaskTemplateContent
+} from '../shared/task'
 import {
   cancelTask,
   closeDatabase,
@@ -69,7 +75,12 @@ import {
   saveTaskTemplate,
   duplicateTaskTemplate,
   deleteTaskTemplate,
-  createTasksFromTemplate
+  createTasksFromTemplate,
+  listTaskRoutines,
+  saveTaskRoutine,
+  deleteTaskRoutine,
+  setRoutinePaused,
+  processTaskRoutineOccurrences
 } from './database'
 
 let mainWindow: BrowserWindow | null = null
@@ -147,31 +158,37 @@ function registerNotificationHandlers(): void {
     (_event, title: unknown, description: unknown): Promise<void> => {
       if (typeof title !== 'string' || typeof description !== 'string')
         throw new Error('Conteúdo da notificação inválido.')
-      if (!Notification.isSupported())
-        throw new Error('Notificações da área de trabalho não são suportadas neste sistema.')
-      return new Promise((resolve, reject) => {
-        const notification = new Notification({ title, body: description, silent: true })
-        const timeout = setTimeout(
-          () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
-          5000
-        )
-        notification.once('show', () => {
-          clearTimeout(timeout)
-          resolve()
-        })
-        notification.once('failed', (_event, error) => {
-          clearTimeout(timeout)
-          reject(new Error(error))
-        })
-        try {
-          notification.show()
-        } catch (error) {
-          clearTimeout(timeout)
-          reject(error)
-        }
-      })
+      return showNativeNotification(title, description)
     }
   )
+}
+
+function showNativeNotification(title: string, description: string): Promise<void> {
+  if (!Notification.isSupported())
+    return Promise.reject(
+      new Error('Notificações da área de trabalho não são suportadas neste sistema.')
+    )
+  return new Promise((resolve, reject) => {
+    const notification = new Notification({ title, body: description, silent: true })
+    const timeout = setTimeout(
+      () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
+      5000
+    )
+    notification.once('show', () => {
+      clearTimeout(timeout)
+      resolve()
+    })
+    notification.once('failed', (_event, error) => {
+      clearTimeout(timeout)
+      reject(new Error(error))
+    })
+    try {
+      notification.show()
+    } catch (error) {
+      clearTimeout(timeout)
+      reject(error)
+    }
+  })
 }
 
 function registerTaskHandlers(): void {
@@ -247,7 +264,9 @@ function registerTaskHandlers(): void {
   )
   ipcMain.handle('templates:list', () => handleStorageOperation(listTaskTemplates))
   ipcMain.handle('templates:save', (_event, input: unknown, id: unknown) =>
-    handleStorageOperation(() => saveTaskTemplate(input as SaveTaskTemplateInput, id as string | undefined))
+    handleStorageOperation(() =>
+      saveTaskTemplate(input as SaveTaskTemplateInput, id as string | undefined)
+    )
   )
   ipcMain.handle('templates:duplicate', (_event, id: unknown) =>
     handleStorageOperation(() => duplicateTaskTemplate(id as string))
@@ -258,6 +277,53 @@ function registerTaskHandlers(): void {
   ipcMain.handle('templates:create-task', (_event, input: unknown) =>
     handleStorageOperation(() => createTasksFromTemplate(input as TaskTemplateContent))
   )
+  ipcMain.handle('routines:list', () => handleStorageOperation(listTaskRoutines))
+  ipcMain.handle('routines:save', (_event, routine: unknown) =>
+    handleStorageOperation(() => {
+      const saved = saveTaskRoutine(routine as import('../shared/task').TaskRoutine)
+      runDueTaskRoutines()
+      return saved
+    })
+  )
+  ipcMain.handle('routines:delete', (_event, id: unknown) =>
+    handleStorageOperation(() => deleteTaskRoutine(id as string))
+  )
+  ipcMain.handle('routines:pause', (_event, id: unknown, paused: unknown, itemId: unknown) =>
+    handleStorageOperation(() =>
+      setRoutinePaused(
+        id as string,
+        paused === true,
+        typeof itemId === 'string' ? itemId : undefined
+      )
+    )
+  )
+}
+
+function runDueTaskRoutines(): void {
+  try {
+    requireProfile()
+    const executions = processTaskRoutineOccurrences()
+    for (const execution of executions) {
+      if (!execution.taskTitles.length) continue
+      const visibleTitles = execution.taskTitles.slice(0, 3).map((title) => `• ${title}`)
+      const remainingCount = execution.taskTitles.length - visibleTitles.length
+      if (remainingCount > 0) {
+        visibleTitles.push(
+          `+ ${remainingCount} ${remainingCount === 1 ? 'outra tarefa' : 'outras tarefas'}`
+        )
+      }
+      const title =
+        execution.taskTitles.length === 1
+          ? 'Nova tarefa criada pela rotina'
+          : 'Novas tarefas criadas pela rotina'
+      const body = [`Rotina: ${execution.routineName}`, ...visibleTitles].join('\n')
+      void showNativeNotification(title, body).catch(() => {
+        // A indisponibilidade do sistema de notificações não afeta a execução da rotina.
+      })
+    }
+  } catch {
+    // No active profile, there are no profile routines to process.
+  }
 }
 
 function handleStorageOperation<T>(
@@ -416,7 +482,9 @@ app.whenReady().then(() => {
   ipcMain.handle('profiles:activate', (_event, id) =>
     handleStorageOperation(() => {
       interruptAIChats()
-      return activateProfile(id)
+      const profile = activateProfile(id)
+      runDueTaskRoutines()
+      return profile
     }, false)
   )
   ipcMain.handle('profiles:leave', () =>
@@ -533,6 +601,9 @@ app.whenReady().then(() => {
   registerPersistenceHandlers()
   registerNotificationHandlers()
   registerTaskHandlers()
+
+  runDueTaskRoutines()
+  setInterval(runDueTaskRoutines, 60_000)
 
   createTray()
   createWindow()

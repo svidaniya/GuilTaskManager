@@ -1,4 +1,4 @@
-import { Checkbox, Input, SelectPicker } from '../../components/ui'
+import { Checkbox, NumberInput, SelectPicker, TimePicker } from '../../components/ui'
 
 const dayOptions = [
   { value: '0', label: 'No mesmo dia' },
@@ -7,7 +7,7 @@ const dayOptions = [
 
 const timeOptions = [
   { value: 'fixed', label: 'Horário fixo' },
-  { value: 'after', label: 'Horas e minutos após o uso' }
+  { value: 'after', label: 'Horas e minutos após a ocorrência' }
 ]
 
 function TemplateDateField({
@@ -96,18 +96,12 @@ function TemplateDateField({
           {dayValue === 'after' && (
             <label className="form-field">
               <span>Quantidade de dias</span>
-              <Input
-                type="number"
+              <NumberInput
+                value={dayOffset ?? 1}
                 min={1}
                 max={36_500}
-                step={1}
-                value={dayOffset ?? 1}
-                aria-label={`${title}: quantidade de dias`}
-                onChange={(event) =>
-                  setDayOffset(
-                    Math.min(36_500, Math.max(1, event.currentTarget.valueAsNumber || 1))
-                  )
-                }
+                label={`${title}: quantidade de dias`}
+                onChange={setDayOffset}
               />
             </label>
           )}
@@ -123,15 +117,14 @@ function TemplateDateField({
           {scheduleMode === 'fixed' ? (
             <label className="form-field">
               <span>Definir horário</span>
-              <Input
-                type="time"
+              <TimePicker
                 value={fixedTime ?? '09:00'}
-                aria-label={`${title}: horário fixo`}
-                onChange={(event) =>
+                label={`${title}: horário fixo`}
+                onChange={(fixedTime) =>
                   onChange({
                     scheduleMode: 'fixed',
                     dayOffset: dayOffset ?? 0,
-                    fixedTime: event.currentTarget.value || '09:00',
+                    fixedTime,
                     elapsedMinutes: null
                   })
                 }
@@ -140,25 +133,23 @@ function TemplateDateField({
           ) : (
             <div className="task-template-elapsed-time">
               <label className="form-field">
-                <span>Horas após o uso</span>
-                <Input
-                  type="number"
+                <span>Horas após a ocorrência</span>
+                <NumberInput
+                  value={hours}
                   min={0}
                   max={23}
-                  step={1}
-                  value={hours}
-                  onChange={(event) => setElapsedPart('hours', event.currentTarget.valueAsNumber)}
+                  label="Horas após a ocorrência"
+                  onChange={(value) => setElapsedPart('hours', value)}
                 />
               </label>
               <label className="form-field">
-                <span>Minutos após o uso</span>
-                <Input
-                  type="number"
+                <span>Minutos após a ocorrência</span>
+                <NumberInput
+                  value={minutes}
                   min={0}
                   max={59}
-                  step={1}
-                  value={minutes}
-                  onChange={(event) => setElapsedPart('minutes', event.currentTarget.valueAsNumber)}
+                  label="Minutos após a ocorrência"
+                  onChange={(value) => setElapsedPart('minutes', value)}
                 />
               </label>
             </div>
@@ -205,7 +196,8 @@ export function TemplateDateFields({
   return (
     <>
       <p className="setting-description task-template-date-note">
-        Escolha o mesmo dia ou quantos dias depois. O horário pode ser fixo ou somado ao momento de uso.
+        Escolha o mesmo dia ou quantos dias depois. O horário pode ser fixo ou calculado a partir da
+        ocorrência.
       </p>
       <div className="task-template-date-grid">
         <TemplateDateField
