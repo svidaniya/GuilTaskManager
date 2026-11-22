@@ -20,6 +20,8 @@ type Group = { name: string; tasks: Task[] }
 
 export function TaskTable({
   tasks,
+  enteringTaskIds,
+  exitingTaskIds,
   groups,
   grouped,
   field,
@@ -38,6 +40,8 @@ export function TaskTable({
   onToggleGroup
 }: {
   tasks: Task[]
+  enteringTaskIds: Set<string>
+  exitingTaskIds: Set<string>
   groups: Group[]
   grouped: boolean
   field: TaskSortField
@@ -90,7 +94,10 @@ export function TaskTable({
     const overdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
     const dueToday = Boolean(task.dueAt && !isClosed && isDueToday(task.dueAt, currentTime))
     return (
-      <tr key={task.id} className={`task-table-row${status?.isCancelled ? ' cancelled' : ''}`}>
+      <tr
+        key={task.id}
+        className={`task-table-row${status?.isCancelled ? ' cancelled' : ''}${enteringTaskIds.has(task.id) ? ' task-entering' : ''}${exitingTaskIds.has(task.id) ? ' task-exiting' : ''}`}
+      >
         <td className="task-table-title-cell">
           <Button
             variant="ghost"

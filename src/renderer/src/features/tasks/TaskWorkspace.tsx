@@ -55,6 +55,8 @@ export function TaskWorkspace({
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
   const [tasks, setTasks] = useState<Task[]>([])
+  const [enteringTaskIds, setEnteringTaskIds] = useState<Set<string>>(() => new Set())
+  const [exitingTaskIds, setExitingTaskIds] = useState<Set<string>>(() => new Set())
   const [localView, setLocalView] = useState(view)
   const activeView = onViewChange ? view : localView
   const [isLoading, setIsLoading] = useState(true)
@@ -89,6 +91,42 @@ export function TaskWorkspace({
     filters.trackedMin.trim() ||
     filters.trackedMax.trim()
   )
+
+  function markTasksEntering(ids: string[]): void {
+    if (!ids.length) return
+    setEnteringTaskIds((current) => new Set([...current, ...ids]))
+    window.setTimeout(() => {
+      setEnteringTaskIds((current) => {
+        const next = new Set(current)
+        ids.forEach((id) => next.delete(id))
+        return next
+      })
+    }, 320)
+  }
+
+  function clearTaskAnimation(ids: string[]): void {
+    setEnteringTaskIds((current) => {
+      const next = new Set(current)
+      ids.forEach((id) => next.delete(id))
+      return next
+    })
+    setExitingTaskIds((current) => {
+      const next = new Set(current)
+      ids.forEach((id) => next.delete(id))
+      return next
+    })
+  }
+
+  async function animateTaskRemoval(ids: string[]): Promise<void> {
+    if (!ids.length) return
+    setEnteringTaskIds((current) => {
+      const next = new Set(current)
+      ids.forEach((id) => next.delete(id))
+      return next
+    })
+    setExitingTaskIds((current) => new Set([...current, ...ids]))
+    await new Promise((resolve) => window.setTimeout(resolve, 190))
+  }
 
   useEffect(() => {
     window.api.statuses
@@ -191,6 +229,7 @@ export function TaskWorkspace({
     try {
       const task = await window.api.tasks.create({ title: newTitle })
       setTasks((current) => [...current, task])
+      markTasksEntering([task.id])
       setNewTitle('')
       setError('')
       playUiSound('newTask')
@@ -216,6 +255,7 @@ export function TaskWorkspace({
   }
 
   async function removeTask(task: Task): Promise<void> {
+    await animateTaskRemoval([task.id])
     try {
       await window.api.tasks.delete(task.id)
       setTasks((current) => current.filter((item) => item.id !== task.id))
@@ -224,10 +264,13 @@ export function TaskWorkspace({
       setError(
         deleteError instanceof Error ? deleteError.message : 'Não foi possível excluir a tarefa.'
       )
+    } finally {
+      clearTaskAnimation([task.id])
     }
   }
 
   async function removeTaskGroup(groupTasks: Task[]): Promise<void> {
+    await animateTaskRemoval(groupTasks.map((task) => task.id))
     const results = await Promise.allSettled(
       groupTasks.map((task) => window.api.tasks.delete(task.id))
     )
@@ -249,6 +292,7 @@ export function TaskWorkspace({
     } else {
       setError('')
     }
+    clearTaskAnimation(groupTasks.map((task) => task.id))
   }
 
   function renderTaskRow(task: Task): React.JSX.Element {
@@ -256,6 +300,8 @@ export function TaskWorkspace({
       <TaskRow
         key={task.id}
         task={task}
+        entering={enteringTaskIds.has(task.id)}
+        exiting={exitingTaskIds.has(task.id)}
         currentTime={currentTime}
         onUpdate={(operation) => updateTask(task, operation)}
         onDelete={() => setPendingDelete({ kind: 'task', task })}
@@ -432,6 +478,8 @@ export function TaskWorkspace({
         ) : activeView === 'table' ? (
           <TaskTable
             tasks={organizedTasks}
+            enteringTaskIds={enteringTaskIds}
+            exitingTaskIds={exitingTaskIds}
             groups={taskGroups}
             grouped={organization.groupByStatus}
             field={organization.field}
@@ -467,6 +515,7 @@ export function TaskWorkspace({
         ) : activeView === 'kanban' ? (
           <KanbanBoard
             tasks={organizedTasks}
+            enteringTaskIds={enteringTaskIds}
             statuses={statuses}
             currentTime={currentTime}
             onMoveTask={(task, status) =>
@@ -588,6 +637,7 @@ export function TaskWorkspace({
           onClose={() => setShowTemplates(false)}
           onCreated={(task) => {
             setTasks((current) => [...current, task])
+            markTasksEntering([task.id])
             setShowTemplates(false)
             setError('')
             playUiSound('newTask')

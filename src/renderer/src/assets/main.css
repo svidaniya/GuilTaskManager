@@ -1604,6 +1604,18 @@ button:focus-visible {
   color: var(--foreground);
   font-size: 10px;
 }
+.task-entering { animation: task-created 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.task-exiting {
+  animation: task-removed 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+@keyframes task-created {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes task-removed {
+  to { opacity: 0; transform: translateX(10px) scale(0.985); }
+}
 .task-table-row:hover {
   background: color-mix(in srgb, var(--surface) 78%, var(--primary) 5%);
 }

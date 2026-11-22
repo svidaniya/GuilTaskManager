@@ -17,6 +17,8 @@ import { TimeTrackerControl } from './TimeTrackerControl'
 
 export function TaskRow({
   task,
+  entering,
+  exiting,
   currentTime,
   onUpdate,
   onDelete,
@@ -29,6 +31,8 @@ export function TaskRow({
   trackerDisabled
 }: {
   task: Task
+  entering: boolean
+  exiting: boolean
   currentTime: number
   onUpdate: (operation: () => Promise<Task>) => Promise<boolean>
   onDelete: () => void
@@ -59,7 +63,7 @@ export function TaskRow({
 
   return (
     <article
-      className={`task-row${isClosed ? ' task-row-closed' : ''}${isCompleted ? ' task-row-completed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}`}
+      className={`task-row${isClosed ? ' task-row-closed' : ''}${isCompleted ? ' task-row-completed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}${entering ? ' task-entering' : ''}${exiting ? ' task-exiting' : ''}`}
     >
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />

@@ -8,12 +8,14 @@ import { MarkdownPreview } from './MarkdownDescription'
 
 export function KanbanBoard({
   tasks,
+  enteringTaskIds,
   statuses,
   currentTime,
   onMoveTask,
   onOpenDetails
 }: {
   tasks: Task[]
+  enteringTaskIds: Set<string>
   statuses: TaskStatusDefinition[]
   currentTime: number
   onMoveTask: (task: Task, status: string) => void
@@ -110,7 +112,7 @@ export function KanbanBoard({
                     : null
                   return (
                     <article
-                      className={`kanban-card${draggingTaskId === task.id ? ' is-dragging' : ''}${status.isCancelled ? ' is-cancelled' : ''}`}
+                      className={`kanban-card${draggingTaskId === task.id ? ' is-dragging' : ''}${status.isCancelled ? ' is-cancelled' : ''}${enteringTaskIds.has(task.id) ? ' task-entering' : ''}`}
                       key={task.id}
                       draggable
                       tabIndex={0}
