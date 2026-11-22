@@ -148,6 +148,7 @@ export function AISettings({
               <Button
                 type="submit"
                 variant="primary"
+                data-sound="confirm"
                 disabled={
                   !model.trim() ||
                   (!key.trim() && !settings?.configured) ||
@@ -228,6 +229,7 @@ export function AISettings({
             </Button>
             <Button
               variant="destructive"
+              data-sound="confirm"
               disabled={busy}
               onClick={() =>
                 void run(async () => {

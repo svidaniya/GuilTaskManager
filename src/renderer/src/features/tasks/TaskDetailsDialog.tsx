@@ -12,6 +12,7 @@ import {
   X
 } from 'lucide-react'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { playUiSound } from '../../components/uiSounds'
 import type {
   Task,
   TaskPriority,
@@ -268,6 +269,7 @@ export function TaskDetailsDialog({
     setSubtaskBusy(true)
     try {
       await window.api.tasks.create({ title: newSubtaskTitle, parentTaskId: task.id })
+      playUiSound('newTask')
       setNewSubtaskTitle('')
       setSubtaskError('')
       await onRefresh()
@@ -651,6 +653,7 @@ export function TaskDetailsDialog({
                 <Button
                   variant="secondary"
                   type="button"
+                  data-sound="confirm"
                   disabled={
                     sessionBusy ||
                     trackerRunning ||
@@ -759,7 +762,13 @@ export function TaskDetailsDialog({
             <Button variant="secondary" className="dialog-cancel" type="button" onClick={onClose}>
               Cancelar
             </Button>
-            <Button variant="primary" className="dialog-save" type="submit" disabled={isSaving}>
+            <Button
+              variant="primary"
+              className="dialog-save"
+              type="submit"
+              data-sound="confirm"
+              disabled={isSaving}
+            >
               {isSaving ? 'Salvando...' : 'Salvar alterações'}
             </Button>
           </footer>

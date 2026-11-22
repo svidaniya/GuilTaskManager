@@ -7,6 +7,7 @@ export interface Preferences {
   theme: 'dark' | 'light'
   density: 'comfortable' | 'compact'
   reduceMotion: boolean
+  uiSoundsEnabled: boolean
   humanDateLabels: boolean
   humanDateRange: number
   initialView: InitialView
@@ -17,6 +18,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'dark',
   density: 'comfortable',
   reduceMotion: false,
+  uiSoundsEnabled: true,
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
@@ -39,6 +41,11 @@ export function validatePreferences(value: unknown): Preferences {
   if (value.density !== 'comfortable' && value.density !== 'compact')
     throw new Error('Densidade inválida.')
   if (typeof value.reduceMotion !== 'boolean') throw new Error('Preferência de animação inválida.')
+  const uiSoundsEnabled =
+    value.uiSoundsEnabled === undefined
+      ? DEFAULT_PREFERENCES.uiSoundsEnabled
+      : value.uiSoundsEnabled
+  if (typeof uiSoundsEnabled !== 'boolean') throw new Error('Preferência de sons inválida.')
   const humanDateLabels =
     value.humanDateLabels === undefined ? DEFAULT_PREFERENCES.humanDateLabels : value.humanDateLabels
   if (typeof humanDateLabels !== 'boolean') throw new Error('Preferência de datas relativas inválida.')
@@ -77,6 +84,7 @@ export function validatePreferences(value: unknown): Preferences {
     theme: value.theme,
     density: value.density,
     reduceMotion: value.reduceMotion,
+    uiSoundsEnabled,
     humanDateLabels,
     humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,

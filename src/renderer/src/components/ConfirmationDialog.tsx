@@ -36,6 +36,7 @@ export function ConfirmationDialog({
         <Button
           type="button"
           variant={destructive ? 'destructive' : 'primary'}
+          data-sound="confirm"
           onClick={onConfirm}
         >
           {confirmLabel}

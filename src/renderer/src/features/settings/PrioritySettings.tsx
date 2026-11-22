@@ -52,7 +52,12 @@ export function PrioritySettings(): React.JSX.Element {
         </div>
       ))}
       <div className="preference-actions">
-        <Button type="button" disabled={saving || !dirty} onClick={() => void commit(draft)}>
+        <Button
+          type="button"
+          data-sound="confirm"
+          disabled={saving || !dirty}
+          onClick={() => void commit(draft)}
+        >
           Salvar prioridades
         </Button>
         <Button

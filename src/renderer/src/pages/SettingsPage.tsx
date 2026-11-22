@@ -134,6 +134,18 @@ export function SettingsPage({
             </div>
           )}
         </ContentSection>
+        <ContentSection title="Áudio" className="settings-content-section">
+          <Switch
+            checked={preferences.uiSoundsEnabled}
+            onChange={(uiSoundsEnabled) => update({ uiSoundsEnabled })}
+          >
+            Sons da interface
+          </Switch>
+          <p className="setting-description">
+            Ative ou desative os sons de cliques, rolagem, boas-vindas e criação de tarefas. O som
+            de conclusão do Pomodoro não é afetado.
+          </p>
+        </ContentSection>
         <PrioritySettings />
       </fieldset>
       <p className={`setting-feedback${error ? ' error' : ''}`} role="status" aria-live="polite">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import type { Profile } from '../../../../shared/profile'
 import { Button, Input } from '../../components/ui'
+import { ButtonSoundEffects } from '../../components/ButtonSoundEffects'
 import { Modal } from '../../components/Modal'
 import { PreferencesProvider } from '../settings/PreferencesProvider'
 import App from '../../App'
@@ -78,6 +79,7 @@ export function ProfileGate(): React.JSX.Element {
   if (active)
     return (
       <PreferencesProvider key={active.id}>
+        <ButtonSoundEffects />
         {error && (
           <Modal title="Não foi possível trocar de perfil" onClose={() => setError('')}>
             <p role="alert">{error}</p>
@@ -206,6 +208,7 @@ export function ProfileGate(): React.JSX.Element {
                 </Button>
                 <Button
                   variant="destructive"
+                  data-sound="confirm"
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
@@ -349,7 +352,12 @@ export function ProfileGate(): React.JSX.Element {
                     <Button type="button" onClick={() => setEditing(null)}>
                       Cancelar
                     </Button>
-                    <Button variant="primary" type="submit" disabled={!name.trim()}>
+                    <Button
+                      variant="primary"
+                      type="submit"
+                      data-sound="confirm"
+                      disabled={!name.trim()}
+                    >
                       {busy ? 'Salvando…' : 'Salvar perfil'}
                     </Button>
                   </div>

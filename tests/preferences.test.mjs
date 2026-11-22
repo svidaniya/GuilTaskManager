@@ -98,6 +98,7 @@ test('invalid settings are rejected and leave the saved value intact', () => {
     { theme: 'system' },
     { density: 'tiny' },
     { reduceMotion: 'false' },
+    { uiSoundsEnabled: 'false' },
     { initialView: 'unknown' },
     { priorities: null },
     { priorities: { ...DEFAULT_PREFERENCES.priorities, Alta: { label: '', color: '#000000' } } },
@@ -113,6 +114,10 @@ test('invalid settings are rejected and leave the saved value intact', () => {
     assert.equal(JSON.stringify(db.readSetting(PREFERENCES_KEY)), before)
   }
   assert.throws(() => validatePreferences(null))
+  const legacyPreferences = clone(DEFAULT_PREFERENCES)
+  delete legacyPreferences.uiSoundsEnabled
+  assert.equal(validatePreferences(legacyPreferences).uiSoundsEnabled, true)
+  assert.equal(validatePreferences({ ...DEFAULT_PREFERENCES, uiSoundsEnabled: false }).uiSoundsEnabled, false)
   const input = clone(DEFAULT_PREFERENCES)
   input.priorities.Alta.label = '  Importante  '
   assert.equal(validatePreferences(input).priorities.Alta.label, 'Importante')

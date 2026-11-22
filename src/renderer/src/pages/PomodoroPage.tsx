@@ -149,10 +149,10 @@ export function PomodoroPage({
   }, [])
 
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {
-    const soundPath = 'src/renderer/public/sounds/POMODORO-COMPLETE.wav'
+    const soundPath = 'sounds/notifications/POMODORO-COMPLETE.wav'
     const results = await Promise.allSettled([
       window.api.pomodoro.notify('Pomodoro concluído', message),
-      new Audio(new URL('sounds/POMODORO-COMPLETE.wav', document.baseURI).toString()).play()
+      new Audio(new URL(soundPath, document.baseURI).toString()).play()
     ])
     const failures: string[] = []
     if (results[0].status === 'rejected')
@@ -350,7 +350,7 @@ export function PomodoroPage({
         <p className="setting-feedback error" role="alert">
           {loadingError}
         </p>
-        <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
+        <Button type="button" data-sound="confirm" onClick={() => setAttempt((value) => value + 1)}>
           Tentar novamente
         </Button>
       </section>
@@ -405,6 +405,7 @@ export function PomodoroPage({
             variant="primary"
             className="pomodoro-start-button"
             type="button"
+            data-sound="confirm"
             disabled={saving || !loaded || (state.endsAt !== null && remaining === 0)}
             onClick={() => void toggleTimer()}
           >

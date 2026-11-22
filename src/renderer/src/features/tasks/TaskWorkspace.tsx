@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { Button, Input, SelectPicker } from '../../components/ui'
+import { playUiSound } from '../../components/uiSounds'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
 import { TaskFilters } from './TaskFilters'
@@ -151,6 +152,7 @@ export function TaskWorkspace({
       setTasks((current) => [...current, task])
       setNewTitle('')
       setError('')
+      playUiSound('newTask')
     } catch (createError) {
       setError(
         createError instanceof Error ? createError.message : 'Não foi possível criar a tarefa.'

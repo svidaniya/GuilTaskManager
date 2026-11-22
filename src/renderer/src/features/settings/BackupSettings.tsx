@@ -101,6 +101,7 @@ export function BackupSettings(): React.JSX.Element {
             <Button
               disabled={busy}
               variant="destructive"
+              data-sound="confirm"
               onClick={() =>
                 void run(async () => {
                   const path = await window.api.backup.restore(preview.token)
