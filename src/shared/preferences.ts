@@ -3,6 +3,21 @@ import type { TaskPriority } from './task'
 export const PREFERENCES_KEY = 'app.preferences'
 export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
 export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
+export type TaskSortField =
+  'title' | 'priority' | 'startAt' | 'dueAt' | 'estimatedSeconds' | 'tracked' | 'createdAt'
+export type SortDirection = 'asc' | 'desc'
+export interface TaskOrganization {
+  field: TaskSortField
+  direction: SortDirection
+  groupByStatus: boolean
+}
+
+export const DEFAULT_TASK_ORGANIZATION: TaskOrganization = {
+  field: 'createdAt',
+  direction: 'asc',
+  groupByStatus: false
+}
+
 export interface TaskReminderOption {
   minutes: number
   enabled: boolean
@@ -27,6 +42,7 @@ export interface Preferences {
   humanDateLabels: boolean
   humanDateRange: number
   initialView: InitialView
+  taskOrganization: TaskOrganization
   taskReminders: TaskReminderPreferences
   priorities: Record<TaskPriority, { label: string; color: string }>
 }
@@ -39,6 +55,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
+  taskOrganization: DEFAULT_TASK_ORGANIZATION,
   taskReminders: DEFAULT_TASK_REMINDERS,
   priorities: {
     Urgente: { label: 'Urgente', color: '#ed8b8b' },
@@ -93,6 +110,31 @@ function validateTaskReminders(value: unknown): TaskReminderPreferences {
   }
 }
 
+function validateTaskOrganization(value: unknown): TaskOrganization {
+  if (value === undefined) return { ...DEFAULT_TASK_ORGANIZATION }
+  if (!isRecord(value)) throw new Error('Preferência de agrupamento e ordenação inválida.')
+  const fields: TaskSortField[] = [
+    'title',
+    'priority',
+    'startAt',
+    'dueAt',
+    'estimatedSeconds',
+    'tracked',
+    'createdAt'
+  ]
+  if (!fields.includes(value.field as TaskSortField))
+    throw new Error('Campo de ordenação inválido.')
+  if (value.direction !== 'asc' && value.direction !== 'desc')
+    throw new Error('Ordem de classificação inválida.')
+  if (typeof value.groupByStatus !== 'boolean')
+    throw new Error('Preferência de agrupamento inválida.')
+  return {
+    field: value.field as TaskSortField,
+    direction: value.direction,
+    groupByStatus: value.groupByStatus
+  }
+}
+
 /** Strict validation at the persistence boundary; stable priority IDs never change. */
 export function validatePreferences(value: unknown): Preferences {
   if (!isRecord(value)) throw new Error('Preferências inválidas.')
@@ -122,6 +164,7 @@ export function validatePreferences(value: unknown): Preferences {
     throw new Error('Intervalo de datas relativas inválido.')
   if (!['home', 'list', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
     throw new Error('Visualização inicial inválida.')
+  const taskOrganization = validateTaskOrganization(value.taskOrganization)
   const taskReminders = validateTaskReminders(value.taskReminders)
   if (!isRecord(value.priorities)) throw new Error('Prioridades inválidas.')
   const priorities = {} as Preferences['priorities']
@@ -151,6 +194,7 @@ export function validatePreferences(value: unknown): Preferences {
     humanDateLabels,
     humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,
+    taskOrganization,
     taskReminders,
     priorities
   }

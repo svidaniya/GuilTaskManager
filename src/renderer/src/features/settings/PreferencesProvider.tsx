@@ -7,6 +7,7 @@ import {
   type Preferences
 } from '../../../../shared/preferences'
 import { readablePriorityColor } from '../../../../shared/preferenceColors'
+import { readTaskOrganization } from '../tasks/organizeTasks'
 
 import { PreferencesContext } from './preferencesContext'
 
@@ -31,8 +32,21 @@ export function PreferencesProvider({
         let next: Preferences
         if (stored === null) {
           const theme = await window.api.storage.get('appearance.theme')
-          next = { ...DEFAULT_PREFERENCES, theme: theme === 'light' ? 'light' : 'dark' }
-        } else next = validatePreferences(stored)
+          next = {
+            ...DEFAULT_PREFERENCES,
+            theme: theme === 'light' ? 'light' : 'dark',
+            taskOrganization: readTaskOrganization()
+          }
+        } else {
+          const validated = validatePreferences(stored)
+          const hasStoredOrganization =
+            typeof stored === 'object' &&
+            stored !== null &&
+            Object.hasOwn(stored, 'taskOrganization')
+          next = hasStoredOrganization
+            ? validated
+            : { ...validated, taskOrganization: readTaskOrganization() }
+        }
         if (!cancelled) {
           setPreferences(next)
           setLoaded(true)

@@ -77,6 +77,7 @@ test('preferences persist across database reopen without modifying task, status,
       reduceMotion: true,
       initialView: 'kanban'
     })
+    next.taskOrganization = { field: 'dueAt', direction: 'desc', groupByStatus: true }
     next.priorities.Alta = { label: 'Importante', color: '#ffffff' }
     db.writeSetting('appearance.theme', 'dark')
     db.writeSetting(PREFERENCES_KEY, next)
@@ -100,6 +101,7 @@ test('invalid settings are rejected and leave the saved value intact', () => {
     { reduceMotion: 'false' },
     { uiSoundsEnabled: 'false' },
     { initialView: 'unknown' },
+    { taskOrganization: { field: 'status', direction: 'asc', groupByStatus: false } },
     { priorities: null },
     { priorities: { ...DEFAULT_PREFERENCES.priorities, Alta: { label: '', color: '#000000' } } },
     {
@@ -116,8 +118,16 @@ test('invalid settings are rejected and leave the saved value intact', () => {
   assert.throws(() => validatePreferences(null))
   const legacyPreferences = clone(DEFAULT_PREFERENCES)
   delete legacyPreferences.uiSoundsEnabled
+  delete legacyPreferences.taskOrganization
   assert.equal(validatePreferences(legacyPreferences).uiSoundsEnabled, true)
-  assert.equal(validatePreferences({ ...DEFAULT_PREFERENCES, uiSoundsEnabled: false }).uiSoundsEnabled, false)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(validatePreferences(legacyPreferences).taskOrganization)),
+    JSON.parse(JSON.stringify(DEFAULT_PREFERENCES.taskOrganization))
+  )
+  assert.equal(
+    validatePreferences({ ...DEFAULT_PREFERENCES, uiSoundsEnabled: false }).uiSoundsEnabled,
+    false
+  )
   const input = clone(DEFAULT_PREFERENCES)
   input.priorities.Alta.label = '  Importante  '
   assert.equal(validatePreferences(input).priorities.Alta.label, 'Importante')
