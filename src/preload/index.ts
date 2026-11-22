@@ -46,6 +46,8 @@ const api = {
     clear: (): Promise<AIChatState> => invokeStorage('ai:clear')
   },
   profiles: {
+    deleteAllTasks: (id: string): Promise<number> =>
+      invokeStorage('profiles:delete-all-tasks', id),
     delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),
     list: (): Promise<Profile[]> => invokeStorage('profiles:list'),
     databasePath: (id: string): Promise<string | null> =>

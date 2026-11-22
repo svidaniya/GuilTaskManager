@@ -18,7 +18,8 @@ import {
   activateProfile,
   leaveProfile,
   requireProfile,
-  getProfileDatabasePath
+  getProfileDatabasePath,
+  deleteAllProfileTasks
 } from './profiles'
 import { exportBackup, inspectBackup, restoreBackup } from './backup'
 import {
@@ -351,6 +352,7 @@ function createWindow(): void {
     minHeight: 500,
     show: false,
     autoHideMenuBar: true,
+    dev
     icon: icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -468,6 +470,13 @@ app.whenReady().then(() => {
       if (app.isPackaged) return null
       if (typeof id !== 'string') throw new Error('Perfil inválido.')
       return getProfileDatabasePath(id)
+    }, false)
+  )
+  ipcMain.handle('profiles:delete-all-tasks', (_event, id: unknown) =>
+    handleStorageOperation(() => {
+      if (app.isPackaged) throw new Error('Esta aÃ§Ã£o sÃ³ estÃ¡ disponÃ­vel em desenvolvimento.')
+      if (typeof id !== 'string') throw new Error('Perfil invÃ¡lido.')
+      return deleteAllProfileTasks(id)
     }, false)
   )
   ipcMain.handle('profiles:delete', (_event, id) =>

@@ -1,8 +1,9 @@
 import { app } from 'electron'
+import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { getDatabase, selectDatabase } from './database'
+import { deleteAllTasks, getDatabase, selectDatabase } from './database'
 import type { Profile } from '../shared/profile'
 
 let active: Profile | null = null
@@ -15,6 +16,31 @@ export function getProfileDatabasePath(id: string): string {
   const profile = listProfiles().find((item) => item.id === id)
   if (!profile) throw new Error('Perfil não encontrado.')
   return join(root(), profile.legacy ? 'guil.sqlite' : `profile-${profile.id}.sqlite`)
+}
+export function deleteAllProfileTasks(id: string): number {
+  const profile = listProfiles().find((item) => item.id === id)
+  if (!profile) throw new Error('Perfil nÃ£o encontrado.')
+  if (active) {
+    if (active.id !== id) throw new Error('Saia do perfil ativo antes de limpar as tarefas.')
+    return deleteAllTasks()
+  }
+  const path = getProfileDatabasePath(id)
+  if (!existsSync(path)) return 0
+  const database = new DatabaseSync(path)
+  try {
+    database.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE;')
+    const { count } = database.prepare('SELECT COUNT(*) AS count FROM tasks').get() as {
+      count: number
+    }
+    database.prepare('DELETE FROM tasks').run()
+    database.exec('COMMIT;')
+    return count
+  } catch (error) {
+    database.exec('ROLLBACK;')
+    throw error
+  } finally {
+    database.close()
+  }
 }
 function writeProfiles(profiles: Profile[]): void {
   mkdirSync(root(), { recursive: true })

@@ -21,6 +21,8 @@ export function ProfileGate(): React.JSX.Element {
   const [avatar, setAvatar] = useState<string | null>(null)
   const [profileDatabasePath, setProfileDatabasePath] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmDeleteTasks, setConfirmDeleteTasks] = useState(false)
+  const [deletedTasksMessage, setDeletedTasksMessage] = useState('')
   async function load(): Promise<void> {
     try {
       setProfiles(await window.api.profiles.list())
@@ -85,6 +87,8 @@ export function ProfileGate(): React.JSX.Element {
   }
   function edit(profile: Profile | 'new'): void {
     setConfirmDelete(false)
+    setConfirmDeleteTasks(false)
+    setDeletedTasksMessage('')
     setName(profile === 'new' ? '' : profile.name)
     setAvatar(profile === 'new' ? null : profile.avatar)
     setEditing(profile)
@@ -331,6 +335,59 @@ export function ProfileGate(): React.JSX.Element {
                   <p className="setting-description profile-database-path">
                     Banco de dados deste perfil: <code>{profileDatabasePath}</code>
                   </p>
+                )}
+                {import.meta.env.DEV && editing !== 'new' && (
+                  <section className="profile-task-cleanup" aria-labelledby="profile-task-cleanup-title">
+                    <div>
+                      <span className="preference-label" id="profile-task-cleanup-title">
+                        Ferramentas de desenvolvimento
+                      </span>
+                      <p className="setting-description">
+                        Apague todas as tarefas e subtarefas deste perfil diretamente do banco de dados.
+                      </p>
+                    </div>
+                    {confirmDeleteTasks ? (
+                      <>
+                        <p className="setting-feedback error" role="alert">
+                          Esta ação apaga permanentemente todas as tarefas, subtarefas e seus registros de tempo deste perfil.
+                        </p>
+                        <div className="profile-actions">
+                          <Button type="button" disabled={busy} onClick={() => setConfirmDeleteTasks(false)}>
+                            Voltar
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            data-sound="confirm"
+                            disabled={busy}
+                            onClick={() => void run(async () => {
+                              const count = await window.api.profiles.deleteAllTasks(editing.id)
+                              setConfirmDeleteTasks(false)
+                              setDeletedTasksMessage(`${count} tarefa(s) excluída(s), incluindo subtarefas.`)
+                            })}
+                          >
+                            <Trash2 size={16} />
+                            {busy ? 'Excluindo…' : 'Excluir todas as tarefas'}
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmDeleteTasks(true)
+                          setDeletedTasksMessage('')
+                          setError('')
+                        }}
+                      >
+                        <Trash2 size={16} />
+                        Excluir todas as tarefas
+                      </Button>
+                    )}
+                    {deletedTasksMessage && <p className="setting-feedback" role="status">{deletedTasksMessage}</p>}
+                  </section>
                 )}
                 <div className="profile-form-field">
                   <label htmlFor="profile-name">Nome</label>

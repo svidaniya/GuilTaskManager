@@ -1190,6 +1190,13 @@ export function deleteTask(id: string): boolean {
   return getDatabase().prepare('DELETE FROM tasks WHERE id = ?').run(id).changes > 0
 }
 
+export function deleteAllTasks(): number {
+  const db = getDatabase()
+  const { count } = db.prepare('SELECT COUNT(*) AS count FROM tasks').get() as { count: number }
+  db.prepare('DELETE FROM tasks').run()
+  return count
+}
+
 function updateStatus(id: string, status: TaskStatus): Task {
   validateTaskId(id)
   const updatedAt = new Date().toISOString()

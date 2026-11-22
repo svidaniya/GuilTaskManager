@@ -35,6 +35,7 @@ declare global {
         clear: () => Promise<AIChatState>
       }
       profiles: {
+        deleteAllTasks: (id: string) => Promise<number>
         delete: (id: string) => Promise<void>
         list: () => Promise<Profile[]>
         databasePath: (id: string) => Promise<string | null>
