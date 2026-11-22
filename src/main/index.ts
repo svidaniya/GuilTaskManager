@@ -88,7 +88,15 @@ let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
 let linuxAutoLauncher: AutoLaunch | null = null
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
 const icon = join(__dirname, '../../resources/icon.ico')
+
+if (!hasSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => showMainWindow())
+}
+
 function getLinuxAutoLauncher(): AutoLaunch {
   if (!linuxAutoLauncher) {
     linuxAutoLauncher = new AutoLaunch({
@@ -402,6 +410,7 @@ function showMainWindow(): void {
     createWindow()
     return
   }
+  if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
 }
@@ -430,6 +439,8 @@ function createTray(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  if (!hasSingleInstanceLock) return
+
   // Development notifications use Electron's executable identity on Windows.
   electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
   session.defaultSession.setPermissionRequestHandler(
@@ -618,9 +629,8 @@ app.whenReady().then(() => {
   createWindow()
 
   app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else showMainWindow()
   })
 })
 
