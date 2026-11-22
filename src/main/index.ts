@@ -9,6 +9,7 @@ import {
   Tray,
   Menu
 } from 'electron'
+import AutoLaunch from 'auto-launch'
 import { readFile, writeFile, stat } from 'node:fs/promises'
 import {
   listProfiles,
@@ -69,6 +70,56 @@ import {
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
+let linuxAutoLauncher: AutoLaunch | null = null
+
+function getLinuxAutoLauncher(): AutoLaunch {
+  if (!linuxAutoLauncher) {
+    linuxAutoLauncher = new AutoLaunch({
+      name: app.getName(),
+      path: app.getPath('exe'),
+      isHidden: false
+    })
+  }
+  return linuxAutoLauncher
+}
+
+async function getStartOnLogin(): Promise<{ enabled: boolean; canChange: boolean }> {
+  const enabled =
+    process.platform === 'linux'
+      ? await getLinuxAutoLauncher().isEnabled()
+      : app.getLoginItemSettings().openAtLogin
+  return { enabled, canChange: app.isPackaged }
+}
+
+async function setStartOnLogin(enabled: boolean): Promise<boolean> {
+  if (!app.isPackaged)
+    throw new Error('A inicialização automática só pode ser alterada na versão instalada.')
+
+  if (process.platform === 'linux') {
+    const launcher = getLinuxAutoLauncher()
+    if (enabled) await launcher.enable()
+    else await launcher.disable()
+    const actualState = await launcher.isEnabled()
+    if (actualState !== enabled) throw new Error('O sistema não confirmou a alteração.')
+    return actualState
+  }
+
+  app.setLoginItemSettings({
+    openAtLogin: enabled,
+    path: app.getPath('exe')
+  })
+  const actualState = app.getLoginItemSettings().openAtLogin
+  if (actualState !== enabled) throw new Error('O sistema não confirmou a alteração.')
+  return actualState
+}
+
+function registerStartupHandlers(): void {
+  ipcMain.handle('app:login-item:get', async () => getStartOnLogin())
+  ipcMain.handle('app:login-item:set', async (_event, enabled: unknown) => {
+    if (typeof enabled !== 'boolean') throw new Error('O estado de inicialização é inválido.')
+    return setStartOnLogin(enabled)
+  })
+}
 
 function registerPersistenceHandlers(): void {
   ipcMain.handle('storage:get', (_event, key: unknown) =>
@@ -453,6 +504,7 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('app:get-version', () => app.getVersion())
+  registerStartupHandlers()
   registerPersistenceHandlers()
   registerNotificationHandlers()
   registerTaskHandlers()

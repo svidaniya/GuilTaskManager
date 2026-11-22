@@ -1,9 +1,9 @@
 import { BackupSettings } from '../features/settings/BackupSettings'
 import { AISettings } from '../features/settings/AISettings'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
-import { ContentSection, SelectPicker, Switch } from '../components/ui'
+import { Button, ContentSection, SelectPicker, Switch } from '../components/ui'
 import type { Preferences } from '../../../shared/preferences'
 import { usePreferences } from '../features/settings/preferencesContext'
 import { PrioritySettings } from '../features/settings/PrioritySettings'
@@ -23,9 +23,68 @@ export function SettingsPage({
   }, [focusAI])
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
+  const [startWithSystem, setStartWithSystem] = useState<{
+    enabled: boolean
+    canChange: boolean
+  } | null>(null)
+  const [startupLoading, setStartupLoading] = useState(true)
+  const [startupBusy, setStartupBusy] = useState(false)
+  const [startupError, setStartupError] = useState('')
+  const [startupReadAttempt, setStartupReadAttempt] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    void window.api.app
+      .getStartOnLogin()
+      .then((settings) => {
+        if (!cancelled) {
+          setStartWithSystem(settings)
+          setStartupError('')
+        }
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled)
+          setStartupError(
+            cause instanceof Error ? cause.message : 'Não foi possível consultar a inicialização.'
+          )
+      })
+      .finally(() => {
+        if (!cancelled) setStartupLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [startupReadAttempt])
+
   function update(patch: Partial<Preferences>): void {
     void save({ ...preferences, ...patch })
   }
+
+  async function updateStartOnLogin(enabled: boolean): Promise<void> {
+    setStartupBusy(true)
+    setStartupError('')
+    try {
+      const actualState = await window.api.app.setStartOnLogin(enabled)
+      setStartWithSystem((current) => (current ? { ...current, enabled: actualState } : current))
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : 'Não foi possível alterar a inicialização.'
+      try {
+        setStartWithSystem(await window.api.app.getStartOnLogin())
+        setStartupError(message)
+      } catch (refreshCause) {
+        setStartWithSystem(null)
+        setStartupError(
+          `${message} Não foi possível consultar novamente o estado do sistema: ${
+            refreshCause instanceof Error ? refreshCause.message : String(refreshCause)
+          }`
+        )
+      }
+    } finally {
+      setStartupBusy(false)
+    }
+  }
+
   return (
     <section className="page-section settings-page" aria-labelledby="page-title">
       <div className="page-heading">
@@ -146,6 +205,49 @@ export function SettingsPage({
             Ative ou desative os sons de cliques, rolagem, boas-vindas e criação de tarefas. O som
             de conclusão do Pomodoro não é afetado.
           </p>
+        </ContentSection>
+        <ContentSection title="Inicialização" className="settings-content-section">
+          <Switch
+            checked={startWithSystem?.enabled ?? false}
+            disabled={
+              startupLoading ||
+              startupBusy ||
+              startWithSystem === null ||
+              !startWithSystem.canChange
+            }
+            onChange={(enabled) => void updateStartOnLogin(enabled)}
+          >
+            Iniciar com o sistema
+          </Switch>
+          <p className="setting-description">
+            Quando ativado, o GuiL inicia com sua sessão e abre a janela visível.
+          </p>
+          {startWithSystem && !startWithSystem.canChange && (
+            <p className="setting-description" role="note">
+              A inicialização automática só pode ser alterada na versão instalada. No ambiente de
+              desenvolvimento, a opção fica bloqueada para não registrar o executável de
+              desenvolvimento no sistema.
+            </p>
+          )}
+          {startupLoading && <p className="setting-description">Consultando o sistema…</p>}
+          {startupError && (
+            <p className="setting-feedback error" role="alert">
+              Não foi possível consultar ou atualizar a inicialização: {startupError}
+            </p>
+          )}
+          {startWithSystem === null && !startupLoading && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setStartupLoading(true)
+                setStartupError('')
+                setStartupReadAttempt((attempt) => attempt + 1)
+              }}
+            >
+              Tentar novamente
+            </Button>
+          )}
         </ContentSection>
         <TaskReminderSettings />
         <PrioritySettings />

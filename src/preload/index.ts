@@ -55,6 +55,12 @@ const api = {
     restore: (token: string): Promise<string> => invokeStorage('backup:restore', token)
   },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
+  app: {
+    getStartOnLogin: (): Promise<{ enabled: boolean; canChange: boolean }> =>
+      ipcRenderer.invoke('app:login-item:get'),
+    setStartOnLogin: (enabled: boolean): Promise<boolean> =>
+      ipcRenderer.invoke('app:login-item:set', enabled)
+  },
   notifications: {
     show: (title: string, description: string): Promise<void> =>
       ipcRenderer.invoke('notifications:show', title, description)

@@ -43,6 +43,10 @@ declare global {
         restore: (token: string) => Promise<string>
       }
       getAppVersion: () => Promise<string>
+      app: {
+        getStartOnLogin: () => Promise<{ enabled: boolean; canChange: boolean }>
+        setStartOnLogin: (enabled: boolean) => Promise<boolean>
+      }
       notifications: {
         show: (title: string, description: string) => Promise<void>
       }
