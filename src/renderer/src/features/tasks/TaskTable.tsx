@@ -5,8 +5,8 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  Eye,
   Flag,
-  Pencil,
   Trash2
 } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
@@ -100,6 +100,7 @@ export function TaskTable({
             title="Abrir detalhes da tarefa"
           >
             <span className="task-title-text">{task.title}</span>
+            <Eye className="task-title-view-icon" size={13} aria-hidden="true" />
           </Button>
         </td>
         <td>
@@ -188,10 +189,11 @@ export function TaskTable({
               className="task-table-edit"
               type="button"
               iconOnly
-              aria-label={`Editar ${task.title}`}
+              aria-label={`Visualizar ${task.title}`}
+              title="Visualizar tarefa"
               onClick={() => onOpenDetails(task)}
             >
-              <Pencil size={14} />
+              <Eye size={14} />
             </Button>
             <Button
               variant="ghost"

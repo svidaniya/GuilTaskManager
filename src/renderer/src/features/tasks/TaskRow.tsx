@@ -4,8 +4,8 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Eye,
   Flag,
-  Pencil,
   RotateCcw,
   Trash2,
   X
@@ -64,7 +64,16 @@ export function TaskRow({
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
         <div className="task-row-copy">
-          <span className="task-title"><span className="task-title-text">{task.title}</span></span>
+          <button
+            className="task-title task-title-open"
+            type="button"
+            onClick={onOpenDetails}
+            aria-label={`Visualizar ${task.title}`}
+            title="Visualizar tarefa"
+          >
+            <span className="task-title-text">{task.title}</span>
+            <Eye className="task-title-view-icon" size={13} aria-hidden="true" />
+          </button>
           <div className="task-row-subtitle">
             {task.startAt && (
               <span className="task-meta-item">
@@ -165,11 +174,11 @@ export function TaskRow({
           <button
             className="task-icon-action"
             type="button"
-            aria-label={`Editar ${task.title}`}
-            title="Ver detalhes da tarefa"
+            aria-label={`Visualizar ${task.title}`}
+            title="Visualizar tarefa"
             onClick={onOpenDetails}
           >
-            <Pencil size={14} />
+            <Eye size={14} />
           </button>
           <button
             className="task-icon-action delete-action"

@@ -1,6 +1,7 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useEffect, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -18,6 +19,7 @@ import { playUiSound } from '../../components/uiSounds'
 import type {
   Task,
   TaskPriority,
+  TaskStatusDefinition,
   Tag,
   TimeSession,
   TimeTrackerState,
@@ -33,12 +35,13 @@ import {
   Input,
   TagMultiSelect
 } from '../../components/ui'
-import { MarkdownDescription } from './MarkdownDescription'
+import { MarkdownDescription, MarkdownPreview } from './MarkdownDescription'
 import { normalizeTaskDescription } from './markdown'
 import {
   formatEstimate,
   formatDateTime,
   getTaskDateQuickOptions,
+  isDueToday,
   parseDuration,
   toIsoDateTime,
   toLocalDateTime
@@ -49,6 +52,7 @@ const TIME_SESSION_PAGE_SIZE = 8
 
 export function TaskDetailsDialog({
   task,
+  statuses,
   tags,
   error,
   onOpenAppearance,
@@ -67,6 +71,7 @@ export function TaskDetailsDialog({
   onTimeMutation
 }: {
   task: Task
+  statuses: TaskStatusDefinition[]
   tags: Tag[]
   error: string
   onOpenAppearance: () => void
@@ -85,11 +90,17 @@ export function TaskDetailsDialog({
   onTimeMutation: (operation: () => Promise<TimeTrackerState>) => Promise<void>
 }): React.JSX.Element {
   const { preferences } = usePreferences()
+  const priorityLabel = usePriorityLabel()
+  const taskStatus = statuses.find((item) => item.name === task.status)
+  const isClosed = Boolean(taskStatus?.isCompleted || taskStatus?.isCancelled)
+  const isOverdue = Boolean(task.dueAt && !isClosed && Date.parse(task.dueAt) < currentTime)
+  const dueToday = Boolean(task.dueAt && !isClosed && isDueToday(task.dueAt, currentTime))
   const humanDateOptions = {
     enabled: preferences.humanDateLabels,
     range: preferences.humanDateRange
   }
   const [title, setTitle] = useState(task.title)
+  const [isEditing, setIsEditing] = useState(false)
   const [description, setDescription] = useState(() => normalizeTaskDescription(task.description))
   const [showTemplateSave, setShowTemplateSave] = useState(false)
   const [templateName, setTemplateName] = useState(task.title)
@@ -350,7 +361,7 @@ export function TaskDetailsDialog({
       }}
     >
       <section
-        className="task-dialog p-3"
+        className={`task-dialog p-3${isEditing ? '' : ' task-dialog-reading'}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="task-dialog-title"
@@ -358,9 +369,15 @@ export function TaskDetailsDialog({
         <header className="task-dialog-header">
           <div>
             <p className="eyebrow">DETALHES DA TAREFA</p>
-            <h2 id="task-dialog-title">Editar tarefa</h2>
+            <h2 id="task-dialog-title">{isEditing ? 'Editar tarefa' : 'Visualizar tarefa'}</h2>
           </div>
           <div className="task-dialog-header-actions">
+            {!isEditing && (
+              <Button variant="secondary" type="button" onClick={() => setIsEditing(true)}>
+                <Pencil size={14} />
+                Editar
+              </Button>
+            )}
             <Button
               variant="ghost"
               type="button"
@@ -386,6 +403,7 @@ export function TaskDetailsDialog({
             </button>
           </div>
         </header>
+        {isEditing && (
         <form className="task-details-form" onSubmit={submit}>
           <ContentSection
             title="Informações gerais"
@@ -829,8 +847,8 @@ export function TaskDetailsDialog({
             </p>
           )}
           <footer className="task-dialog-footer">
-            <Button variant="secondary" className="dialog-cancel" type="button" onClick={onClose}>
-              Cancelar
+              <Button variant="secondary" className="dialog-cancel" type="button" onClick={() => setIsEditing(false)}>
+              Cancelar edição
             </Button>
             <Button
               variant="primary"
@@ -843,6 +861,60 @@ export function TaskDetailsDialog({
             </Button>
           </footer>
         </form>
+        )}
+        {!isEditing && (
+          <div className="task-detail-view">
+            <ContentSection title="Informações gerais" className="task-detail-section task-detail-overview">
+              <div className="task-detail-hero-top">
+                <span className="task-detail-status" style={{ '--status-color': taskStatus?.color ?? '#8d909b' } as React.CSSProperties}>{task.status}</span>
+                {task.priority && <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={12} fill="currentColor" />{priorityLabel(task.priority)}</span>}
+              </div>
+              <h3 className="task-detail-title">{task.title}</h3>
+              {task.description.trim() ? <div className="task-detail-description"><MarkdownPreview value={normalizeTaskDescription(task.description)} /></div> : <p className="task-detail-empty">Sem descrição.</p>}
+              {task.tags.length > 0 && <div className="task-table-tags" aria-label="Tags">{task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>)}</div>}
+            </ContentSection>
+            <ContentSection title="Planejamento" className="task-detail-section">
+              <dl className="task-detail-grid">
+                <div><dt>Status</dt><dd>{task.status}</dd></div>
+                <div><dt>Prioridade</dt><dd>{task.priority ? priorityLabel(task.priority) : 'Sem prioridade'}</dd></div>
+                <div><dt>Início</dt><dd>{task.startAt ? formatDateTime(task.startAt, humanDateOptions) : 'Não definido'}</dd></div>
+                <div>
+                  <dt>Prazo</dt>
+                  <dd>
+                    {task.dueAt ? (
+                      <span
+                        className={`task-detail-deadline task-deadline${isOverdue ? ' overdue' : ''}${dueToday ? ' due-today' : ''}`}
+                        aria-label={`${isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
+                      >
+                        {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
+                        {dueToday && <Flag size={12} aria-hidden="true" />}
+                        {isOverdue ? 'Vencida' : 'Prazo'}:{' '}
+                        <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
+                      </span>
+                    ) : 'Não definido'}
+                  </dd>
+                </div>
+                <div><dt>Estimativa</dt><dd>{task.estimatedSeconds === null ? 'Não definida' : formatEstimate(task.estimatedSeconds)}</dd></div>
+                <div><dt>Tempo registrado</dt><dd>{formatEstimate(trackedSeconds + (trackerActive && trackerStartedAt ? Math.max(0, Math.floor((currentTime - new Date(trackerStartedAt).getTime()) / 1000)) : 0))}</dd></div>
+                <div><dt>Criada em</dt><dd>{formatDateTime(task.createdAt, humanDateOptions)}</dd></div>
+                <div><dt>Atualizada em</dt><dd>{formatDateTime(task.updatedAt, humanDateOptions)}</dd></div>
+                {task.completedAt && <div><dt>Concluída em</dt><dd>{formatDateTime(task.completedAt, humanDateOptions)}</dd></div>}
+              </dl>
+            </ContentSection>
+            <ContentSection title="Subtarefas" className="task-detail-section">
+              <div className="task-detail-section-heading"><span>{task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas</span></div>
+              {task.subtasks.length ? <ul className="task-detail-subtasks">{task.subtasks.map((subtask) => <li key={subtask.id} className={subtask.completedAt ? 'completed' : ''}><span className="task-detail-subtask-check">{subtask.completedAt ? <Check size={14} /> : null}</span><span>{subtask.title}</span><small>{subtask.status}</small></li>)}</ul> : <p className="task-detail-empty">Nenhuma subtarefa.</p>}
+              <p className="task-detail-note">{task.completeWhenSubtasksComplete ? 'Concluir todas as subtarefas também conclui esta tarefa.' : 'A tarefa não é concluída automaticamente com as subtarefas.'}</p>
+            </ContentSection>
+            <ContentSection title="Rastreamento de tempo" className="task-detail-section">
+              <div className="task-detail-section-heading"><span>{trackerActive ? 'Em andamento' : 'Pausado'}</span></div>
+              <TimeTrackerControl taskId={task.id} taskTitle={task.title} active={trackerActive} startedAt={trackerStartedAt} totalSeconds={trackedSeconds} currentTime={currentTime} onToggle={onTrackerToggle} disabled={trackerDisabled || (trackerUnavailable && !trackerActive)} />
+              {sessions.length ? <ul className="task-detail-sessions">{sessions.map((session) => <li key={session.id}><span>{formatDateTime(session.startedAt, humanDateOptions)} — {formatDateTime(session.endedAt, humanDateOptions)}</span><strong>{formatEstimate(session.durationSeconds)}</strong></li>)}</ul> : <p className="task-detail-empty">Nenhuma sessão registrada.</p>}
+            </ContentSection>
+            {error && <p className="task-error dialog-error" role="alert">{error}</p>}
+            <footer className="task-dialog-footer"><Button variant="secondary" type="button" onClick={onClose}>Fechar</Button></footer>
+          </div>
+        )}
       </section>
       {pendingSessionDelete && (
         <ConfirmationDialog

@@ -538,6 +538,7 @@ export function TaskWorkspace({
       {selectedTask && (
         <TaskDetailsDialog
           task={selectedTask}
+          statuses={statuses}
           trackerActive={tracker.active?.taskId === selectedTask.id}
           trackerStartedAt={
             tracker.active?.taskId === selectedTask.id ? tracker.active.startedAt : null

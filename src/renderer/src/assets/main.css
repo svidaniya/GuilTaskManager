@@ -1642,6 +1642,28 @@ button:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.task-title-view-icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.task-title-open {
+  width: fit-content;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.task-title-open:hover,
+.task-table-title:hover { color: var(--foreground); }
+.task-title-open:hover .task-title-view-icon,
+.task-title-open:focus-visible .task-title-view-icon,
+.task-table-title:hover .task-title-view-icon,
+.task-table-title:focus-visible .task-title-view-icon {
+  opacity: 1;
+}
 .task-table-status {
   display: flex;
   align-items: center;
@@ -3668,6 +3690,133 @@ button:focus-visible {
   border-radius: 12px;
   background: var(--surface);
   box-shadow: 0 24px 90px #0008;
+}
+.task-dialog-reading { width: min(100%, 750px); }
+.task-detail-view {
+  display: grid;
+  gap: 16px;
+  padding: 21px 23px 23px;
+}
+.task-detail-section {
+  min-width: 0;
+  padding-top: 15px;
+  border-top: 1px solid var(--border-soft);
+}
+.task-detail-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.task-detail-hero-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.task-detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 550;
+}
+.task-detail-status::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-color);
+  content: '';
+}
+.task-detail-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.task-detail-description {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.task-detail-description .markdown-preview > :first-child { margin-top: 0; }
+.task-detail-description .markdown-preview > :last-child { margin-bottom: 0; }
+.task-detail-overview .content-section-title { margin-bottom: 12px; }
+.task-detail-overview > .content-section-panel > .content-section-content {
+  display: grid;
+  gap: 10px;
+}
+.task-detail-overview .task-table-tags { margin-top: 0; }
+.task-detail-section-heading > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.task-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+.task-detail-grid > div { min-width: 0; }
+.task-detail-grid dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.task-detail-grid dd {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 10px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.task-detail-empty,
+.task-detail-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.task-detail-subtasks,
+.task-detail-sessions {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.task-detail-subtasks li,
+.task-detail-sessions li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-size: 10px;
+}
+.task-detail-subtasks li.completed { color: var(--muted-foreground); }
+.task-detail-subtasks li.completed > span:nth-child(2) { text-decoration: line-through; }
+.task-detail-subtask-check {
+  display: grid;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--success, #47b881);
+}
+.task-detail-subtasks small { margin-left: auto; color: var(--muted); font-size: 9px; }
+.task-detail-sessions li { justify-content: space-between; border-top: 1px solid var(--border-soft); }
+.task-detail-view > .task-dialog-footer { padding: 8px 0 0; }
+@media (max-width: 640px) {
+  .task-detail-view { padding: 16px; }
+  .task-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 }
 .task-dialog-header {
   position: sticky;
