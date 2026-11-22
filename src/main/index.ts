@@ -71,34 +71,37 @@ function registerPersistenceHandlers(): void {
   )
 }
 
-function registerPomodoroHandlers(): void {
-  ipcMain.handle('pomodoro:notify', (_event, title: unknown, body: unknown): Promise<void> => {
-    if (typeof title !== 'string' || typeof body !== 'string')
-      throw new Error('Conteúdo da notificação do Pomodoro inválido.')
-    if (!Notification.isSupported())
-      throw new Error('Notificações da área de trabalho não são suportadas neste sistema.')
-    return new Promise((resolve, reject) => {
-      const notification = new Notification({ title, body, silent: true })
-      const timeout = setTimeout(
-        () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
-        5000
-      )
-      notification.once('show', () => {
-        clearTimeout(timeout)
-        resolve()
+function registerNotificationHandlers(): void {
+  ipcMain.handle(
+    'notifications:show',
+    (_event, title: unknown, description: unknown): Promise<void> => {
+      if (typeof title !== 'string' || typeof description !== 'string')
+        throw new Error('Conteúdo da notificação inválido.')
+      if (!Notification.isSupported())
+        throw new Error('Notificações da área de trabalho não são suportadas neste sistema.')
+      return new Promise((resolve, reject) => {
+        const notification = new Notification({ title, body: description, silent: true })
+        const timeout = setTimeout(
+          () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
+          5000
+        )
+        notification.once('show', () => {
+          clearTimeout(timeout)
+          resolve()
+        })
+        notification.once('failed', (_event, error) => {
+          clearTimeout(timeout)
+          reject(new Error(error))
+        })
+        try {
+          notification.show()
+        } catch (error) {
+          clearTimeout(timeout)
+          reject(error)
+        }
       })
-      notification.once('failed', (_event, error) => {
-        clearTimeout(timeout)
-        reject(new Error(error))
-      })
-      try {
-        notification.show()
-      } catch (error) {
-        clearTimeout(timeout)
-        reject(error)
-      }
-    })
-  })
+    }
+  )
 }
 
 function registerTaskHandlers(): void {
@@ -396,7 +399,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('app:get-version', () => app.getVersion())
   registerPersistenceHandlers()
-  registerPomodoroHandlers()
+  registerNotificationHandlers()
   registerTaskHandlers()
 
   createWindow()

@@ -43,8 +43,8 @@ declare global {
         restore: (token: string) => Promise<string>
       }
       getAppVersion: () => Promise<string>
-      pomodoro: {
-        notify: (title: string, body: string) => Promise<void>
+      notifications: {
+        show: (title: string, description: string) => Promise<void>
       }
       storage: {
         get: (key: string) => Promise<unknown | null>

@@ -12,6 +12,7 @@ import {
 } from '../../../shared/pomodoro'
 import type { Task } from '../../../shared/task'
 import { Button, ContentSection, NumberInput, SelectPicker } from '../components/ui'
+import { notify } from '../services/notifications'
 
 const phaseOptions: { id: PomodoroPhase; label: string; shortLabel: string }[] = [
   { id: 'focus', label: 'Foco', shortLabel: 'Sessão de foco' },
@@ -149,22 +150,17 @@ export function PomodoroPage({
   }, [])
 
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {
-    const soundPath = 'sounds/notifications/POMODORO-COMPLETE.wav'
-    const results = await Promise.allSettled([
-      window.api.pomodoro.notify('Pomodoro concluído', message),
-      new Audio(new URL(soundPath, document.baseURI).toString()).play()
-    ])
-    const failures: string[] = []
-    if (results[0].status === 'rejected')
-      failures.push(
-        `notificação: ${results[0].reason instanceof Error ? results[0].reason.message : String(results[0].reason)}`
+    try {
+      await notify({
+        title: 'Pomodoro concluído',
+        description: message,
+        sound: 'pomodoro'
+      })
+    } catch (cause) {
+      setError(
+        `Etapa concluída, mas ${cause instanceof Error ? cause.message : 'não foi possível emitir a notificação.'}`
       )
-    if (results[1].status === 'rejected')
-      failures.push(
-        `som em ${soundPath}: ${results[1].reason instanceof Error ? results[1].reason.message : String(results[1].reason)}`
-      )
-    if (failures.length)
-      setError(`Etapa concluída, mas não foi possível emitir ${failures.join(' e ')}.`)
+    }
   }, [])
 
   const finishPhase = useCallback(async (): Promise<void> => {

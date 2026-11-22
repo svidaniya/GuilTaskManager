@@ -55,9 +55,9 @@ const api = {
     restore: (token: string): Promise<string> => invokeStorage('backup:restore', token)
   },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
-  pomodoro: {
-    notify: (title: string, body: string): Promise<void> =>
-      ipcRenderer.invoke('pomodoro:notify', title, body)
+  notifications: {
+    show: (title: string, description: string): Promise<void> =>
+      ipcRenderer.invoke('notifications:show', title, description)
   },
   storage: {
     get: (key: string): Promise<unknown | null> => invokeStorage('storage:get', key),
