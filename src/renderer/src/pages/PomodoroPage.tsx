@@ -74,6 +74,7 @@ export function PomodoroPage({
   }, [attempt])
 
   useEffect(() => {
+    if (!active) return
     let cancelled = false
     Promise.all([window.api.tasks.list(), window.api.statuses.list()])
       .then(([tasks, statuses]) => {
@@ -107,7 +108,7 @@ export function PomodoroPage({
     return () => {
       cancelled = true
     }
-  }, [taskAttempt])
+  }, [active, taskAttempt])
 
   const saveState = useCallback(async (next: PomodoroState): Promise<void> => {
     await window.api.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
