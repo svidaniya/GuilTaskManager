@@ -193,6 +193,7 @@ function AppContent({
             <span className="breadcrumb-current">{currentSection.label}</span>
           </div>
           <div className="topbar-actions">
+            {version && <span className="version-badge topbar-version">v{version}</span>}
             <span className="offline-indicator">
               <span /> Armazenamento local
             </span>
@@ -218,9 +219,6 @@ function AppContent({
             >
               <Music2 size={17} />
             </button>
-            <span className="topbar-avatar" aria-hidden="true">
-              <ProfileAvatar profile={profile} />
-            </span>
           </div>
         </header>
 
@@ -256,8 +254,8 @@ function AppContent({
           )}
           {section === 'home' ? (
             <HomePage
+              profile={profile}
               onOpenAppearance={() => setSection('appearance')}
-              version={version}
               taskView={preferences.initialView}
               onTaskViewChange={(taskView) => {
                 void save({ ...preferences, initialView: taskView })

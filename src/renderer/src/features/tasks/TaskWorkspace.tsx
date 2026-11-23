@@ -47,11 +47,18 @@ type PendingTaskDeletion =
 export function TaskWorkspace({
   onOpenAppearance,
   view,
-  onViewChange
+  onViewChange,
+  renderHeader
 }: {
   onOpenAppearance: () => void
   view: 'list' | 'table' | 'kanban' | 'gantt'
   onViewChange?: (view: 'list' | 'table' | 'kanban' | 'gantt') => void
+  renderHeader?: (data: {
+    tasks: Task[]
+    statuses: TaskStatusDefinition[]
+    currentTime: number
+    isLoading: boolean
+  }) => React.ReactNode
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -65,7 +72,7 @@ export function TaskWorkspace({
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<PendingTaskDeletion | null>(null)
-  const [currentTime, setCurrentTime] = useState(0)
+  const [currentTime, setCurrentTime] = useState(Date.now)
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [tracker, setTracker] = useState<TimeTrackerState>({ active: null, totals: {} })
@@ -316,7 +323,7 @@ export function TaskWorkspace({
     )
   }
 
-  return (
+  const workspace = (
     <div className="task-workspace">
       <div className="section-caption-row task-section-heading">
         <div>
@@ -664,5 +671,12 @@ export function TaskWorkspace({
         />
       )}
     </div>
+  )
+
+  return (
+    <>
+      {renderHeader?.({ tasks, statuses, currentTime, isLoading })}
+      {workspace}
+    </>
   )
 }

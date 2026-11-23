@@ -1,33 +1,35 @@
 import { TaskWorkspace } from '../features/tasks/TaskWorkspace'
+import { TasksHero } from '../features/tasks/TasksHero'
+import type { Profile } from '../../../shared/profile'
 
 export function HomePage({
+  profile,
   onOpenAppearance,
-  version,
   taskView,
   onTaskViewChange
 }: {
+  profile: Profile
   onOpenAppearance: () => void
-  version: string
   taskView: 'list' | 'table' | 'kanban' | 'gantt'
   onTaskViewChange: (view: 'list' | 'table' | 'kanban' | 'gantt') => void
 }): React.JSX.Element {
   return (
-    <section className="page-section" aria-labelledby="page-title">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">SEU ESPAÇO PESSOAL</p>
-          <h1 id="page-title">Tarefas</h1>
-          <p className="page-description">Organize suas atividades nesse espaço de trabalho.</p>
-        </div>
-        {version && <span className="version-badge">v{version}</span>}
-      </div>
-
-
-
+    <section className="page-section" aria-label="Tarefas">
       <TaskWorkspace
         onOpenAppearance={onOpenAppearance}
         view={taskView}
         onViewChange={onTaskViewChange}
+        renderHeader={({ tasks, statuses, currentTime, isLoading }) => (
+          <>
+            <TasksHero
+              profile={profile}
+              tasks={tasks}
+              statuses={statuses}
+              now={currentTime}
+              isLoading={isLoading}
+            />
+          </>
+        )}
       />
     </section>
   )
