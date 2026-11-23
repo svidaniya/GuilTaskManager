@@ -125,7 +125,8 @@ function AppContent({
   } as React.CSSProperties
 
   return (
-    <div className="app-shell" style={workspaceStyle}>
+    <div className="app-shell" style={workspaceStyle}
+      data-background-scope={backgroundImage ? preferences.workspaceBackgroundScope : undefined}>
       {backgroundImage && (
         <div className="workspace-background" aria-hidden="true">
           <img src={backgroundImage} alt="" decoding="async" />

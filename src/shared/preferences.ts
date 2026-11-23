@@ -70,6 +70,7 @@ export interface Preferences {
   workspaceBackgroundImageIndex: number | null
   workspaceBackgroundOpacity: number
   workspaceBackgroundBlur: number
+  workspaceBackgroundScope: 'workspace' | 'window'
   humanDateLabels: boolean
   humanDateRange: number
   initialView: InitialView
@@ -95,6 +96,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   workspaceBackgroundImageIndex: null,
   workspaceBackgroundOpacity: 12,
   workspaceBackgroundBlur: 9,
+  workspaceBackgroundScope: 'workspace',
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
@@ -336,6 +338,10 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceBackgroundOpacity > 100
   )
     throw new Error('A opacidade da imagem de fundo deve estar entre 0 e 100.')
+  const workspaceBackgroundScope =
+    value.workspaceBackgroundScope ?? DEFAULT_PREFERENCES.workspaceBackgroundScope
+  if (workspaceBackgroundScope !== 'workspace' && workspaceBackgroundScope !== 'window')
+    throw new Error('A área da imagem de fundo é inválida.')
   const workspaceBackgroundBlur =
     value.workspaceBackgroundBlur === undefined
       ? DEFAULT_PREFERENCES.workspaceBackgroundBlur
@@ -405,6 +411,7 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceBackgroundImageIndex,
     workspaceBackgroundOpacity,
     workspaceBackgroundBlur,
+    workspaceBackgroundScope,
     humanDateLabels,
     humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,

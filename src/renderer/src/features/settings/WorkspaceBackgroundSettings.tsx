@@ -6,7 +6,7 @@ import {
   MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB
 } from '../../../../shared/preferences'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
-import { Button } from '../../components/ui'
+import { Button, SelectPicker } from '../../components/ui'
 import { usePreferences } from './preferencesContext'
 import { prepareBackgroundImage } from './prepareBackgroundImage'
 
@@ -221,6 +221,21 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
         )}
       </div>
 
+      <div className="preference-row">
+        <span className="preference-label">Área da imagem de fundo</span>
+        <SelectPicker
+          label="Área da imagem de fundo"
+          value={preferences.workspaceBackgroundScope}
+          options={[
+            { value: 'workspace', label: 'Apenas workspace' },
+            { value: 'window', label: 'Janela inteira' }
+          ]}
+          onChange={(scope) => {
+            if (scope !== 'workspace' && scope !== 'window') return
+            void save({ ...latestPreferences.current, workspaceBackgroundScope: scope })
+          }}
+        />
+      </div>
       <div className="theme-background-body">
         <div className="theme-background-preview" aria-hidden="true">
           {source ? (
