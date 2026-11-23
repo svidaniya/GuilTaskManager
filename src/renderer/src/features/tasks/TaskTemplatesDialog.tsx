@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   CalendarDays,
@@ -80,6 +80,9 @@ export function TaskTemplatesDialog({
   const [content, setContent] = useState<TaskTemplateContent | null>(null)
   const [estimate, setEstimate] = useState('')
   const [deleting, setDeleting] = useState('')
+  const [enteringTemplateIds, setEnteringTemplateIds] = useState<Set<string>>(() => new Set())
+  const [exitingTemplateIds, setExitingTemplateIds] = useState<Set<string>>(() => new Set())
+  const templateIdsBeforeSave = useRef<Set<string>>(new Set())
   const [search, setSearch] = useState('')
   const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([])
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
@@ -87,7 +90,16 @@ export function TaskTemplatesDialog({
   const [error, setError] = useState('')
 
   async function refresh(): Promise<void> {
-    setTemplates(await window.api.templates.list())
+    const items = await window.api.templates.list()
+    const enteringIds = new Set(
+      items.filter((item) => !templateIdsBeforeSave.current.has(item.id)).map((item) => item.id)
+    )
+    templateIdsBeforeSave.current = new Set(items.map((item) => item.id))
+    setTemplates(items)
+    if (enteringIds.size) {
+      setEnteringTemplateIds(enteringIds)
+      window.setTimeout(() => setEnteringTemplateIds(new Set()), 420)
+    }
   }
 
   useEffect(() => {
@@ -95,7 +107,10 @@ export function TaskTemplatesDialog({
     window.api.templates
       .list()
       .then((items) => {
-        if (!cancelled) setTemplates(items)
+        if (!cancelled) {
+          templateIdsBeforeSave.current = new Set(items.map((item) => item.id))
+          setTemplates(items)
+        }
       })
       .catch((cause: unknown) => {
         if (!cancelled)
@@ -221,12 +236,15 @@ export function TaskTemplatesDialog({
     }
     setBusy(true)
     setError('')
+    setExitingTemplateIds(new Set([template.id]))
     try {
+      await new Promise((resolve) => window.setTimeout(resolve, 220))
       await window.api.templates.delete(template.id)
       setDeleting('')
       setSelectedTemplateIds((current) => current.filter((id) => id !== template.id))
       await refresh()
     } catch (cause) {
+      setExitingTemplateIds(new Set())
       setError(cause instanceof Error ? cause.message : 'Não foi possível excluir o modelo.')
     } finally {
       setBusy(false)
@@ -248,13 +266,16 @@ export function TaskTemplatesDialog({
     }
     setBusy(true)
     setError('')
+    setExitingTemplateIds(new Set(selectedTemplateIds))
     try {
+      await new Promise((resolve) => window.setTimeout(resolve, 220))
       for (const id of selectedTemplateIds) await window.api.templates.delete(id)
       setSelectedTemplateIds([])
       setConfirmBulkDelete(false)
       setDeleting('')
       await refresh()
     } catch (cause) {
+      setExitingTemplateIds(new Set())
       setError(cause instanceof Error ? cause.message : 'NÃ£o foi possÃ­vel excluir os modelos.')
       await refresh()
     } finally {
@@ -349,7 +370,7 @@ export function TaskTemplatesDialog({
               <div className="task-template-list">
                 {filteredTemplates.map((template) => (
                   <article
-                    className={`task-template-card${selectedTemplateIds.includes(template.id) ? ' selected' : ''}`}
+                    className={`task-template-card${selectedTemplateIds.includes(template.id) ? ' selected' : ''}${enteringTemplateIds.has(template.id) ? ' is-entering' : ''}${exitingTemplateIds.has(template.id) ? ' is-exiting' : ''}`}
                     key={template.id}
                   >
                     <h3 className="task-template-card-name">{template.name}</h3>

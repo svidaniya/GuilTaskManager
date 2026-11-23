@@ -4596,6 +4596,13 @@ button:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--surface-raised);
+  transition: opacity 220ms ease, transform 220ms ease, border-color 160ms ease;
+}
+.task-template-card.is-entering { animation: task-template-enter 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.task-template-card.is-exiting { opacity: 0; transform: translateY(-5px) scale(0.985); pointer-events: none; }
+@keyframes task-template-enter {
+  from { opacity: 0; transform: translateY(7px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .task-template-card.selected { border-color: var(--primary-border); background: var(--surface-hover); }
 .task-template-card h3, .task-template-subtasks-heading h3 { margin: 0; font-size: 12px; }
