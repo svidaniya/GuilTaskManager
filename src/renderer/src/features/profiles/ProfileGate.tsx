@@ -198,6 +198,7 @@ export function ProfileGate(): React.JSX.Element {
                   type="button"
                   key={profile.id}
                   className="profile-choice"
+                  data-sound="dedicated"
                   data-hover-sound
                   aria-label={`${manage ? 'Editar' : 'Abrir'} perfil ${profile.name}`}
                   disabled={busy || selectingProfile}

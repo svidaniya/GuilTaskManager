@@ -80,6 +80,10 @@ export function ButtonSoundEffects(): null {
       const button = event.target.closest('button')
       if (!button || button.disabled) return
 
+      // Buttons whose action plays a dedicated sound after it succeeds should
+      // not also get the generic click sound here.
+      if (button.dataset.sound === 'dedicated') return
+
       if (
         button.getAttribute('role') === 'option' &&
         button.closest('[role="listbox"][aria-multiselectable="true"]')

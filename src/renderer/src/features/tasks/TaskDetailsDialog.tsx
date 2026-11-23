@@ -602,6 +602,7 @@ export function TaskDetailsDialog({
               <Button
                 variant="outline"
                 type="button"
+                data-sound="dedicated"
                 disabled={!newSubtaskTitle.trim() || subtaskBusy}
                 onClick={() => void addSubtask()}
               >

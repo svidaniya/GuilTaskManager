@@ -433,6 +433,7 @@ export function TaskWorkspace({
           variant="outline"
           className="create-task-button"
           type="submit"
+          data-sound="dedicated"
           disabled={!newTitle.trim()}
         >
           Adicionar

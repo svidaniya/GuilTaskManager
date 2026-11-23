@@ -19,6 +19,7 @@ export function Modal({
   attention?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
+  const attentionSoundPlayed = useRef(false)
   const id = useId()
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -26,7 +27,13 @@ export function Modal({
     return () => previous?.focus()
   }, [])
   useEffect(() => {
-    if (attention) playUiSound('attention')
+    if (!attention) {
+      attentionSoundPlayed.current = false
+      return
+    }
+    if (attentionSoundPlayed.current) return
+    attentionSoundPlayed.current = true
+    playUiSound('attention')
   }, [attention])
   return (
     <div
