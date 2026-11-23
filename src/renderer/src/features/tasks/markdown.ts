@@ -40,5 +40,4 @@ export function markdownToPlainText(value: string): string {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
     .replace(/[*_~]/g, '')
-    .toLocaleLowerCase('pt-BR')
 }

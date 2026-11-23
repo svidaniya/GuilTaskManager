@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  Copy,
+  Flag,
+  ListChecks,
+  Pencil,
+  Plus,
+  Trash2
+} from 'lucide-react'
 import type {
   Tag,
   Task,
@@ -18,7 +28,8 @@ import {
 } from '../../components/ui'
 import { Modal } from '../../components/Modal'
 import { playUiSound } from '../../components/uiSounds'
-import { MarkdownDescription, MarkdownPreview } from './MarkdownDescription'
+import { MarkdownDescription } from './MarkdownDescription'
+import { markdownToPlainText } from './markdown'
 import { TemplateDateFields } from './TemplateDateFields'
 import { formatEstimate, parseDuration } from './taskUtils'
 
@@ -42,14 +53,15 @@ function describeDateSchedule(
 ): string {
   if (mode === null || dayOffset === null) return 'Sem data'
   const dayLabel =
-    dayOffset === 0 ? 'no mesmo dia' : `após ${dayOffset} ${dayOffset === 1 ? 'dia' : 'dias'}`
-  if (mode === 'fixed') return `${dayLabel} às ${fixedTime ?? '09:00'}`
+    dayOffset === 0 ? 'mesmo dia' : `após ${dayOffset} ${dayOffset === 1 ? 'dia' : 'dias'}`
+  if (mode === 'fixed') return `${dayLabel}, ${fixedTime ?? '09:00'}`
   const hours = Math.floor((elapsedMinutes ?? 0) / 60)
   const minutes = (elapsedMinutes ?? 0) % 60
   const timeLabel = [hours ? `${hours}h` : '', minutes ? `${minutes}min` : '']
     .filter(Boolean)
     .join(' ')
-  return `${dayLabel}${timeLabel ? `, +${timeLabel} do uso` : ' após o uso'}`
+  if (timeLabel) return `${dayLabel}, +${timeLabel} do uso`
+  return dayOffset === 0 ? 'no momento do uso' : dayLabel
 }
 
 export function TaskTemplatesDialog({
@@ -340,87 +352,41 @@ export function TaskTemplatesDialog({
                     className={`task-template-card${selectedTemplateIds.includes(template.id) ? ' selected' : ''}`}
                     key={template.id}
                   >
-                    <div className="task-template-card-copy">
-                      <div className="task-template-card-heading">
-                        <Checkbox
-                          checked={selectedTemplateIds.includes(template.id)}
-                          onChange={(checked) => toggleTemplateSelection(template.id, checked)}
-                          disabled={busy}
-                        >
-                          Selecionar
-                        </Checkbox>
-                        <h3>{template.name}</h3>
-                      </div>
-                      <p className="task-template-summary">
-                        {template.subtasks.length} subtarefas · {template.tagIds.length} tags
-                        {template.estimatedSeconds !== null
-                          ? ` · ${formatEstimate(template.estimatedSeconds)}`
-                          : ''}
-                        {template.priority ? ` · ${template.priority}` : ''}
-                        {template.startScheduleMode !== null
-                          ? ` · Início ${describeDateSchedule(template.startScheduleMode, template.startDayOffset, template.startFixedTime, template.startElapsedMinutes)}`
-                          : ''}
-                        {template.dueScheduleMode !== null
-                          ? ` · Vencimento ${describeDateSchedule(template.dueScheduleMode, template.dueDayOffset, template.dueFixedTime, template.dueElapsedMinutes)}`
-                          : ''}
-                      </p>
-                      {template.tagIds.length > 0 && (
-                        <div className="task-template-tags" aria-label="Tags do modelo">
-                          {tags
-                            .filter((tag) => template.tagIds.includes(tag.id))
-                            .map((tag) => (
-                              <span
-                                key={tag.id}
-                                className="ui-tag-chip"
-                                style={{ '--tag-color': tag.color } as React.CSSProperties}
-                              >
-                                {tag.name}
-                              </span>
-                            ))}
-                        </div>
-                      )}
-                      <strong>{template.title}</strong>
-                      {template.description.trim() && (
-                        <MarkdownPreview value={template.description} />
-                      )}
-                      {template.subtasks.length > 0 && (
-                        <ul>
-                          {template.subtasks.map((item, index) => (
-                            <li key={`${index}-${item.title}`}>{item.title}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
+                    <h3 className="task-template-card-name">{template.name}</h3>
                     <div className="task-template-actions">
-                      <Button
-                        variant="primary"
-                        type="button"
+                      <Checkbox
+                        checked={selectedTemplateIds.includes(template.id)}
+                        onChange={(checked) => toggleTemplateSelection(template.id, checked)}
                         disabled={busy}
-                        onClick={() => begin(template, 'review')}
                       >
-                        Usar
-                      </Button>
+                        <span className="sr-only">Selecionar {template.name}</span>
+                      </Checkbox>
                       <Button
-                        variant="secondary"
+                        variant="outline"
                         type="button"
+                        iconOnly
+                        aria-label={`Editar ${template.name}`}
+                        title="Editar"
                         disabled={busy}
                         onClick={() => begin(template, 'edit')}
                       >
-                        Editar
+                        <Pencil size={14} aria-hidden="true" />
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         type="button"
+                        iconOnly
                         aria-label={`Duplicar ${template.name}`}
                         title="Duplicar"
                         disabled={busy}
                         onClick={() => void duplicate(template)}
                       >
-                        <Copy size={15} />
+                        <Copy size={14} aria-hidden="true" />
                       </Button>
                       <Button
-                        variant={deleting === template.id ? 'destructive' : 'ghost'}
+                        variant={deleting === template.id ? 'destructive' : 'outline'}
                         type="button"
+                        iconOnly={deleting !== template.id}
                         data-sound={deleting === template.id ? 'delete' : undefined}
                         aria-label={
                           deleting === template.id
@@ -431,13 +397,90 @@ export function TaskTemplatesDialog({
                         disabled={busy}
                         onClick={() => void remove(template)}
                       >
-                        {deleting === template.id ? 'Confirmar' : <Trash2 size={15} />}
+                        {deleting === template.id ? 'Confirmar' : <Trash2 size={14} aria-hidden="true" />}
                       </Button>
                       {deleting === template.id && (
                         <Button variant="ghost" type="button" onClick={() => setDeleting('')}>
                           Cancelar
                         </Button>
                       )}
+                      <Button
+                        variant="outline"
+                        className="task-template-use"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => begin(template, 'review')}
+                      >
+                        Usar
+                      </Button>
+                    </div>
+                    <div className="task-template-card-copy">
+                      <p className="task-template-card-title">{template.title}</p>
+                      {template.description.trim() && (
+                        <p className="task-template-card-description">
+                          {markdownToPlainText(template.description)}
+                        </p>
+                      )}
+                      <div className="task-template-meta">
+                        {tags
+                          .filter((tag) => template.tagIds.includes(tag.id))
+                          .map((tag) => (
+                            <span
+                              key={tag.id}
+                              className="ui-tag-chip"
+                              style={{ '--tag-color': tag.color } as React.CSSProperties}
+                            >
+                              {tag.name}
+                            </span>
+                          ))}
+                        {template.estimatedSeconds !== null && (
+                          <span className="task-template-meta-item">
+                            <Clock size={12} aria-hidden="true" />
+                            <span>
+                              <span className="sr-only">Estimativa: </span>
+                              {formatEstimate(template.estimatedSeconds)}
+                            </span>
+                          </span>
+                        )}
+                        {template.startScheduleMode !== null && (
+                          <span className="task-template-meta-item">
+                            <CalendarDays size={12} aria-hidden="true" />
+                            <span>
+                              Início:{' '}
+                              {describeDateSchedule(
+                                template.startScheduleMode,
+                                template.startDayOffset,
+                                template.startFixedTime,
+                                template.startElapsedMinutes
+                              )}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="task-template-meta">
+                        {template.dueScheduleMode !== null && (
+                          <span className="task-template-meta-item">
+                            <Flag size={12} aria-hidden="true" />
+                            <span>
+                              Prazo:{' '}
+                              {describeDateSchedule(
+                                template.dueScheduleMode,
+                                template.dueDayOffset,
+                                template.dueFixedTime,
+                                template.dueElapsedMinutes
+                              )}
+                            </span>
+                          </span>
+                        )}
+                        {template.subtasks.length > 0 && (
+                          <span className="task-template-meta-item">
+                            <ListChecks size={12} aria-hidden="true" />
+                            {template.subtasks.length}{' '}
+                            {template.subtasks.length === 1 ? 'subtarefa' : 'subtarefas'}
+                          </span>
+                        )}
+                        {template.priority && <span>Prioridade: {template.priority}</span>}
+                      </div>
                     </div>
                   </article>
                 ))}

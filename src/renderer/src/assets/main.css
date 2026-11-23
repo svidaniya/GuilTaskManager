@@ -4588,26 +4588,69 @@ button:focus-visible {
 .task-template-bulk-delete { display: flex; align-items: center; gap: 5px; }
 .task-template-card {
   display: grid;
+  grid-template-areas: 'name actions' 'copy actions';
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  grid-template-rows: minmax(28px, auto) 1fr;
+  gap: 0 12px;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--surface-raised);
 }
 .task-template-card.selected { border-color: var(--primary-border); background: var(--surface-hover); }
-.task-template-card-copy { min-width: 0; }
-.task-template-card-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
-.task-template-card-heading .ui-checkbox { flex: 0 0 auto; }
-.task-template-card-heading h3 { min-width: 0; }
 .task-template-card h3, .task-template-subtasks-heading h3 { margin: 0; font-size: 12px; }
-.task-template-card-copy > strong { display: block; margin-top: 8px; }
-.task-template-summary { color: var(--muted); font-size: 10px; }
-.task-template-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-.task-template-card .markdown-preview { max-height: 80px; overflow: hidden; font-size: 10px; }
-.task-template-card ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 10px; }
-.task-template-actions { display: flex; align-items: flex-start; gap: 4px; }
-.task-template-actions .ui-button { min-height: 29px; padding: 4px 7px; }
+.task-template-card-name {
+  grid-area: name;
+  align-self: center;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.task-template-card-copy {
+  grid-area: copy;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-template-card-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 11px;
+}
+.task-template-card-description {
+  display: -webkit-box;
+  margin: 3px 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.task-template-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.task-template-meta:empty { display: none; }
+.task-template-meta + .task-template-meta { margin-top: 4px; }
+.task-template-meta-item { display: inline-flex; align-items: center; gap: 5px; }
+.task-template-meta-item svg { flex: 0 0 auto; }
+.task-template-meta .ui-tag-chip { min-height: 17px; border-radius: 999px; white-space: normal; }
+.task-template-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  align-self: start;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.task-template-actions .ui-checkbox { gap: 0; margin-right: 4px; }
+.task-template-actions .ui-button { min-height: 28px; }
+.task-template-actions .ui-button-icon-only { width: 30px; min-width: 30px; height: 28px; }
+.task-template-actions .task-template-use { margin-left: 4px; padding-inline: 14px; color: var(--foreground); }
 .task-template-empty { display: grid; justify-items: center; gap: 8px; padding: 28px; color: var(--muted); text-align: center; }
 .task-template-empty p { max-width: 320px; }
 .task-template-form, .task-template-save-form { display: grid; gap: 13px; }
@@ -4630,7 +4673,7 @@ button:focus-visible {
 .task-template-subtask-row .ui-input { flex: 1; }
 .task-template-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 @media (max-width: 640px) {
-  .task-template-card { grid-template-columns: minmax(0, 1fr); }
+  .task-template-card { grid-template-areas: 'name actions' 'copy copy'; }
   .task-template-actions { flex-wrap: wrap; }
   .task-template-bulk-actions { align-items: flex-start; flex-direction: column; }
   .task-template-field-grid { grid-template-columns: minmax(0, 1fr); }
