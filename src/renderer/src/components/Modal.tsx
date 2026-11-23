@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from './ui'
 import { playUiSound } from './uiSounds'
@@ -35,7 +36,7 @@ export function Modal({
     attentionSoundPlayed.current = true
     playUiSound('attention')
   }, [attention])
-  return (
+  return createPortal(
     <div
       className="profile-modal-backdrop"
       onMouseDown={(e) => {
@@ -99,6 +100,7 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

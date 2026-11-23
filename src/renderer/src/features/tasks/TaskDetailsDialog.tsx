@@ -1,4 +1,5 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -353,7 +354,7 @@ export function TaskDetailsDialog({
     }
   }
 
-  return (
+  return createPortal(
     <div
       className="dialog-backdrop"
       onMouseDown={(event) => {
@@ -1013,7 +1014,8 @@ export function TaskDetailsDialog({
           )}
         </Modal>
       )}
-    </div>
+    </div>,
+    document.body
   )
 }
 
