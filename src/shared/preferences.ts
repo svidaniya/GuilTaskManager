@@ -1,6 +1,8 @@
+import { UiSound } from '@renderer/components/uiSounds'
 import type { TaskPriority } from './task'
 
 export const PREFERENCES_KEY = 'app.preferences'
+export const UI_SOUND_VOLUME_PREVIEW_SOUND : UiSound = 'hover' as const
 export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
 export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
 export type TaskSortField =

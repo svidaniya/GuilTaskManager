@@ -1,9 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Music2, Play, RotateCcw, Upload, Volume2 } from 'lucide-react'
 import { Button, ContentSection, Switch } from '../../components/ui'
-import { playUiSound, setUiSoundsVolume } from '../../components/uiSounds'
+import {
+  clearQueuedUiSounds,
+  playUiSoundSequentially,
+  setUiSoundsVolume
+} from '../../components/uiSounds'
 import { previewWorkspaceMusic } from '../../components/workspaceMusicPreview'
 import { usePreferences } from './preferencesContext'
+import { UI_SOUND_VOLUME_PREVIEW_SOUND } from '../../../../shared/preferences'
 
 export function AudioSettings(): React.JSX.Element {
   const { preferences, save } = usePreferences()
@@ -53,9 +58,12 @@ export function AudioSettings(): React.JSX.Element {
           icon={<Volume2 size={16} />}
           value={preferences.uiSoundsVolume}
           disabled={!preferences.uiSoundsEnabled}
-          onPreview={setUiSoundsVolume}
+          onPreview={(volume) => {
+            setUiSoundsVolume(volume)
+            playUiSoundSequentially(UI_SOUND_VOLUME_PREVIEW_SOUND)
+          }}
           onCommit={async (uiSoundsVolume) => {
-            if (uiSoundsVolume > 0) playUiSound('scroll')
+            clearQueuedUiSounds()
             const current = latestPreferences.current
             if (
               uiSoundsVolume !== current.uiSoundsVolume &&
@@ -163,25 +171,12 @@ function VolumeSlider({
   const pendingVolume = useRef<number | null>(null)
   const [draft, setDraft] = useState<number | null>(null)
 
-  useEffect(() => {
-    const input = inputRef.current
-    if (!input) return
-
-    // The native change event commits the range after dragging, or when changed by keyboard.
-    function commit(): void {
-      const volume = pendingVolume.current
-      if (volume === null) return
-      pendingVolume.current = null
-      void onCommit(volume).finally(() => setDraft(null))
-    }
-
-    input.addEventListener('change', commit)
-    input.addEventListener('blur', commit)
-    return () => {
-      input.removeEventListener('change', commit)
-      input.removeEventListener('blur', commit)
-    }
-  }, [onCommit])
+  function commit(): void {
+    const volume = pendingVolume.current
+    if (volume === null) return
+    pendingVolume.current = null
+    void onCommit(volume).finally(() => setDraft(null))
+  }
 
   return (
     <div className="audio-volume-row" data-disabled={disabled}>
@@ -196,6 +191,9 @@ function VolumeSlider({
         aria-label={label}
         aria-valuetext={`${draft ?? value}%`}
         value={draft ?? value}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
         onChange={(event) => {
           const volume = event.currentTarget.valueAsNumber
           pendingVolume.current = volume
