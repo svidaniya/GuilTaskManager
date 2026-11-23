@@ -164,9 +164,10 @@ function AppContent({
         <div className="sidebar-bottom">
           <button
             type="button"
-            className="profile-card profile-switch"
+            className={`profile-card profile-switch${switchProfilePending ? ' pending' : ''}`}
             aria-label="Trocar perfil"
-            title="Trocar perfil"
+            aria-busy={switchProfilePending}
+            title={switchProfilePending ? 'Aguardando a música terminar' : 'Trocar perfil'}
             onClick={() => {
               switchProfileHandledRef.current = false
               if (!preferences.workspaceMusicEnabled) {
@@ -176,7 +177,7 @@ function AppContent({
               }
               setSwitchProfilePending(true)
             }}
-            disabled={saving}
+            disabled={saving || switchProfilePending}
           >
             <span className="profile-avatar">
               <ProfileAvatar profile={profile} />

@@ -5459,6 +5459,11 @@ html[data-screen-transition='reveal']::after {
 .profile-switch:hover {
   background: var(--surface-hover);
 }
+.profile-switch.pending,
+.profile-switch.pending:hover {
+  cursor: wait;
+  background: var(--surface-hover);
+}
 .profile-avatar,
 .topbar-avatar {
   overflow: hidden;
