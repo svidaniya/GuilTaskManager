@@ -20,7 +20,7 @@ export function ConfirmationDialog({
 }): React.JSX.Element {
   const messageId = useId()
   return (
-    <Modal title={title} onClose={onCancel} descriptionId={messageId}>
+    <Modal title={title} onClose={onCancel} descriptionId={messageId} attention={destructive}>
       <div className={`confirmation-dialog-body${destructive ? ' is-destructive' : ''}`}>
         <span className="confirmation-dialog-icon" aria-hidden="true">
           <AlertTriangle size={17} />
@@ -36,7 +36,7 @@ export function ConfirmationDialog({
         <Button
           type="button"
           variant={destructive ? 'destructive' : 'primary'}
-          data-sound="confirm"
+          data-sound={destructive ? 'delete' : undefined}
           onClick={onConfirm}
         >
           {confirmLabel}

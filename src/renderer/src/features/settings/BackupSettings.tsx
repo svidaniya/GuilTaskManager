@@ -74,7 +74,12 @@ export function BackupSettings(): React.JSX.Element {
         {message}
       </p>
       {preview && (
-        <Modal title="Restaurar backup neste perfil?" busy={busy} onClose={() => setPreview(null)}>
+        <Modal
+          title="Restaurar backup neste perfil?"
+          busy={busy}
+          attention
+          onClose={() => setPreview(null)}
+        >
           {preview.versionMismatch && (
             <p className="backup-version-warning" role="alert">
               {preview.appVersion

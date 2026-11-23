@@ -39,6 +39,11 @@ export interface Preferences {
   density: 'comfortable' | 'compact'
   reduceMotion: boolean
   uiSoundsEnabled: boolean
+  uiSoundsVolume: number
+  workspaceMusicEnabled: boolean
+  workspaceMusicVolume: number
+  workspaceMusicCustomUrl: string | null
+  workspaceMusicCustomName: string | null
   humanDateLabels: boolean
   humanDateRange: number
   initialView: InitialView
@@ -52,6 +57,11 @@ export const DEFAULT_PREFERENCES: Preferences = {
   density: 'comfortable',
   reduceMotion: false,
   uiSoundsEnabled: true,
+  uiSoundsVolume: 50,
+  workspaceMusicEnabled: true,
+  workspaceMusicVolume: 5,
+  workspaceMusicCustomUrl: null,
+  workspaceMusicCustomName: null,
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
@@ -147,6 +157,49 @@ export function validatePreferences(value: unknown): Preferences {
       ? DEFAULT_PREFERENCES.uiSoundsEnabled
       : value.uiSoundsEnabled
   if (typeof uiSoundsEnabled !== 'boolean') throw new Error('Preferência de sons inválida.')
+  const uiSoundsVolume = value.uiSoundsVolume === undefined ? 100 : value.uiSoundsVolume
+  if (
+    typeof uiSoundsVolume !== 'number' ||
+    !Number.isInteger(uiSoundsVolume) ||
+    uiSoundsVolume < 0 ||
+    uiSoundsVolume > 100
+  )
+    throw new Error('O volume dos sons da interface deve estar entre 0 e 100.')
+  const workspaceMusicEnabled =
+    value.workspaceMusicEnabled === undefined ? true : value.workspaceMusicEnabled
+  if (typeof workspaceMusicEnabled !== 'boolean')
+    throw new Error('A preferência da música de fundo é inválida.')
+  const workspaceMusicVolume =
+    value.workspaceMusicVolume === undefined ? 18 : value.workspaceMusicVolume
+  if (
+    typeof workspaceMusicVolume !== 'number' ||
+    !Number.isInteger(workspaceMusicVolume) ||
+    workspaceMusicVolume < 0 ||
+    workspaceMusicVolume > 100
+  )
+    throw new Error('O volume da música deve estar entre 0 e 100.')
+  const workspaceMusicCustomUrl =
+    value.workspaceMusicCustomUrl === undefined ? null : value.workspaceMusicCustomUrl
+  if (
+    workspaceMusicCustomUrl !== null &&
+    (typeof workspaceMusicCustomUrl !== 'string' ||
+      (!workspaceMusicCustomUrl.startsWith('file:') &&
+        !/^guil-music:\/\/workspace\/[0-9a-f-]{36}\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(
+          workspaceMusicCustomUrl
+        )))
+  )
+    throw new Error('O arquivo da música personalizada é inválido.')
+  const workspaceMusicCustomName =
+    value.workspaceMusicCustomName === undefined ? null : value.workspaceMusicCustomName
+  if (
+    workspaceMusicCustomName !== null &&
+    (typeof workspaceMusicCustomName !== 'string' ||
+      !workspaceMusicCustomName.trim() ||
+      workspaceMusicCustomName.length > 255)
+  )
+    throw new Error('O nome da música personalizada é inválido.')
+  if ((workspaceMusicCustomUrl === null) !== (workspaceMusicCustomName === null))
+    throw new Error('Os dados da música personalizada estão incompletos.')
   const humanDateLabels =
     value.humanDateLabels === undefined
       ? DEFAULT_PREFERENCES.humanDateLabels
@@ -191,6 +244,11 @@ export function validatePreferences(value: unknown): Preferences {
     density: value.density,
     reduceMotion: value.reduceMotion,
     uiSoundsEnabled,
+    uiSoundsVolume,
+    workspaceMusicEnabled,
+    workspaceMusicVolume,
+    workspaceMusicCustomUrl,
+    workspaceMusicCustomName,
     humanDateLabels,
     humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,

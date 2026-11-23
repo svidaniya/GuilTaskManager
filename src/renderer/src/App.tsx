@@ -1,7 +1,18 @@
 import type { Profile } from '../../shared/profile'
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
-import { useEffect, useState } from 'react'
-import { Check, ListTodo, Moon, Settings2, Sun, Bot, Timer, X, CalendarClock } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Check,
+  ListTodo,
+  Moon,
+  Settings2,
+  Sun,
+  Bot,
+  Timer,
+  X,
+  CalendarClock,
+  Music2
+} from 'lucide-react'
 import { AIChatPage } from './pages/AIChatPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
@@ -10,6 +21,11 @@ import { Button } from './components/ui'
 import { usePreferences } from './features/settings/preferencesContext'
 import { TaskReminderMonitor } from './features/tasks/TaskReminderMonitor'
 import { RoutinesPage } from './pages/RoutinesPage'
+import { playUiSound } from './components/uiSounds'
+import {
+  WORKSPACE_MUSIC_PREVIEW_EVENT,
+  type WorkspaceMusicPreview
+} from './components/workspaceMusicPreview'
 
 type Section = 'home' | 'pomodoro' | 'routines' | 'appearance' | 'ai'
 
@@ -29,6 +45,12 @@ function App({
   onSwitchProfile: () => void
 }): React.JSX.Element {
   const { loaded, error, reload } = usePreferences()
+  const welcomePlayedRef = useRef(false)
+  useEffect(() => {
+    if (!loaded || welcomePlayedRef.current) return
+    welcomePlayedRef.current = true
+    playUiSound('welcome')
+  }, [loaded])
   if (!loaded)
     return (
       <div className="preferences-loading" role="status">
@@ -40,7 +62,12 @@ function App({
         )}
       </div>
     )
-  return <AppContent profile={profile} onSwitchProfile={onSwitchProfile} />
+  return (
+    <AppContent
+      profile={profile}
+      onSwitchProfile={onSwitchProfile}
+    />
+  )
 }
 
 function AppContent({
@@ -57,6 +84,8 @@ function AppContent({
   const [version, setVersion] = useState('')
   const [assistantEnabled, setAssistantEnabled] = useState(false)
   const [pomodoroToast, setPomodoroToast] = useState('')
+  const [switchProfilePending, setSwitchProfilePending] = useState(false)
+  const switchProfileHandledRef = useRef(false)
 
   useEffect(() => {
     window.api
@@ -88,6 +117,16 @@ function AppContent({
   return (
     <div className="app-shell">
       <TaskReminderMonitor />
+      <WorkspaceBackgroundMusic
+        enabled={preferences.workspaceMusicEnabled && !switchProfilePending}
+        volumePercent={preferences.workspaceMusicVolume}
+        sourceUrl={preferences.workspaceMusicCustomUrl}
+        onFadeOutComplete={() => {
+          if (!switchProfilePending || switchProfileHandledRef.current) return
+          switchProfileHandledRef.current = true
+          onSwitchProfile()
+        }}
+      />
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="workspace-switcher">
           <span className="brand-mark" aria-hidden="true">
@@ -128,7 +167,10 @@ function AppContent({
             className="profile-card profile-switch"
             aria-label="Trocar perfil"
             title="Trocar perfil"
-            onClick={onSwitchProfile}
+            onClick={() => {
+              switchProfileHandledRef.current = false
+              setSwitchProfilePending(true)
+            }}
             disabled={saving}
           >
             <span className="profile-avatar">
@@ -163,6 +205,18 @@ function AppContent({
               onClick={() => selectTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+            <button
+              className="icon-button music-toggle"
+              type="button"
+              aria-label={preferences.workspaceMusicEnabled ? 'Silenciar música do workspace' : 'Tocar música do workspace'}
+              title={preferences.workspaceMusicEnabled ? 'Silenciar música do workspace' : 'Tocar música do workspace'}
+              aria-pressed={preferences.workspaceMusicEnabled}
+              onClick={() =>
+                void save({ ...preferences, workspaceMusicEnabled: !preferences.workspaceMusicEnabled })
+              }
+            >
+              <Music2 size={17} />
             </button>
             <span className="topbar-avatar" aria-hidden="true">
               <ProfileAvatar profile={profile} />
@@ -226,6 +280,205 @@ function AppContent({
       </main>
     </div>
   )
+}
+
+function WorkspaceBackgroundMusic({
+  enabled,
+  volumePercent,
+  sourceUrl,
+  onFadeOutComplete
+}: {
+  enabled: boolean
+  volumePercent: number
+  sourceUrl: string | null
+  onFadeOutComplete: () => void
+}): null {
+  const enabledRef = useRef(enabled)
+  const volumePercentRef = useRef(volumePercent)
+  const previewVolumePercentRef = useRef<number | null>(null)
+  const onFadeOutCompleteRef = useRef(onFadeOutComplete)
+  const windowVisibleRef = useRef(false)
+  const documentVisibleRef = useRef(document.visibilityState === 'visible')
+  const syncPlaybackRef = useRef<() => void>(() => {})
+  enabledRef.current = enabled
+  volumePercentRef.current = volumePercent
+  onFadeOutCompleteRef.current = onFadeOutComplete
+
+  useEffect(() => {
+    const audio = new Audio(
+      sourceUrl ?? new URL('sounds/ui/WORKSPACE-BG.mp3', document.baseURI).toString()
+    )
+    audio.loop = true
+    audio.preload = 'auto'
+    const fadeInDurationMs = 8000
+    const fadeOutDurationMs = 1800
+    audio.volume = 0
+
+    let animationFrame: number | null = null
+    let fadeTarget: number | null = null
+    let disposed = false
+    let playRequestPending = false
+
+    function getTargetVolume(): number {
+      const percent = previewVolumePercentRef.current ?? volumePercentRef.current
+      return Math.min(1, Math.max(0, percent / 100))
+    }
+
+    function canPlayMusic(): boolean {
+      return enabledRef.current && windowVisibleRef.current && documentVisibleRef.current
+    }
+
+    function cancelFade(): void {
+      if (animationFrame !== null) window.cancelAnimationFrame(animationFrame)
+      animationFrame = null
+      fadeTarget = null
+    }
+
+    function fadeTo(target: number, startedAt: number, startVolume: number): void {
+      if (animationFrame !== null && fadeTarget === target) return
+      cancelFade()
+      fadeTarget = target
+      const distance = Math.abs(target - startVolume)
+      const duration =
+        (target > startVolume ? fadeInDurationMs : fadeOutDurationMs) *
+        (distance / Math.max(getTargetVolume(), startVolume, 0.01))
+      const updateVolume = (now: number): void => {
+        if (disposed) {
+          audio.pause()
+          audio.volume = 0
+          return
+        }
+        const progress = duration === 0 ? 1 : Math.min(1, (now - startedAt) / duration)
+        if (target > startVolume) {
+          audio.volume = Math.min(
+            1,
+            Math.max(0, startVolume + (target - startVolume) * progress * progress)
+          )
+        } else {
+          const remaining = 1 - progress
+          audio.volume = Math.min(
+            1,
+            Math.max(0, target + (startVolume - target) * remaining * remaining)
+          )
+        }
+
+        if (progress < 1) animationFrame = window.requestAnimationFrame(updateVolume)
+        else {
+          animationFrame = null
+          fadeTarget = null
+          if (target === 0) {
+            audio.pause()
+            onFadeOutCompleteRef.current()
+          }
+        }
+      }
+      animationFrame = window.requestAnimationFrame(updateVolume)
+    }
+
+    function syncPlayback(): void {
+      const targetVolume = getTargetVolume()
+      if (canPlayMusic() && targetVolume > 0) {
+        if (playRequestPending) return
+        if (audio.paused) {
+          playRequestPending = true
+          void audio.play().then(
+            () => {
+              playRequestPending = false
+              if (disposed) {
+                audio.pause()
+                audio.volume = 0
+                return
+              }
+              syncPlayback()
+            },
+            () => {
+              playRequestPending = false
+              if (!disposed && audio.paused) audio.volume = 0
+              // Autoplay can be blocked until the user interacts with the window.
+            }
+          )
+        } else {
+          if (fadeTarget !== null && fadeTarget !== targetVolume) cancelFade()
+          if (Math.abs(audio.volume - targetVolume) > 0.001 && fadeTarget !== targetVolume)
+            fadeTo(targetVolume, performance.now(), audio.volume)
+        }
+        return
+      }
+
+      if (audio.paused) {
+        onFadeOutCompleteRef.current()
+        return
+      }
+      fadeTo(0, performance.now(), audio.volume)
+    }
+
+    syncPlaybackRef.current = syncPlayback
+    let receivedVisibilityEvent = false
+    const unsubscribeWindowVisibility = window.api.app.onWindowVisibilityChange((visible) => {
+      receivedVisibilityEvent = true
+      windowVisibleRef.current = visible
+      syncPlayback()
+    })
+    const handleDocumentVisibility = (): void => {
+      documentVisibleRef.current = document.visibilityState === 'visible'
+      syncPlayback()
+    }
+    document.addEventListener('visibilitychange', handleDocumentVisibility)
+    window.addEventListener('pointerdown', syncPlayback)
+    window.addEventListener('keydown', syncPlayback)
+    const handlePreview = (event: Event): void => {
+      const preview = (event as CustomEvent<WorkspaceMusicPreview>).detail
+      if (preview === null) {
+        if (previewVolumePercentRef.current === null) return
+        previewVolumePercentRef.current = null
+      } else {
+        if (typeof preview === 'number') previewVolumePercentRef.current = preview
+        if (canPlayMusic()) {
+          if (preview === 'listen') audio.currentTime = 0
+          cancelFade()
+          audio.volume = getTargetVolume()
+        }
+      }
+      syncPlayback()
+    }
+    window.addEventListener(WORKSPACE_MUSIC_PREVIEW_EVENT, handlePreview)
+    void window.api.app
+      .isWindowVisible()
+      .then((visible) => {
+        if (disposed || receivedVisibilityEvent) return
+        windowVisibleRef.current = visible
+        syncPlayback()
+      })
+      .catch(() => {
+        if (disposed) return
+        windowVisibleRef.current = document.visibilityState === 'visible'
+        syncPlayback()
+      })
+
+    return () => {
+      disposed = true
+      document.removeEventListener('visibilitychange', handleDocumentVisibility)
+      window.removeEventListener('pointerdown', syncPlayback)
+      window.removeEventListener('keydown', syncPlayback)
+      window.removeEventListener(WORKSPACE_MUSIC_PREVIEW_EVENT, handlePreview)
+      unsubscribeWindowVisibility()
+      cancelFade()
+      audio.pause()
+      audio.volume = 0
+      syncPlaybackRef.current = () => {}
+    }
+  }, [sourceUrl])
+
+  useEffect(() => {
+    previewVolumePercentRef.current = null
+    syncPlaybackRef.current()
+  }, [volumePercent, sourceUrl])
+
+  useEffect(() => {
+    syncPlaybackRef.current()
+  }, [enabled])
+
+  return null
 }
 
 export default App

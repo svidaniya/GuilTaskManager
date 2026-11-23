@@ -192,6 +192,7 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
         </div>
         <div className="ai-chat-heading-actions">
           <Button
+            data-sound="delete"
             disabled={interactionBusy || !chat.messages.length}
             onClick={() =>
               void action(async () => {
@@ -383,7 +384,11 @@ export function AIChatPage({ onOpenSettings }: { onOpenSettings: () => void }): 
               </Button>
             )}
             {busy ? (
-              <Button type="button" onClick={() => void action(() => window.api.ai.cancel())}>
+              <Button
+                type="button"
+                data-sound="cancel"
+                onClick={() => void action(() => window.api.ai.cancel())}
+              >
                 <Square size={14} />
                 Interromper
               </Button>

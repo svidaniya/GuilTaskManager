@@ -1,4 +1,6 @@
-export type NotificationSound = 'none' | 'generic' | 'pomodoro'
+import { getUiSoundsVolume } from '../components/uiSounds'
+
+export type NotificationSound = 'none' | 'generic' | 'pomodoro' | 'attention'
 
 export type NotificationOptions = {
   title: string
@@ -8,7 +10,8 @@ export type NotificationOptions = {
 
 const soundPaths: Record<Exclude<NotificationSound, 'none'>, string> = {
   generic: 'sounds/notifications/GENERIC-NOTIFICATION.wav',
-  pomodoro: 'sounds/notifications/POMODORO-COMPLETE.wav'
+  pomodoro: 'sounds/notifications/POMODORO-COMPLETE.wav',
+  attention: 'sounds/ui/ATENTION-SOUND.wav'
 }
 
 export async function notify({
@@ -16,7 +19,7 @@ export async function notify({
   description,
   sound = 'generic'
 }: NotificationOptions): Promise<void> {
-  if (sound !== 'none' && sound !== 'generic' && sound !== 'pomodoro')
+  if (sound !== 'none' && sound !== 'generic' && sound !== 'pomodoro' && sound !== 'attention')
     throw new Error('Som de notificação inválido.')
 
   const operations: { label: string; promise: Promise<void> }[] = [
@@ -24,9 +27,11 @@ export async function notify({
   ]
   if (sound !== 'none') {
     const soundPath = soundPaths[sound]
+    const audio = new Audio(new URL(soundPath, document.baseURI).toString())
+    audio.volume = getUiSoundsVolume()
     operations.push({
       label: `som em ${soundPath}`,
-      promise: new Audio(new URL(soundPath, document.baseURI).toString()).play()
+      promise: audio.play()
     })
   }
 

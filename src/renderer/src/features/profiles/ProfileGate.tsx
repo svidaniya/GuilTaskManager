@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import type { Profile } from '../../../../shared/profile'
 import { Button, Input } from '../../components/ui'
 import { ButtonSoundEffects } from '../../components/ButtonSoundEffects'
+import { playUiSound } from '../../components/uiSounds'
 import { Modal } from '../../components/Modal'
 import { PreferencesProvider } from '../settings/PreferencesProvider'
 import App from '../../App'
 import { ProfileAvatar } from './ProfileAvatar'
 import { defaultAvatars } from './defaultAvatars'
+
 export function ProfileGate(): React.JSX.Element {
   const activeProfileStorageKey = 'guil.active-profile-id'
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [active, setActive] = useState<Profile | null>(null)
+  const [selectingProfile, setSelectingProfile] = useState(false)
+  const transitionTimerRef = useRef<number | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,6 +36,26 @@ export function ProfileGate(): React.JSX.Element {
       setError(String(cause))
     }
   }
+  function transitionScreen(action: () => void): void {
+    if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current)
+    document.documentElement.dataset.screenTransition = 'cover'
+    transitionTimerRef.current = window.setTimeout(() => {
+      action()
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          document.documentElement.dataset.screenTransition = 'reveal'
+          transitionTimerRef.current = window.setTimeout(() => {
+            delete document.documentElement.dataset.screenTransition
+            transitionTimerRef.current = null
+          }, 920)
+        })
+      })
+    }, 600)
+  }
+  useEffect(() => () => {
+    if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current)
+    delete document.documentElement.dataset.screenTransition
+  }, [])
   useEffect(() => {
     let cancelled = false
     window.api.profiles
@@ -46,7 +70,19 @@ export function ProfileGate(): React.JSX.Element {
           ? items.find((profile) => profile.id === savedProfileId)
           : undefined
         if (savedProfile && !cancelled) {
-          setActive(await window.api.profiles.activate(savedProfile.id))
+          setSelectingProfile(true)
+          try {
+            const activatedProfile = await window.api.profiles.activate(savedProfile.id)
+            if (!cancelled) {
+              transitionScreen(() => {
+                setActive(activatedProfile)
+                setSelectingProfile(false)
+              })
+            }
+          } catch (cause) {
+            if (!cancelled) setSelectingProfile(false)
+            throw cause
+          }
         } else if (!savedProfile && savedProfileId) {
           localStorage.removeItem(activeProfileStorageKey)
         }
@@ -58,9 +94,6 @@ export function ProfileGate(): React.JSX.Element {
       cancelled = true
     }
   }, [])
-  useEffect(() => {
-    if (!active) document.documentElement.dataset.theme = 'dark'
-  }, [active])
   useEffect(() => {
     if (!editing || editing === 'new') {
       setProfileDatabasePath(null)
@@ -96,27 +129,39 @@ export function ProfileGate(): React.JSX.Element {
   }
   if (active)
     return (
+      <>
       <PreferencesProvider key={active.id}>
-        <ButtonSoundEffects />
+                <ButtonSoundEffects />
         {error && (
-          <Modal title="Não foi possível trocar de perfil" onClose={() => setError('')}>
+          <Modal
+            title="Não foi possível trocar de perfil"
+            onClose={() => setError('')}
+          >
             <p role="alert">{error}</p>
           </Modal>
         )}
         <App
           profile={active}
           onSwitchProfile={() =>
-            void run(async () => {
-              await window.api.profiles.leave()
-              setActive(null)
-              await load()
-            })
+              {
+                setSelectingProfile(false)
+                void run(async () => {
+                  await window.api.profiles.leave()
+                  transitionScreen(() => {
+                    setActive(null)
+                    void load()
+                  })
+                })
+              }
           }
         />
       </PreferencesProvider>
+      </>
     )
   return (
-    <main className="profile-picker">
+    <>
+      <main className="profile-picker">
+      <ButtonSoundEffects />
       <div className="profile-brand">
         GuiL <span>Seu espaço pessoal</span>
       </div>
@@ -129,26 +174,45 @@ export function ProfileGate(): React.JSX.Element {
         {!loaded ? (
           <div role="status">
             {error || 'Carregando perfis…'}
-            {error && <Button onClick={() => void load()}>Tentar novamente</Button>}
+            {error && (
+              <Button data-hover-sound onClick={() => void load()}>
+                Tentar novamente
+              </Button>
+            )}
           </div>
         ) : (
           <>
-            <div className="profile-grid" aria-busy={busy}>
+            <div className="profile-grid" aria-busy={busy || selectingProfile}>
               {profiles.map((profile) => (
                 <button
                   type="button"
                   key={profile.id}
                   className="profile-choice"
+                  data-hover-sound
                   aria-label={`${manage ? 'Editar' : 'Abrir'} perfil ${profile.name}`}
-                  disabled={busy}
+                  disabled={busy || selectingProfile}
                   onClick={() =>
                     manage
                       ? edit(profile)
-                      : void run(async () => {
-                          const activated = await window.api.profiles.activate(profile.id)
-                          localStorage.setItem(activeProfileStorageKey, activated.id)
-                          setActive(activated)
-                        })
+                      : void (async () => {
+                          playUiSound('profileEnter')
+                          setSelectingProfile(true)
+                          const activationResult: { profile: Profile | null } = { profile: null }
+                          await run(async () => {
+                            const activated = await window.api.profiles.activate(profile.id)
+                            activationResult.profile = activated
+                            localStorage.setItem(activeProfileStorageKey, activated.id)
+                          })
+                          if (activationResult.profile) {
+                            transitionScreen(() => {
+                              setActive(activationResult.profile!)
+                              setSelectingProfile(false)
+                            })
+                          }
+                          if (!activationResult.profile) {
+                            setSelectingProfile(false)
+                          }
+                        })()
                   }
                 >
                   <span className="profile-tile">
@@ -161,7 +225,8 @@ export function ProfileGate(): React.JSX.Element {
               <button
                 type="button"
                 className="profile-choice"
-                disabled={busy}
+                data-hover-sound
+                disabled={busy || selectingProfile}
                 onClick={() => edit('new')}
               >
                 <span className="profile-tile profile-add">
@@ -171,7 +236,12 @@ export function ProfileGate(): React.JSX.Element {
               </button>
             </div>
             {profiles.length > 0 && (
-              <Button variant="outline" disabled={busy} onClick={() => setManage(!manage)}>
+              <Button
+                variant="outline"
+                data-hover-sound
+                disabled={busy || selectingProfile}
+                onClick={() => setManage(!manage)}
+              >
                 {manage ? 'Concluir' : 'Gerenciar perfis'}
               </Button>
             )}
@@ -193,6 +263,7 @@ export function ProfileGate(): React.JSX.Element {
                 : 'Editar perfil'
           }
           busy={busy}
+          attention={confirmDelete}
           onClose={() => setEditing(null)}
         >
           {confirmDelete && editing !== 'new' ? (
@@ -226,7 +297,7 @@ export function ProfileGate(): React.JSX.Element {
                 </Button>
                 <Button
                   variant="destructive"
-                  data-sound="confirm"
+                  data-sound="delete"
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
@@ -358,7 +429,7 @@ export function ProfileGate(): React.JSX.Element {
                           <Button
                             type="button"
                             variant="destructive"
-                            data-sound="confirm"
+                            data-sound="delete"
                             disabled={busy}
                             onClick={() => void run(async () => {
                               const count = await window.api.profiles.deleteAllTasks(editing.id)
@@ -443,6 +514,7 @@ export function ProfileGate(): React.JSX.Element {
           )}
         </Modal>
       )}
-    </main>
+      </main>
+    </>
   )
 }

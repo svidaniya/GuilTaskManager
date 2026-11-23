@@ -17,6 +17,7 @@ import {
   TagMultiSelect
 } from '../../components/ui'
 import { Modal } from '../../components/Modal'
+import { playUiSound } from '../../components/uiSounds'
 import { MarkdownDescription, MarkdownPreview } from './MarkdownDescription'
 import { TemplateDateFields } from './TemplateDateFields'
 import { formatEstimate, parseDuration } from './taskUtils'
@@ -203,6 +204,7 @@ export function TaskTemplatesDialog({
   async function remove(template: TaskTemplate): Promise<void> {
     if (deleting !== template.id) {
       setDeleting(template.id)
+      playUiSound('attention')
       return
     }
     setBusy(true)
@@ -229,6 +231,7 @@ export function TaskTemplatesDialog({
   async function removeSelected(): Promise<void> {
     if (!confirmBulkDelete) {
       setConfirmBulkDelete(true)
+      playUiSound('attention')
       return
     }
     setBusy(true)
@@ -304,8 +307,9 @@ export function TaskTemplatesDialog({
                   {selectedTemplateIds.length > 0 && (
                     <div className="task-template-bulk-delete">
                       <Button
-                        variant="ghost"
+                        variant={confirmBulkDelete ? 'destructive' : 'ghost'}
                         type="button"
+                        data-sound={confirmBulkDelete ? 'delete' : undefined}
                         disabled={busy}
                         onClick={() => void removeSelected()}
                       >
@@ -415,8 +419,9 @@ export function TaskTemplatesDialog({
                         <Copy size={15} />
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant={deleting === template.id ? 'destructive' : 'ghost'}
                         type="button"
+                        data-sound={deleting === template.id ? 'delete' : undefined}
                         aria-label={
                           deleting === template.id
                             ? `Confirmar exclusão de ${template.name}`

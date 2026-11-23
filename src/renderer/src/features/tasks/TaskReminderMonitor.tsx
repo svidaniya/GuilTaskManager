@@ -36,7 +36,7 @@ export function TaskReminderMonitor(): null {
               await notify({
                 title: reminder.title,
                 description: reminder.description,
-                sound: 'generic'
+                sound: 'attention'
               })
             } catch (error) {
               console.error(`Falha ao notificar sobre a atividade ${reminder.taskId}:`, error)

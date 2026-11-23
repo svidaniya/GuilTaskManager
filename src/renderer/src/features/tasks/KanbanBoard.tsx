@@ -5,6 +5,7 @@ import type { Task, TaskStatusDefinition } from '../../../../shared/task'
 import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { MarkdownPreview } from './MarkdownDescription'
+import { playUiSound } from '../../components/uiSounds'
 
 export function KanbanBoard({
   tasks,
@@ -131,10 +132,12 @@ export function KanbanBoard({
                         event.dataTransfer.effectAllowed = 'move'
                         event.dataTransfer.setData('text/plain', task.id)
                         setDraggingTaskId(task.id)
+                        playUiSound('kanbanGrab')
                       }}
                       onDragEnd={() => {
                         setDraggingTaskId(null)
                         setDropStatus(null)
+                        playUiSound('kanbanLeave')
                       }}
                     >
                       <div className="kanban-card-heading">

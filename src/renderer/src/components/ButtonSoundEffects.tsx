@@ -1,24 +1,44 @@
-import { useEffect } from 'react'
-import { usePreferences } from '../features/settings/preferencesContext'
-import { playUiSound, setUiSoundsEnabled } from './uiSounds'
+import { useContext, useEffect } from 'react'
+import { PreferencesContext } from '../features/settings/preferencesContext'
+import { playUiSound, setUiSoundsEnabled, setUiSoundsVolume } from './uiSounds'
 
 const SCROLL_GESTURE_IDLE_MS = 700
 
-let welcomeSoundStarted = false
-
 export function ButtonSoundEffects(): null {
-  const { loaded, preferences } = usePreferences()
+  const preferences = useContext(PreferencesContext)
+  const loaded = preferences?.loaded ?? true
+  const soundsEnabled = preferences?.preferences.uiSoundsEnabled
+  const soundsVolume = preferences?.preferences.uiSoundsVolume
 
   useEffect(() => {
     if (!loaded) return
 
-    setUiSoundsEnabled(preferences.uiSoundsEnabled)
-    if (!welcomeSoundStarted) {
-      welcomeSoundStarted = true
-      if (preferences.uiSoundsEnabled) playUiSound('welcome')
-    }
+    if (soundsEnabled !== undefined) setUiSoundsEnabled(soundsEnabled)
+    if (soundsVolume !== undefined) setUiSoundsVolume(soundsVolume)
 
-    if (!preferences.uiSoundsEnabled) return
+    const attentionObserver = new MutationObserver((mutations) => {
+      const alerts = new Set<Element>()
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (!(node instanceof Element)) {
+            const alert = node.parentElement?.closest('[role="alert"], .setting-feedback.error')
+            if (alert && !alert.closest('[data-attention="true"]')) alerts.add(alert)
+            continue
+          }
+          if (
+            node.matches('[role="alert"], .setting-feedback.error') &&
+            !node.closest('[data-attention="true"]')
+          ) alerts.add(node)
+          node
+            .querySelectorAll('[role="alert"], .setting-feedback.error')
+            .forEach((alert) => {
+              if (!alert.closest('[data-attention="true"]')) alerts.add(alert)
+            })
+        }
+      }
+      if (alerts.size) playUiSound('attention')
+    })
+    attentionObserver.observe(document.body, { childList: true, subtree: true })
 
     let continuousGestureActive = false
     let gestureResetTimeout: number | undefined
@@ -60,7 +80,50 @@ export function ButtonSoundEffects(): null {
       const button = event.target.closest('button')
       if (!button || button.disabled) return
 
-      playUiSound(button.dataset.sound === 'confirm' ? 'confirmButton' : 'genericButton')
+      if (
+        button.getAttribute('role') === 'option' &&
+        button.closest('[role="listbox"][aria-multiselectable="true"]')
+      ) {
+        playUiSound(button.getAttribute('aria-selected') === 'true' ? 'checkboxOff' : 'checkboxOn')
+        return
+      }
+
+      if (button.getAttribute('role') === 'checkbox' || button.getAttribute('role') === 'switch') {
+        playUiSound(button.getAttribute('aria-checked') === 'true' ? 'checkboxOff' : 'checkboxOn')
+        return
+      }
+
+      const sound = button.dataset.sound
+      if (sound === 'delete') {
+        playUiSound('deleteButton')
+        return
+      }
+      if (sound === 'back' || sound === 'cancel') {
+        playUiSound('backOrCancelButton')
+        return
+      }
+      if (sound === 'confirm') {
+        playUiSound('confirmButton')
+        return
+      }
+      const label = `${button.textContent ?? ''} ${button.getAttribute('aria-label') ?? ''} ${button.title}`
+      if (/\b(voltar|cancelar|retornar|fechar|dispensar)\b/i.test(label))
+        playUiSound('backOrCancelButton')
+      else playUiSound('genericButton')
+    }
+
+    function playHoverSound(event: PointerEvent): void {
+      if (event.pointerType === 'touch' || !(event.target instanceof Element)) return
+      const interactive = event.target.closest('[data-hover-sound]')
+      if (
+        !interactive ||
+        interactive.matches(':disabled') ||
+        interactive.getAttribute('aria-disabled') === 'true' ||
+        (event.relatedTarget instanceof Node && interactive.contains(event.relatedTarget))
+      ) {
+        return
+      }
+      playUiSound('hover')
     }
 
     function playContinuousScrollSound(): void {
@@ -109,7 +172,8 @@ export function ButtonSoundEffects(): null {
 
       const deltaX = lastTouchPosition.x - touch.clientX
       const deltaY = lastTouchPosition.y - touch.clientY
-      if (canScroll(lastTouchPosition.target, deltaX, deltaY)) playContinuousScrollSound()
+      if (canScroll(lastTouchPosition.target, deltaX, deltaY))
+        playContinuousScrollSound()
       lastTouchPosition = { x: touch.clientX, y: touch.clientY, target: lastTouchPosition.target }
     }
 
@@ -118,6 +182,7 @@ export function ButtonSoundEffects(): null {
     }
 
     document.addEventListener('click', playButtonSound, true)
+    document.addEventListener('pointerover', playHoverSound, true)
     document.addEventListener('wheel', handleWheel, { capture: true, passive: true })
     document.addEventListener('touchstart', handleTouchStart, { capture: true, passive: true })
     document.addEventListener('touchmove', handleTouchMove, { capture: true, passive: true })
@@ -125,14 +190,16 @@ export function ButtonSoundEffects(): null {
     document.addEventListener('touchcancel', endTouch, true)
     return () => {
       document.removeEventListener('click', playButtonSound, true)
+      document.removeEventListener('pointerover', playHoverSound, true)
       document.removeEventListener('wheel', handleWheel, true)
       document.removeEventListener('touchstart', handleTouchStart, true)
       document.removeEventListener('touchmove', handleTouchMove, true)
       document.removeEventListener('touchend', endTouch, true)
       document.removeEventListener('touchcancel', endTouch, true)
+      attentionObserver.disconnect()
       if (gestureResetTimeout !== undefined) window.clearTimeout(gestureResetTimeout)
     }
-  }, [loaded, preferences.uiSoundsEnabled])
+  }, [loaded, preferences !== null, soundsEnabled, soundsVolume])
 
   return null
 }

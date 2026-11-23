@@ -64,10 +64,21 @@ const api = {
   },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
   app: {
+    importWorkspaceMusic: (): Promise<{ url: string; name: string } | null> =>
+      invokeStorage('app:workspace-music:import'),
+    resolveLegacyWorkspaceMusic: (url: string): Promise<{ url: string; name: string } | null> =>
+      invokeStorage('app:workspace-music:resolve-legacy', url),
     getStartOnLogin: (): Promise<{ enabled: boolean; canChange: boolean }> =>
       ipcRenderer.invoke('app:login-item:get'),
     setStartOnLogin: (enabled: boolean): Promise<boolean> =>
-      ipcRenderer.invoke('app:login-item:set', enabled)
+      ipcRenderer.invoke('app:login-item:set', enabled),
+    isWindowVisible: (): Promise<boolean> => ipcRenderer.invoke('app:window-is-visible'),
+    onWindowVisibilityChange: (callback: (visible: boolean) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, visible: boolean): void =>
+        callback(visible)
+      ipcRenderer.on('app:window-visibility', listener)
+      return () => ipcRenderer.removeListener('app:window-visibility', listener)
+    },
   },
   notifications: {
     show: (title: string, description: string): Promise<void> =>

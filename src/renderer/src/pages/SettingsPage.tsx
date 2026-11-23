@@ -10,6 +10,7 @@ import { PrioritySettings } from '../features/settings/PrioritySettings'
 import { StatusSettings } from '../features/settings/StatusSettings'
 import { TagSettings } from '../features/settings/TagSettings'
 import { TaskReminderSettings } from '../features/settings/TaskReminderSettings'
+import { AudioSettings } from '../features/settings/AudioSettings'
 
 export function SettingsPage({
   focusAI = false,
@@ -194,18 +195,7 @@ export function SettingsPage({
             </div>
           )}
         </ContentSection>
-        <ContentSection title="Áudio" className="settings-content-section">
-          <Switch
-            checked={preferences.uiSoundsEnabled}
-            onChange={(uiSoundsEnabled) => update({ uiSoundsEnabled })}
-          >
-            Sons da interface
-          </Switch>
-          <p className="setting-description">
-            Ative ou desative os sons de cliques, rolagem, boas-vindas e criação de tarefas. O som
-            de conclusão do Pomodoro não é afetado.
-          </p>
-        </ContentSection>
+        <AudioSettings />
         <ContentSection title="Inicialização" className="settings-content-section">
           <Switch
             checked={startWithSystem?.enabled ?? false}

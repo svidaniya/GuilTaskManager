@@ -50,8 +50,12 @@ declare global {
       }
       getAppVersion: () => Promise<string>
       app: {
+        importWorkspaceMusic: () => Promise<{ url: string; name: string } | null>
+        resolveLegacyWorkspaceMusic: (url: string) => Promise<{ url: string; name: string } | null>
         getStartOnLogin: () => Promise<{ enabled: boolean; canChange: boolean }>
         setStartOnLogin: (enabled: boolean) => Promise<boolean>
+        isWindowVisible: () => Promise<boolean>
+        onWindowVisibilityChange: (callback: (visible: boolean) => void) => () => void
       }
       notifications: {
         show: (title: string, description: string) => Promise<void>

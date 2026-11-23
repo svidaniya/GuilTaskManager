@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { Button, DateTimePicker, SelectPicker } from '../../components/ui'
+import { playUiSound } from '../../components/uiSounds'
 import { StatusPicker } from './TaskRow'
 import {
   formatDateTime,
@@ -146,9 +147,13 @@ export function GanttBoard({
   const pendingScrollAdjustment = useRef(0)
   const pendingCenterDate = useRef<Date | null>(dayStart(new Date()))
   const isRepositioning = useRef(false)
-  const dragState = useRef<{ pointerId: number; startX: number; startScrollLeft: number } | null>(
-    null
-  )
+  const dragState = useRef<{
+    pointerId: number
+    startX: number
+    lastX: number
+    startScrollLeft: number
+    scrollSoundDistance: number
+  } | null>(null)
   const [today, setToday] = useState(() => dayStart(new Date()))
   const ticks = useMemo(
     () => ticksFor(scale, offset, today, tickCount),
@@ -256,7 +261,9 @@ export function GanttBoard({
     dragState.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
-      startScrollLeft: event.currentTarget.scrollLeft
+      lastX: event.clientX,
+      startScrollLeft: event.currentTarget.scrollLeft,
+      scrollSoundDistance: 0
     }
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -266,7 +273,17 @@ export function GanttBoard({
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>): void {
     const drag = dragState.current
     if (!drag || drag.pointerId !== event.pointerId) return
-    event.currentTarget.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX)
+    const nextScrollLeft = drag.startScrollLeft - (event.clientX - drag.startX)
+    const previousScrollLeft = event.currentTarget.scrollLeft
+    event.currentTarget.scrollLeft = nextScrollLeft
+    if (event.currentTarget.scrollLeft !== previousScrollLeft) {
+      drag.scrollSoundDistance += Math.abs(event.clientX - drag.lastX)
+      while (drag.scrollSoundDistance >= tickWidth) {
+        drag.scrollSoundDistance -= tickWidth
+        playUiSound('scroll')
+      }
+    }
+    drag.lastX = event.clientX
     event.preventDefault()
   }
 

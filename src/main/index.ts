@@ -7,10 +7,12 @@ import {
   session,
   Notification,
   Tray,
-  Menu
+  Menu,
+  protocol,
+  type OpenDialogOptions
 } from 'electron'
 import AutoLaunch from 'auto-launch'
-import { readFile, writeFile, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import {
   listProfiles,
   saveProfile,
@@ -35,7 +37,9 @@ import {
   interruptAIChats,
   forgetAIProfile
 } from './ai'
-import { join } from 'path'
+import { basename, extname, join, resolve, sep } from 'path'
+import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import type {
   CreateTaskInput,
@@ -83,6 +87,13 @@ import {
   setRoutinePaused,
   processTaskRoutineOccurrences
 } from './database'
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'guil-music',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+  }
+])
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -373,6 +384,16 @@ function createWindow(): void {
 
   mainWindow = window
 
+  const notifyVisibility = (visible: boolean): void => {
+    if (!window.isDestroyed()) window.webContents.send('app:window-visibility', visible)
+  }
+  window.on('hide', () => notifyVisibility(false))
+  window.on('show', () => notifyVisibility(true))
+  window.on('minimize', () => notifyVisibility(false))
+  window.on('restore', () => notifyVisibility(true))
+  window.on('blur', () => notifyVisibility(false))
+  window.on('focus', () => notifyVisibility(true))
+
   if (process.platform === 'win32') {
     window.on('close', (event) => {
       if (!isQuitting) {
@@ -440,6 +461,39 @@ function createTray(): void {
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
   if (!hasSingleInstanceLock) return
+
+  protocol.handle('guil-music', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (
+        url.hostname !== 'workspace' ||
+        basename(filename) !== filename ||
+        !/^[0-9a-f-]{36}\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(filename)
+      )
+        return new Response('Not found', { status: 404 })
+
+      const filePath = join(app.getPath('userData'), 'data', 'workspace-music', filename)
+      const data = await readFile(filePath)
+      const extension = extname(filename).slice(1).toLowerCase()
+      const contentTypes: Record<string, string> = {
+        mp3: 'audio/mpeg',
+        wav: 'audio/wav',
+        ogg: 'audio/ogg',
+        m4a: 'audio/mp4',
+        aac: 'audio/aac',
+        flac: 'audio/flac'
+      }
+      return new Response(new Uint8Array(data), {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Content-Type': contentTypes[extension] ?? 'application/octet-stream'
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
 
   // Development notifications use Electron's executable identity on Windows.
   electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
@@ -617,6 +671,75 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('app:get-version', () => app.getVersion())
+  ipcMain.handle('app:workspace-music:import', async () => {
+    try {
+      const options: OpenDialogOptions = {
+        title: 'Importar música de fundo do workspace',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Arquivos de áudio', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'] }
+        ]
+      }
+      const result = mainWindow && !mainWindow.isDestroyed()
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options)
+      if (result.canceled || !result.filePaths[0]) return { ok: true, value: null }
+
+      const sourcePath = result.filePaths[0]
+      const extension = extname(sourcePath).slice(1).toLowerCase()
+      if (!['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(extension))
+        throw new Error('Formato de áudio não suportado.')
+      if ((await stat(sourcePath)).size > 100 * 1024 * 1024)
+        throw new Error('O arquivo de áudio deve ter no máximo 100 MB.')
+
+      const musicDirectory = join(app.getPath('userData'), 'data', 'workspace-music')
+      await mkdir(musicDirectory, { recursive: true })
+      const destinationPath = join(musicDirectory, `${randomUUID()}.${extension}`)
+      await copyFile(sourcePath, destinationPath)
+      return {
+        ok: true,
+        value: { url: `guil-music://workspace/${basename(destinationPath)}`, name: basename(sourcePath) }
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível importar a música.'
+      }
+    }
+  })
+  ipcMain.handle('app:workspace-music:resolve-legacy', async (_event, url: unknown) => {
+    try {
+      if (typeof url !== 'string' || !url.startsWith('file:'))
+        throw new Error('O caminho da música antiga é inválido.')
+      const legacyPath = resolve(fileURLToPath(url))
+      const musicDirectory = resolve(join(app.getPath('userData'), 'data', 'workspace-music'))
+      if (!legacyPath.startsWith(`${musicDirectory}${sep}`))
+        throw new Error('O arquivo antigo não pertence à pasta de músicas do GuiL.')
+      const filename = basename(legacyPath)
+      const extension = extname(filename).slice(1).toLowerCase()
+      if (!/^[0-9a-f-]{36}$/i.test(basename(filename, extname(filename))) ||
+          !['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(extension))
+        throw new Error('O arquivo antigo da música é inválido.')
+      await stat(legacyPath)
+      return {
+        ok: true,
+        value: { url: `guil-music://workspace/${filename}`, name: filename }
+      }
+    } catch {
+      return { ok: true, value: null }
+    }
+  })
+  ipcMain.handle(
+    'app:window-is-visible',
+    () =>
+      Boolean(
+        mainWindow &&
+          !mainWindow.isDestroyed() &&
+          mainWindow.isVisible() &&
+          !mainWindow.isMinimized() &&
+          mainWindow.isFocused()
+      )
+  )
   registerStartupHandlers()
   registerPersistenceHandlers()
   registerNotificationHandlers()

@@ -541,6 +541,8 @@ export function TaskDetailsDialog({
                   <button
                     className="subtask-check"
                     type="button"
+                    role="checkbox"
+                    aria-checked={completed}
                     aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
                     disabled={subtaskBusy}
                     onClick={() =>
@@ -572,6 +574,7 @@ export function TaskDetailsDialog({
                   <button
                     className="task-icon-action delete-action"
                     type="button"
+                    data-sound="delete"
                     aria-label={`Excluir ${subtask.title}`}
                     disabled={subtaskBusy}
                     onClick={() => void mutateSubtask(() => window.api.tasks.delete(subtask.id))}
@@ -909,6 +912,8 @@ export function TaskDetailsDialog({
                   <button
                     className="task-detail-subtask-check"
                     type="button"
+                    role="checkbox"
+                    aria-checked={completed}
                     aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
                     title={`${completed ? 'Reabrir' : 'Concluir'} subtarefa`}
                     aria-pressed={completed}

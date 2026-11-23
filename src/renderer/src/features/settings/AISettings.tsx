@@ -216,7 +216,12 @@ export function AISettings({
         </Button>
       )}
       {confirmRemove && (
-        <Modal title="Remover a chave da API?" busy={busy} onClose={() => setConfirmRemove(false)}>
+        <Modal
+          title="Remover a chave da API?"
+          busy={busy}
+          attention
+          onClose={() => setConfirmRemove(false)}
+        >
           <p>A integração será desativada neste perfil. Suas tarefas serão mantidas.</p>
           {error && (
             <p role="alert" className="setting-feedback error">
@@ -229,7 +234,7 @@ export function AISettings({
             </Button>
             <Button
               variant="destructive"
-              data-sound="confirm"
+              data-sound="delete"
               disabled={busy}
               onClick={() =>
                 void run(async () => {

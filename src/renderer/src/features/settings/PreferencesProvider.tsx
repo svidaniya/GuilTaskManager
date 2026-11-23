@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/preferences'
 import { readablePriorityColor } from '../../../../shared/preferenceColors'
 import { readTaskOrganization } from '../tasks/organizeTasks'
+import { setUiSoundsEnabledAndVolume } from '../../components/uiSounds'
 
 import { PreferencesContext } from './preferencesContext'
 
@@ -47,7 +48,20 @@ export function PreferencesProvider({
             ? validated
             : { ...validated, taskOrganization: readTaskOrganization() }
         }
+        if (next.workspaceMusicCustomUrl?.startsWith('file:')) {
+          const legacyMusicName = next.workspaceMusicCustomName
+          const migratedMusic = await window.api.app.resolveLegacyWorkspaceMusic(
+            next.workspaceMusicCustomUrl
+          )
+          next = {
+            ...next,
+            workspaceMusicCustomUrl: migratedMusic?.url ?? null,
+            workspaceMusicCustomName: migratedMusic ? legacyMusicName : null
+          }
+          await window.api.storage.set(PREFERENCES_KEY, next)
+        }
         if (!cancelled) {
+          setUiSoundsEnabledAndVolume(next.uiSoundsEnabled, next.uiSoundsVolume)
           setPreferences(next)
           setLoaded(true)
           setError('')

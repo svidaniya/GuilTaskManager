@@ -91,6 +91,7 @@ function ReminderGroup({
                   className="settings-icon-button"
                   type="button"
                   iconOnly
+                  data-sound="delete"
                   aria-label={`Remover lembrete personalizado de ${formatReminder(option.minutes)}`}
                   title="Remover lembrete"
                   onClick={() =>

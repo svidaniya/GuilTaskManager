@@ -1,19 +1,22 @@
 import { useEffect, useId, useRef } from 'react'
 import { X } from 'lucide-react'
 import { Button } from './ui'
+import { playUiSound } from './uiSounds'
 
 export function Modal({
   title,
   children,
   onClose,
   busy = false,
-  descriptionId
+  descriptionId,
+  attention = false
 }: {
   title: string
   children: React.ReactNode
   onClose: () => void
   busy?: boolean
   descriptionId?: string
+  attention?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -22,6 +25,9 @@ export function Modal({
     ref.current?.focus()
     return () => previous?.focus()
   }, [])
+  useEffect(() => {
+    if (attention) playUiSound('attention')
+  }, [attention])
   return (
     <div
       className="profile-modal-backdrop"
@@ -32,6 +38,7 @@ export function Modal({
       <div
         ref={ref}
         className="profile-modal"
+        data-attention={attention ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

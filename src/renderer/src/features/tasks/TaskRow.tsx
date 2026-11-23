@@ -150,6 +150,8 @@ export function TaskRow({
             <button
               className="task-icon-action"
               type="button"
+              role={isCompleted ? 'checkbox' : undefined}
+              aria-checked={isCompleted ? true : undefined}
               aria-label={`Reabrir ${task.title}`}
               title="Reabrir tarefa"
               onClick={() => void onUpdate(() => window.api.tasks.reopen(task.id))}
@@ -161,6 +163,8 @@ export function TaskRow({
               <button
                 className="task-icon-action complete-action"
                 type="button"
+                role="checkbox"
+                aria-checked={false}
                 aria-label={`Concluir ${task.title}`}
                 title="Concluir tarefa"
                 onClick={() => void onUpdate(() => window.api.tasks.complete(task.id))}

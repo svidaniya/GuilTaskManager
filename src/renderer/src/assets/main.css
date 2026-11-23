@@ -355,6 +355,29 @@ button:focus-visible {
   color: var(--foreground);
   background: var(--surface);
 }
+.music-toggle {
+  position: relative;
+  transition: color 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+.music-toggle[aria-pressed='true'] {
+  border-color: var(--primary-border);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.music-toggle[aria-pressed='false'] {
+  border-color: var(--border);
+  color: var(--subtle);
+  background: var(--surface);
+}
+.music-toggle[aria-pressed='false']::after {
+  position: absolute;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--danger);
+  content: '';
+  transform: rotate(-45deg);
+}
 .topbar-avatar {
   width: 25px;
   height: 25px;
@@ -4891,6 +4914,93 @@ button:focus-visible {
 .preference-row .setting-description {
   margin-top: var(--space-1);
 }
+.audio-settings-block {
+  display: grid;
+  gap: var(--space-3);
+}
+.audio-settings-block + .audio-settings-block {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-soft);
+}
+.audio-settings-block > .ui-switch {
+  width: 100%;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0;
+  text-align: left;
+}
+.audio-settings-block .ui-switch-track {
+  flex-shrink: 0;
+}
+.audio-settings-block .preference-label,
+.audio-track-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+.audio-settings-block > .ui-switch .setting-description {
+  display: block;
+  margin-top: var(--space-1);
+}
+.audio-volume-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted);
+}
+.audio-volume-row[data-disabled='true'],
+.audio-track:disabled {
+  opacity: 0.55;
+}
+.audio-volume-row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.audio-volume-row input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.audio-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+.audio-track-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--control-radius);
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.audio-track-details {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.audio-track-name {
+  overflow-wrap: anywhere;
+}
+.audio-track-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.audio-track-actions .ui-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .task-reminder-group {
   display: grid;
   gap: var(--space-2);
@@ -5036,6 +5146,33 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   background: var(--background);
+}
+
+html::after {
+  position: fixed;
+  z-index: 20000;
+  inset: 0;
+  background: var(--background);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease;
+}
+
+html[data-screen-transition='cover']::after {
+  opacity: 1;
+  transition-duration: 600ms;
+}
+
+html[data-screen-transition='reveal']::after {
+  opacity: 0;
+  transition-duration: 900ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::after {
+    transition-duration: 1ms !important;
+  }
 }
 .profile-brand {
   display: flex;
