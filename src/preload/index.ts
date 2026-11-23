@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Profile, BackupPreview } from '../shared/profile'
 import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
+import type { WorkspaceBackgroundImage } from '../shared/preferences'
 import type {
   CreateTaskInput,
   Task,
@@ -64,6 +65,13 @@ const api = {
   },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
   app: {
+    importWorkspaceBackgroundImage: (
+      dataUrl: string,
+      name: string
+    ): Promise<WorkspaceBackgroundImage> =>
+      invokeStorage('app:workspace-background:import', dataUrl, name),
+    deleteWorkspaceBackgroundImage: (url: string): Promise<boolean> =>
+      invokeStorage('app:workspace-background:delete', url),
     importWorkspaceMusic: (): Promise<{ url: string; name: string } | null> =>
       invokeStorage('app:workspace-music:import'),
     resolveLegacyWorkspaceMusic: (url: string): Promise<{ url: string; name: string } | null> =>

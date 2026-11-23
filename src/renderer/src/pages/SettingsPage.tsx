@@ -11,6 +11,7 @@ import { StatusSettings } from '../features/settings/StatusSettings'
 import { TagSettings } from '../features/settings/TagSettings'
 import { TaskReminderSettings } from '../features/settings/TaskReminderSettings'
 import { AudioSettings } from '../features/settings/AudioSettings'
+import { WorkspaceBackgroundSettings } from '../features/settings/WorkspaceBackgroundSettings'
 
 export function SettingsPage({
   focusAI = false,
@@ -114,6 +115,7 @@ export function SettingsPage({
               onSelect={(theme) => update({ theme })}
             />
           </div>
+          <WorkspaceBackgroundSettings />
         </ContentSection>
         <ContentSection title="Exibição" className="settings-content-section">
           <div className="preference-row">

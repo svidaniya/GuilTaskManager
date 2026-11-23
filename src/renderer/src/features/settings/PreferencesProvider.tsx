@@ -4,11 +4,13 @@ import {
   PREFERENCES_KEY,
   PRIORITIES,
   validatePreferences,
-  type Preferences
+  type Preferences,
+  type WorkspaceBackgroundImage
 } from '../../../../shared/preferences'
 import { readablePriorityColor } from '../../../../shared/preferenceColors'
 import { readTaskOrganization } from '../tasks/organizeTasks'
 import { setUiSoundsEnabledAndVolume } from '../../components/uiSounds'
+import { prepareBackgroundImage } from './prepareBackgroundImage'
 
 import { PreferencesContext } from './preferencesContext'
 
@@ -48,6 +50,7 @@ export function PreferencesProvider({
             ? validated
             : { ...validated, taskOrganization: readTaskOrganization() }
         }
+        let preferencesNeedMigration = false
         if (next.workspaceMusicCustomUrl?.startsWith('file:')) {
           const legacyMusicName = next.workspaceMusicCustomName
           const migratedMusic = await window.api.app.resolveLegacyWorkspaceMusic(
@@ -58,6 +61,36 @@ export function PreferencesProvider({
             workspaceMusicCustomUrl: migratedMusic?.url ?? null,
             workspaceMusicCustomName: migratedMusic ? legacyMusicName : null
           }
+          preferencesNeedMigration = true
+        }
+        const migratedBackgroundImages: WorkspaceBackgroundImage[] = []
+        for (const image of next.workspaceBackgroundImages) {
+          if (!image.source.startsWith('data:image/')) {
+            migratedBackgroundImages.push(image)
+            continue
+          }
+          try {
+            const [header, payload] = image.source.split(',', 2)
+            const mimeType = /^data:(image\/(?:png|jpeg|webp));base64$/i.exec(header)?.[1]
+            if (!mimeType || !payload) throw new Error('Invalid stored image')
+            const binary = atob(payload)
+            const bytes = new Uint8Array(binary.length)
+            for (let index = 0; index < binary.length; index++)
+              bytes[index] = binary.charCodeAt(index)
+            const prepared = await prepareBackgroundImage(new Blob([bytes], { type: mimeType }))
+            migratedBackgroundImages.push(
+              await window.api.app.importWorkspaceBackgroundImage(
+                prepared.dataUrl,
+                image.name
+              )
+            )
+            preferencesNeedMigration = true
+          } catch {
+            migratedBackgroundImages.push(image)
+          }
+        }
+        if (preferencesNeedMigration) {
+          next = { ...next, workspaceBackgroundImages: migratedBackgroundImages }
           await window.api.storage.set(PREFERENCES_KEY, next)
         }
         if (!cancelled) {

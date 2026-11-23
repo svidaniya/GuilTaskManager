@@ -2,6 +2,11 @@ import type { TaskPriority } from './task'
 
 export const PREFERENCES_KEY = 'app.preferences'
 export const UI_SOUND_VOLUME_PREVIEW_SOUND = 'hover' as const
+export const MAX_WORKSPACE_BACKGROUND_BLUR = 20
+export const MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB = 20
+export const MAX_WORKSPACE_BACKGROUND_DIMENSION = 2560
+const MAX_WORKSPACE_BACKGROUND_IMAGE_DATA_LENGTH =
+  Math.ceil((MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024 * 4) / 3) + 64
 export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
 export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
 export type TaskSortField =
@@ -28,6 +33,12 @@ export interface TaskReminderPreferences {
   due: TaskReminderOption[]
 }
 
+export interface WorkspaceBackgroundImage {
+  source: string
+  name: string
+  sizeBytes: number
+}
+
 const DEFAULT_REMINDER_MINUTES = [5, 30, 60, 300]
 
 export const DEFAULT_TASK_REMINDERS: TaskReminderPreferences = {
@@ -45,6 +56,10 @@ export interface Preferences {
   workspaceMusicVolume: number
   workspaceMusicCustomUrl: string | null
   workspaceMusicCustomName: string | null
+  workspaceBackgroundImages: WorkspaceBackgroundImage[]
+  workspaceBackgroundImageIndex: number | null
+  workspaceBackgroundOpacity: number
+  workspaceBackgroundBlur: number
   humanDateLabels: boolean
   humanDateRange: number
   initialView: InitialView
@@ -63,6 +78,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
   workspaceMusicVolume: 5,
   workspaceMusicCustomUrl: null,
   workspaceMusicCustomName: null,
+  workspaceBackgroundImages: [],
+  workspaceBackgroundImageIndex: null,
+  workspaceBackgroundOpacity: 12,
+  workspaceBackgroundBlur: 0,
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
@@ -201,6 +220,82 @@ export function validatePreferences(value: unknown): Preferences {
     throw new Error('O nome da música personalizada é inválido.')
   if ((workspaceMusicCustomUrl === null) !== (workspaceMusicCustomName === null))
     throw new Error('Os dados da música personalizada estão incompletos.')
+  const isValidWorkspaceBackgroundSource = (source: unknown): source is string =>
+    typeof source === 'string' &&
+    ((source.length <= MAX_WORKSPACE_BACKGROUND_IMAGE_DATA_LENGTH &&
+      /^data:image\/(png|jpeg|webp);base64,[a-z\d+/]+=*$/i.test(source)) ||
+      /^guil-background:\/\/workspace\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(source))
+  const legacyBackgroundSource = value.workspaceBackgroundImage ?? null
+  const legacyBackgroundName = value.workspaceBackgroundImageName ?? 'Imagem personalizada'
+  const rawBackgroundImages =
+    value.workspaceBackgroundImages === undefined
+      ? legacyBackgroundSource === null
+        ? []
+        : [{ source: legacyBackgroundSource, name: legacyBackgroundName }]
+      : value.workspaceBackgroundImages
+  if (!Array.isArray(rawBackgroundImages))
+    throw new Error('A lista de imagens de fundo é inválida.')
+  const workspaceBackgroundImages = rawBackgroundImages.map((image) => {
+    if (
+      !isRecord(image) ||
+      !isValidWorkspaceBackgroundSource(image.source) ||
+      typeof image.name !== 'string' ||
+      !image.name.trim() ||
+      image.name.length > 255 ||
+      (image.sizeBytes !== undefined &&
+        (typeof image.sizeBytes !== 'number' ||
+          !Number.isSafeInteger(image.sizeBytes) ||
+          image.sizeBytes < 0 ||
+          image.sizeBytes > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024))
+    )
+      throw new Error('Uma imagem da lista de fundos é inválida.')
+    const sizeBytes =
+      image.sizeBytes ??
+      (image.source.startsWith('data:image/')
+        ? (() => {
+            const base64 = image.source.slice(image.source.indexOf(',') + 1)
+            const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
+            return Math.max(0, Math.floor((base64.length * 3) / 4) - padding)
+          })()
+        : 0)
+    return { source: image.source, name: image.name.trim(), sizeBytes }
+  })
+  const workspaceBackgroundImageIndex =
+    value.workspaceBackgroundImageIndex === undefined
+      ? legacyBackgroundSource === null
+        ? null
+        : 0
+      : value.workspaceBackgroundImageIndex
+  if (
+    workspaceBackgroundImageIndex !== null &&
+    (typeof workspaceBackgroundImageIndex !== 'number' ||
+      !Number.isInteger(workspaceBackgroundImageIndex) ||
+      workspaceBackgroundImageIndex < 0 ||
+      workspaceBackgroundImageIndex >= workspaceBackgroundImages.length)
+  )
+    throw new Error('A imagem de fundo selecionada é inválida.')
+  const workspaceBackgroundOpacity =
+    value.workspaceBackgroundOpacity === undefined
+      ? DEFAULT_PREFERENCES.workspaceBackgroundOpacity
+      : value.workspaceBackgroundOpacity
+  if (
+    typeof workspaceBackgroundOpacity !== 'number' ||
+    !Number.isInteger(workspaceBackgroundOpacity) ||
+    workspaceBackgroundOpacity < 0 ||
+    workspaceBackgroundOpacity > 100
+  )
+    throw new Error('A opacidade da imagem de fundo deve estar entre 0 e 100.')
+  const workspaceBackgroundBlur =
+    value.workspaceBackgroundBlur === undefined
+      ? DEFAULT_PREFERENCES.workspaceBackgroundBlur
+      : value.workspaceBackgroundBlur
+  if (
+    typeof workspaceBackgroundBlur !== 'number' ||
+    !Number.isInteger(workspaceBackgroundBlur) ||
+    workspaceBackgroundBlur < 0 ||
+    workspaceBackgroundBlur > MAX_WORKSPACE_BACKGROUND_BLUR
+  )
+    throw new Error(`O desfoque da imagem de fundo deve estar entre 0 e ${MAX_WORKSPACE_BACKGROUND_BLUR} px.`)
   const humanDateLabels =
     value.humanDateLabels === undefined
       ? DEFAULT_PREFERENCES.humanDateLabels
@@ -250,6 +345,10 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceMusicVolume,
     workspaceMusicCustomUrl,
     workspaceMusicCustomName,
+    workspaceBackgroundImages,
+    workspaceBackgroundImageIndex,
+    workspaceBackgroundOpacity,
+    workspaceBackgroundBlur,
     humanDateLabels,
     humanDateRange,
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,

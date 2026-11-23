@@ -1,0 +1,394 @@
+import { useEffect, useRef, useState } from 'react'
+import { Image, RotateCcw, Trash2, Upload } from 'lucide-react'
+import {
+  DEFAULT_PREFERENCES,
+  MAX_WORKSPACE_BACKGROUND_BLUR,
+  MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB
+} from '../../../../shared/preferences'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Button } from '../../components/ui'
+import { usePreferences } from './preferencesContext'
+import { prepareBackgroundImage } from './prepareBackgroundImage'
+
+const defaultOpacity = DEFAULT_PREFERENCES.workspaceBackgroundOpacity
+const effects = {
+  opacity: { preference: 'workspaceBackgroundOpacity', label: 'Opacidade', unit: '%', max: 100 },
+  blur: {
+    preference: 'workspaceBackgroundBlur',
+    label: 'Desfoque',
+    unit: 'px',
+    max: MAX_WORKSPACE_BACKGROUND_BLUR
+  }
+} as const
+type BackgroundEffect = keyof typeof effects
+const effectNames = Object.keys(effects) as BackgroundEffect[]
+const blurPreviewIntervalMs = 32
+const imageTypes = ['image/png', 'image/jpeg', 'image/webp']
+const fileSizeFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+
+function formatImageSize(bytes: number): string {
+  return bytes >= 1024 ** 2
+    ? `${fileSizeFormat.format(bytes / 1024 ** 2)} MB`
+    : `${fileSizeFormat.format(bytes / 1024)} KB`
+}
+
+export function WorkspaceBackgroundSettings(): React.JSX.Element {
+  const { preferences, save } = usePreferences()
+  const selectedImageIndex = preferences.workspaceBackgroundImageIndex
+  const selectedImage =
+    selectedImageIndex === null ? null : preferences.workspaceBackgroundImages[selectedImageIndex]
+  const source = selectedImage?.source ?? null
+  const name = selectedImage?.name ?? null
+  const fileInput = useRef<HTMLInputElement>(null)
+  const latestPreferences = useRef(preferences)
+  latestPreferences.current = preferences
+  const [importing, setImporting] = useState(false)
+  const [confirmRemoval, setConfirmRemoval] = useState<number | null>(null)
+  const [error, setError] = useState('')
+  const [dimensions, setDimensions] = useState<{ source: string; label: string } | null>(null)
+  const [opacity, setOpacity] = useState(preferences.workspaceBackgroundOpacity)
+  const [blur, setBlur] = useState(preferences.workspaceBackgroundBlur)
+  const workspace = useRef<HTMLElement | null>(null)
+  const pendingValues = useRef<Partial<Record<BackgroundEffect, number>>>({})
+  const blurPreviewTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => {
+    const shell = fileInput.current?.closest<HTMLElement>('.app-shell') ?? null
+    workspace.current = shell
+    return () => {
+      window.clearTimeout(blurPreviewTimer.current)
+      blurPreviewTimer.current = undefined
+      for (const effect of effectNames) {
+        shell?.style.removeProperty(`--workspace-background-${effect}-preview`)
+      }
+      workspace.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (pendingValues.current.opacity === undefined) {
+      setOpacity(preferences.workspaceBackgroundOpacity)
+      workspace.current?.style.removeProperty('--workspace-background-opacity-preview')
+    }
+  }, [preferences.workspaceBackgroundOpacity])
+
+  useEffect(() => {
+    if (pendingValues.current.blur === undefined) {
+      setBlur(preferences.workspaceBackgroundBlur)
+      workspace.current?.style.removeProperty('--workspace-background-blur-preview')
+    }
+  }, [preferences.workspaceBackgroundBlur])
+
+  function applyPreview(effect: BackgroundEffect, value: number): void {
+    workspace.current?.style.setProperty(
+      `--workspace-background-${effect}-preview`,
+      `${value}${effects[effect].unit}`
+    )
+  }
+
+  function previewEffect(effect: BackgroundEffect, value: number): void {
+    pendingValues.current[effect] = value
+    if (effect === 'opacity') {
+      setOpacity(value)
+      applyPreview(effect, value)
+      return
+    }
+
+    setBlur(value)
+    if (blurPreviewTimer.current !== undefined) return
+    blurPreviewTimer.current = window.setTimeout(() => {
+      blurPreviewTimer.current = undefined
+      const latest = pendingValues.current.blur
+      if (latest !== undefined) applyPreview('blur', latest)
+    }, blurPreviewIntervalMs)
+  }
+
+  async function commitEffect(effect: BackgroundEffect): Promise<void> {
+    const value = pendingValues.current[effect]
+    if (value === undefined) return
+    delete pendingValues.current[effect]
+
+    if (effect === 'blur') {
+      window.clearTimeout(blurPreviewTimer.current)
+      blurPreviewTimer.current = undefined
+    }
+    applyPreview(effect, value)
+
+    const preference = effects[effect].preference
+    const current = latestPreferences.current
+    if (value === current[preference]) {
+      workspace.current?.style.removeProperty(`--workspace-background-${effect}-preview`)
+      return
+    }
+    if (!(await save({ ...current, [preference]: value })) && workspace.current) {
+      const savedValue = latestPreferences.current[preference]
+      if (effect === 'opacity') setOpacity(savedValue)
+      else setBlur(savedValue)
+      workspace.current.style.removeProperty(`--workspace-background-${effect}-preview`)
+    }
+  }
+
+  async function importImage(file: File): Promise<void> {
+    setError('')
+    if (!imageTypes.includes(file.type)) {
+      setError('Escolha uma imagem PNG, JPG ou WebP.')
+      return
+    }
+    if (file.size > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024) {
+      setError(`A imagem deve ter no máximo ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB.`)
+      return
+    }
+
+    setImporting(true)
+    let importedSource: string | null = null
+    try {
+      const prepared = await prepareBackgroundImage(file)
+      const image = await window.api.app.importWorkspaceBackgroundImage(
+        prepared.dataUrl,
+        file.name
+      )
+      importedSource = image.source
+      const current = latestPreferences.current
+      const existingIndex = current.workspaceBackgroundImages.findIndex(
+        ({ source }) => source === image.source
+      )
+      const nextImages =
+        existingIndex >= 0
+          ? current.workspaceBackgroundImages
+          : [...current.workspaceBackgroundImages, image]
+      const nextIndex = existingIndex >= 0 ? existingIndex : nextImages.length - 1
+      if (
+        !(await save({
+          ...current,
+          workspaceBackgroundImages: nextImages,
+          workspaceBackgroundImageIndex: nextIndex
+        }))
+      )
+        throw new Error('Não foi possível salvar essa imagem nas preferências.')
+      importedSource = null
+    } catch (cause) {
+      if (importedSource) {
+        await window.api.app.deleteWorkspaceBackgroundImage(importedSource).catch(() => false)
+      }
+      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar essa imagem.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  return (
+    <div className="theme-background-setting" role="group" aria-label="Imagem de fundo">
+      <div className="theme-background-heading">
+        <div>
+          <span className="preference-label">Imagem de fundo</span>
+          <p className="setting-description">
+            A imagem aparece suavizada atrás do workspace para manter o texto legível.
+          </p>
+        </div>
+        {source && opacity !== defaultOpacity && (
+          <Button
+            variant="ghost"
+            type="button"
+            iconOnly
+            aria-label="Restaurar opacidade padrão"
+            title="Restaurar opacidade padrão"
+            onClick={() => {
+              previewEffect('opacity', defaultOpacity)
+              void commitEffect('opacity')
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+
+      <div className="theme-background-body">
+        <div className="theme-background-preview" aria-hidden="true">
+          {source ? (
+            <>
+              <img
+                src={source}
+                alt=""
+                decoding="async"
+                onLoad={({ currentTarget }) => {
+                  setDimensions({
+                    source,
+                    label: `${currentTarget.naturalWidth} × ${currentTarget.naturalHeight}`
+                  })
+                }}
+              />
+              <div className="theme-background-preview-layout">
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
+            </>
+          ) : (
+            <Image size={24} />
+          )}
+        </div>
+
+        <div className="theme-background-details">
+          <div>
+            <div className="theme-background-name" title={name ?? undefined}>
+              {source ? (name ?? 'Imagem personalizada') : 'Nenhuma imagem selecionada'}
+            </div>
+            <p className="setting-description">
+              {source
+                ? [
+                    dimensions?.source === source ? dimensions.label : null,
+                    formatImageSize(selectedImage?.sizeBytes ?? 0)
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : `PNG, JPG ou WebP · até ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB`}
+            </p>
+          </div>
+          <div className="theme-background-actions">
+            <input
+              ref={fileInput}
+              type="file"
+              accept={imageTypes.join(',')}
+              hidden
+              onChange={({ currentTarget }) => {
+                const file = currentTarget.files?.[0]
+                currentTarget.value = ''
+                if (file) void importImage(file)
+              }}
+            />
+            <Button
+              variant="outline"
+              type="button"
+              disabled={importing}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload size={14} aria-hidden="true" />
+              {importing ? 'Importando…' : 'Importar imagem'}
+            </Button>
+          </div>
+          {source && (
+            <div className="theme-background-sliders">
+              {effectNames.map((effect) => {
+                const { label, unit, max } = effects[effect]
+                const value = effect === 'opacity' ? opacity : blur
+                const valueLabel = unit === '%' ? `${value}%` : `${value} px`
+                const commit = (): void => {
+                  void commitEffect(effect)
+                }
+                return (
+                  <label className="theme-background-slider" key={effect}>
+                    <span>{label}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={max}
+                      value={value}
+                      aria-label={`${label} da imagem de fundo`}
+                      aria-valuetext={valueLabel}
+                      onChange={({ currentTarget }) =>
+                        previewEffect(effect, currentTarget.valueAsNumber)
+                      }
+                      onPointerUp={commit}
+                      onPointerCancel={commit}
+                      onKeyUp={commit}
+                      onBlur={commit}
+                    />
+                    <output>{valueLabel}</output>
+                  </label>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="theme-background-gallery" role="group" aria-label="Fundos salvos">
+        <button
+          className={`theme-background-choice${selectedImageIndex === null ? ' selected' : ''}`}
+          type="button"
+          aria-pressed={selectedImageIndex === null}
+          onClick={() => {
+            setError('')
+            void save({ ...latestPreferences.current, workspaceBackgroundImageIndex: null })
+          }}
+        >
+          <span className="theme-background-choice-preview solid" />
+          <span className="theme-background-choice-name">Sem imagem</span>
+        </button>
+        {preferences.workspaceBackgroundImages.map((image, index) => (
+          <div className="theme-background-choice-wrap" key={`${image.name}-${index}`}>
+            <button
+              className={`theme-background-choice${selectedImageIndex === index ? ' selected' : ''}`}
+              type="button"
+              aria-pressed={selectedImageIndex === index}
+              aria-label={`Usar imagem ${image.name}`}
+              title={image.name}
+              onClick={() => {
+                setError('')
+                void save({
+                  ...latestPreferences.current,
+                  workspaceBackgroundImageIndex: index
+                })
+              }}
+            >
+              <img
+                className="theme-background-choice-preview"
+                src={image.source}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+              <span className="theme-background-choice-name">{image.name}</span>
+            </button>
+            <Button
+              className="theme-background-choice-remove"
+              variant="destructive"
+              type="button"
+              iconOnly
+              aria-label={`Remover imagem ${image.name}`}
+              title="Remover imagem"
+              onClick={() => setConfirmRemoval(index)}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+            </Button>
+          </div>
+        ))}
+      </div>
+      {error && <p className="setting-feedback error" role="alert">{error}</p>}
+      {confirmRemoval !== null && (
+        <ConfirmationDialog
+          title="Remover imagem salva?"
+          message="A imagem será excluída da lista de fundos salvos."
+          confirmLabel="Remover imagem"
+          onCancel={() => setConfirmRemoval(null)}
+          onConfirm={() => {
+            const current = latestPreferences.current
+            const removedImage = current.workspaceBackgroundImages[confirmRemoval]
+            const nextImages = current.workspaceBackgroundImages.filter(
+              (_, index) => index !== confirmRemoval
+            )
+            const activeIndex = current.workspaceBackgroundImageIndex
+            const nextIndex =
+              activeIndex === confirmRemoval
+                ? null
+                : activeIndex !== null && activeIndex > confirmRemoval
+                  ? activeIndex - 1
+                  : activeIndex
+            setConfirmRemoval(null)
+            setError('')
+            void (async () => {
+              const saved = await save({
+                ...current,
+                workspaceBackgroundImages: nextImages,
+                workspaceBackgroundImageIndex: nextIndex
+              })
+              if (saved && removedImage?.source.startsWith('guil-background:')) {
+                await window.api.app.deleteWorkspaceBackgroundImage(removedImage.source)
+              }
+            })()
+          }}
+        />
+      )}
+    </div>
+  )
+}

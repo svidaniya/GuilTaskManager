@@ -114,7 +114,7 @@ export function TaskRow({
             {task.subtaskProgress.total > 0 && (
               <span
                 className="task-subtask-summary"
-                aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluÃ­das`}
+                aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluídas`}
               >
                 {task.subtaskProgress.completed}/{task.subtaskProgress.total} subtarefas
               </span>

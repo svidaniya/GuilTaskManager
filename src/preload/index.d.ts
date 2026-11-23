@@ -18,6 +18,7 @@ import type { TaskRoutine } from '../shared/task'
 
 import type { Profile, BackupPreview } from '../shared/profile'
 import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
+import type { WorkspaceBackgroundImage } from '../shared/preferences'
 export {}
 
 declare global {
@@ -50,6 +51,11 @@ declare global {
       }
       getAppVersion: () => Promise<string>
       app: {
+        importWorkspaceBackgroundImage: (
+          dataUrl: string,
+          name: string
+        ) => Promise<WorkspaceBackgroundImage>
+        deleteWorkspaceBackgroundImage: (url: string) => Promise<boolean>
         importWorkspaceMusic: () => Promise<{ url: string; name: string } | null>
         resolveLegacyWorkspaceMusic: (url: string) => Promise<{ url: string; name: string } | null>
         getStartOnLogin: () => Promise<{ enabled: boolean; canChange: boolean }>

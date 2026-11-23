@@ -12,7 +12,7 @@ import {
   type OpenDialogOptions
 } from 'electron'
 import AutoLaunch from 'auto-launch'
-import { copyFile, mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile, stat, unlink } from 'node:fs/promises'
 import {
   listProfiles,
   saveProfile,
@@ -39,6 +39,7 @@ import {
 } from './ai'
 import { basename, extname, join, resolve, sep } from 'path'
 import { randomUUID } from 'node:crypto'
+import { MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB } from '../shared/preferences'
 import { fileURLToPath } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import type {
@@ -92,6 +93,10 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: 'guil-music',
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+  },
+  {
+    scheme: 'guil-background',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
   }
 ])
 
@@ -495,6 +500,34 @@ app.whenReady().then(() => {
     }
   })
 
+  protocol.handle('guil-background', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (
+        url.hostname !== 'workspace' ||
+        basename(filename) !== filename ||
+        !/^[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(filename)
+      )
+        return new Response('Not found', { status: 404 })
+
+      const filePath = join(app.getPath('userData'), 'data', 'workspace-backgrounds', filename)
+      const data = await readFile(filePath)
+      const extension = extname(filename).slice(1).toLowerCase()
+      const contentType =
+        extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg'
+      return new Response(new Uint8Array(data), {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Content-Type': contentType
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+
   // Development notifications use Electron's executable identity on Windows.
   electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
   session.defaultSession.setPermissionRequestHandler(
@@ -539,8 +572,8 @@ app.whenReady().then(() => {
   )
   ipcMain.handle('profiles:delete-all-tasks', (_event, id: unknown) =>
     handleStorageOperation(() => {
-      if (app.isPackaged) throw new Error('Esta aÃ§Ã£o sÃ³ estÃ¡ disponÃ­vel em desenvolvimento.')
-      if (typeof id !== 'string') throw new Error('Perfil invÃ¡lido.')
+      if (app.isPackaged) throw new Error('Esta ação só está disponível em desenvolvimento.')
+      if (typeof id !== 'string') throw new Error('Perfil inválido.')
       return deleteAllProfileTasks(id)
     }, false)
   )
@@ -671,6 +704,89 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('app:get-version', () => app.getVersion())
+  ipcMain.handle(
+    'app:workspace-background:import',
+    async (_event, dataUrl: unknown, imageName: unknown) => {
+      try {
+        if (
+          typeof dataUrl !== 'string' ||
+          typeof imageName !== 'string'
+        )
+          throw new Error('Os dados da imagem são inválidos.')
+        const match =
+          /^data:(image\/(?:png|jpeg|webp));base64,([a-z\d+/]+=*)$/i.exec(dataUrl)
+        if (!match) throw new Error('Formato de imagem não suportado.')
+        const mimeType = match[1].toLowerCase()
+        const base64 = match[2]
+        const extension =
+          mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg'
+        const buffer = Buffer.from(base64, 'base64')
+        if (buffer.byteLength > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024)
+          throw new Error(
+            `A imagem deve ter no máximo ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB.`
+          )
+        const name = basename(imageName.trim()).slice(0, 255)
+        if (!name) throw new Error('O nome da imagem é inválido.')
+
+        const isPng =
+          mimeType === 'image/png' &&
+          buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        const isJpeg =
+          mimeType === 'image/jpeg' &&
+          buffer[0] === 0xff &&
+          buffer[1] === 0xd8 &&
+          buffer[2] === 0xff
+        const isWebp =
+          mimeType === 'image/webp' &&
+          buffer.toString('ascii', 0, 4) === 'RIFF' &&
+          buffer.toString('ascii', 8, 12) === 'WEBP'
+        if (!isPng && !isJpeg && !isWebp)
+          throw new Error('O conteúdo do arquivo não corresponde ao formato da imagem.')
+
+        const directory = join(app.getPath('userData'), 'data', 'workspace-backgrounds')
+        await mkdir(directory, { recursive: true })
+        const filename = `${randomUUID()}.${extension}`
+        await writeFile(join(directory, filename), buffer)
+        return {
+          ok: true,
+          value: {
+            source: `guil-background://workspace/${filename}`,
+            name,
+            sizeBytes: buffer.byteLength
+          }
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : 'Não foi possível importar a imagem.'
+        }
+      }
+    }
+  )
+  ipcMain.handle('app:workspace-background:delete', async (_event, imageUrl: unknown) => {
+    try {
+      if (typeof imageUrl !== 'string') throw new Error('O endereço da imagem é inválido.')
+      const url = new URL(imageUrl)
+      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (
+        url.protocol !== 'guil-background:' ||
+        url.hostname !== 'workspace' ||
+        basename(filename) !== filename ||
+        !/^[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(filename)
+      )
+        throw new Error('O endereço da imagem é inválido.')
+      const filePath = join(app.getPath('userData'), 'data', 'workspace-backgrounds', filename)
+      await unlink(filePath)
+      return { ok: true, value: true }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
+        return { ok: true, value: false }
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível excluir a imagem.'
+      }
+    }
+  })
   ipcMain.handle('app:workspace-music:import', async () => {
     try {
       const options: OpenDialogOptions = {

@@ -113,9 +113,22 @@ function AppContent({
   }
 
   const currentSection = sections.find((item) => item.id === section)!
+  const backgroundImage =
+    preferences.workspaceBackgroundImageIndex === null
+      ? null
+      : preferences.workspaceBackgroundImages[preferences.workspaceBackgroundImageIndex]?.source ?? null
+  const workspaceStyle = {
+    '--workspace-background-opacity': `${preferences.workspaceBackgroundOpacity}%`,
+    '--workspace-background-blur': `${preferences.workspaceBackgroundBlur}px`
+  } as React.CSSProperties
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={workspaceStyle}>
+      {backgroundImage && (
+        <div className="workspace-background" aria-hidden="true">
+          <img src={backgroundImage} alt="" decoding="async" />
+        </div>
+      )}
       <TaskReminderMonitor />
       <WorkspaceBackgroundMusic
         enabled={preferences.workspaceMusicEnabled && !switchProfilePending}

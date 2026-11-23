@@ -276,7 +276,7 @@ export function TaskTemplatesDialog({
       await refresh()
     } catch (cause) {
       setExitingTemplateIds(new Set())
-      setError(cause instanceof Error ? cause.message : 'NÃ£o foi possÃ­vel excluir os modelos.')
+      setError(cause instanceof Error ? cause.message : 'Não foi possível excluir os modelos.')
       await refresh()
     } finally {
       setBusy(false)

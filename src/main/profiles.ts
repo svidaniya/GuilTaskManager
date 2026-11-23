@@ -19,7 +19,7 @@ export function getProfileDatabasePath(id: string): string {
 }
 export function deleteAllProfileTasks(id: string): number {
   const profile = listProfiles().find((item) => item.id === id)
-  if (!profile) throw new Error('Perfil nÃ£o encontrado.')
+  if (!profile) throw new Error('Perfil não encontrado.')
   if (active) {
     if (active.id !== id) throw new Error('Saia do perfil ativo antes de limpar as tarefas.')
     return deleteAllTasks()
