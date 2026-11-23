@@ -169,6 +169,11 @@ function AppContent({
             title="Trocar perfil"
             onClick={() => {
               switchProfileHandledRef.current = false
+              if (!preferences.workspaceMusicEnabled) {
+                switchProfileHandledRef.current = true
+                onSwitchProfile()
+                return
+              }
               setSwitchProfilePending(true)
             }}
             disabled={saving}
