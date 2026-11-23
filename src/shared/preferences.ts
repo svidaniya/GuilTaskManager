@@ -1,5 +1,12 @@
 import type { TaskPriority } from './task'
 
+export interface WorkspaceMusicEffects {
+  lowpassEnabled: boolean
+  lowpass: number
+  reverbEnabled: boolean
+  reverb: number
+}
+
 export const PREFERENCES_KEY = 'app.preferences'
 export const UI_SOUND_VOLUME_PREVIEW_SOUND = 'hover' as const
 export const MAX_WORKSPACE_BACKGROUND_BLUR = 20
@@ -47,6 +54,7 @@ export const DEFAULT_TASK_REMINDERS: TaskReminderPreferences = {
 }
 
 export interface Preferences {
+  workspaceMusicEffects: WorkspaceMusicEffects
   theme: 'dark' | 'light'
   primaryColor: string | null
   customPrimaryColors: string[]
@@ -71,6 +79,7 @@ export interface Preferences {
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
+  workspaceMusicEffects: { lowpassEnabled: true, lowpass: 50, reverbEnabled: false, reverb: 0 },
   theme: 'dark',
   primaryColor: null,
   customPrimaryColors: [],
@@ -172,6 +181,27 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
 /** Strict validation at the persistence boundary; stable priority IDs never change. */
 export function validatePreferences(value: unknown): Preferences {
   if (!isRecord(value)) throw new Error('Preferências inválidas.')
+  const rawEffects = value.workspaceMusicEffects ?? DEFAULT_PREFERENCES.workspaceMusicEffects
+  if (
+    !isRecord(rawEffects) ||
+    typeof rawEffects.lowpassEnabled !== 'boolean' ||
+    typeof rawEffects.reverbEnabled !== 'boolean' ||
+    typeof rawEffects.lowpass !== 'number' ||
+    !Number.isInteger(rawEffects.lowpass) ||
+    rawEffects.lowpass < 0 ||
+    rawEffects.lowpass > 100 ||
+    typeof rawEffects.reverb !== 'number' ||
+    !Number.isInteger(rawEffects.reverb) ||
+    rawEffects.reverb < 0 ||
+    rawEffects.reverb > 100
+  )
+    throw new Error('Os efeitos da música são inválidos.')
+  const workspaceMusicEffects: WorkspaceMusicEffects = {
+    lowpassEnabled: rawEffects.lowpassEnabled,
+    lowpass: rawEffects.lowpass,
+    reverbEnabled: rawEffects.reverbEnabled,
+    reverb: rawEffects.reverb
+  }
   const rawColors = value.customPrimaryColors ?? []
   if (
     !Array.isArray(rawColors) ||
@@ -360,6 +390,7 @@ export function validatePreferences(value: unknown): Preferences {
   }
   return {
     theme: value.theme,
+    workspaceMusicEffects,
     primaryColor,
     customPrimaryColors,
     density: value.density,

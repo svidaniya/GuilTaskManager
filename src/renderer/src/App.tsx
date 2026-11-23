@@ -1,4 +1,6 @@
 import type { Profile } from '../../shared/profile'
+import type { WorkspaceMusicEffects } from '../../shared/preferences'
+import { createMusicEffects, MUSIC_EFFECTS_PREVIEW_EVENT } from './components/workspaceMusicEffects'
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -131,6 +133,7 @@ function AppContent({
       )}
       <TaskReminderMonitor />
       <WorkspaceBackgroundMusic
+        effects={preferences.workspaceMusicEffects}
         enabled={preferences.workspaceMusicEnabled && !switchProfilePending}
         volumePercent={preferences.workspaceMusicVolume}
         sourceUrl={preferences.workspaceMusicCustomUrl}
@@ -300,11 +303,13 @@ function AppContent({
 }
 
 function WorkspaceBackgroundMusic({
+  effects,
   enabled,
   volumePercent,
   sourceUrl,
   onFadeOutComplete
 }: {
+  effects: WorkspaceMusicEffects
   enabled: boolean
   volumePercent: number
   sourceUrl: string | null
@@ -317,24 +322,45 @@ function WorkspaceBackgroundMusic({
   const windowVisibleRef = useRef(false)
   const documentVisibleRef = useRef(document.visibilityState === 'visible')
   const syncPlaybackRef = useRef<() => void>(() => {})
+  const effectsRef = useRef(effects)
+  const updateEffectsRef = useRef<() => void>(() => {})
+  effectsRef.current = effects
   enabledRef.current = enabled
   volumePercentRef.current = volumePercent
   onFadeOutCompleteRef.current = onFadeOutComplete
 
   useEffect(() => {
-    const audio = new Audio(
-      sourceUrl ?? new URL('sounds/ui/WORKSPACE-BG.mp3', document.baseURI).toString()
-    )
-    audio.loop = true
+    const audio = new Audio()
+    audio.crossOrigin = 'anonymous'
+    audio.src = sourceUrl ?? new URL('sounds/ui/WORKSPACE-BG.mp3', document.baseURI).toString()
+    audio.loop = false
     audio.preload = 'auto'
     const fadeInDurationMs = 8000
     const fadeOutDurationMs = 1800
     audio.volume = 0
+    const musicEffects = createMusicEffects(audio)
+    audio.volume = 1
+    musicEffects.update(effectsRef.current)
+    updateEffectsRef.current = () => musicEffects.update(effectsRef.current)
+    const handleEffectsPreview = (event: Event): void => {
+      const preview = (event as CustomEvent<WorkspaceMusicEffects | null>).detail
+      musicEffects.update(preview ?? effectsRef.current)
+    }
+    window.addEventListener(MUSIC_EFFECTS_PREVIEW_EVENT, handleEffectsPreview)
 
     let animationFrame: number | null = null
     let fadeTarget: number | null = null
     let disposed = false
     let playRequestPending = false
+    let playbackVolume = 0
+
+    function applyVolume(): void {
+      const duration = audio.duration
+      const fadeWindow = Number.isFinite(duration) ? Math.min(1.8, duration / 4) : 0
+      const remaining = Math.max(0, duration - audio.currentTime)
+      const endGain = fadeWindow > 0 ? Math.min(1, remaining / fadeWindow) : 1
+      musicEffects.setVolume(Math.min(1, Math.max(0, playbackVolume * endGain * endGain)))
+    }
 
     function getTargetVolume(): number {
       const percent = previewVolumePercentRef.current ?? volumePercentRef.current
@@ -362,23 +388,25 @@ function WorkspaceBackgroundMusic({
       const updateVolume = (now: number): void => {
         if (disposed) {
           audio.pause()
-          audio.volume = 0
+          playbackVolume = 0
+          applyVolume()
           return
         }
         const progress = duration === 0 ? 1 : Math.min(1, (now - startedAt) / duration)
         if (target > startVolume) {
-          audio.volume = Math.min(
+          playbackVolume = Math.min(
             1,
             Math.max(0, startVolume + (target - startVolume) * progress * progress)
           )
         } else {
           const remaining = 1 - progress
-          audio.volume = Math.min(
+          playbackVolume = Math.min(
             1,
             Math.max(0, target + (startVolume - target) * remaining * remaining)
           )
         }
 
+        applyVolume()
         if (progress < 1) animationFrame = window.requestAnimationFrame(updateVolume)
         else {
           animationFrame = null
@@ -395,6 +423,7 @@ function WorkspaceBackgroundMusic({
     function syncPlayback(): void {
       const targetVolume = getTargetVolume()
       if (canPlayMusic() && targetVolume > 0) {
+        musicEffects.resume()
         if (playRequestPending) return
         if (audio.paused) {
           playRequestPending = true
@@ -403,21 +432,25 @@ function WorkspaceBackgroundMusic({
               playRequestPending = false
               if (disposed) {
                 audio.pause()
-                audio.volume = 0
+                playbackVolume = 0
+                applyVolume()
                 return
               }
               syncPlayback()
             },
             () => {
               playRequestPending = false
-              if (!disposed && audio.paused) audio.volume = 0
+              if (!disposed && audio.paused) {
+                playbackVolume = 0
+                applyVolume()
+              }
               // Autoplay can be blocked until the user interacts with the window.
             }
           )
         } else {
           if (fadeTarget !== null && fadeTarget !== targetVolume) cancelFade()
-          if (Math.abs(audio.volume - targetVolume) > 0.001 && fadeTarget !== targetVolume)
-            fadeTo(targetVolume, performance.now(), audio.volume)
+          if (Math.abs(playbackVolume - targetVolume) > 0.001 && fadeTarget !== targetVolume)
+            fadeTo(targetVolume, performance.now(), playbackVolume)
         }
         return
       }
@@ -426,8 +459,18 @@ function WorkspaceBackgroundMusic({
         onFadeOutCompleteRef.current()
         return
       }
-      fadeTo(0, performance.now(), audio.volume)
+      fadeTo(0, performance.now(), playbackVolume)
     }
+
+    const handleEnded = (): void => {
+      cancelFade()
+      playbackVolume = 0
+      audio.currentTime = 0
+      applyVolume()
+      if (!disposed) syncPlayback()
+    }
+    audio.addEventListener('ended', handleEnded)
+    const volumeTimer = window.setInterval(applyVolume, 40)
 
     syncPlaybackRef.current = syncPlayback
     let receivedVisibilityEvent = false
@@ -453,7 +496,8 @@ function WorkspaceBackgroundMusic({
         if (canPlayMusic()) {
           if (preview === 'listen') audio.currentTime = 0
           cancelFade()
-          audio.volume = getTargetVolume()
+          playbackVolume = getTargetVolume()
+          applyVolume()
         }
       }
       syncPlayback()
@@ -474,6 +518,11 @@ function WorkspaceBackgroundMusic({
 
     return () => {
       disposed = true
+      window.removeEventListener(MUSIC_EFFECTS_PREVIEW_EVENT, handleEffectsPreview)
+      updateEffectsRef.current = () => {}
+      musicEffects.dispose()
+      window.clearInterval(volumeTimer)
+      audio.removeEventListener('ended', handleEnded)
       document.removeEventListener('visibilitychange', handleDocumentVisibility)
       window.removeEventListener('pointerdown', syncPlayback)
       window.removeEventListener('keydown', syncPlayback)
@@ -485,6 +534,8 @@ function WorkspaceBackgroundMusic({
       syncPlaybackRef.current = () => {}
     }
   }, [sourceUrl])
+
+  useEffect(() => { updateEffectsRef.current() }, [effects])
 
   useEffect(() => {
     previewVolumePercentRef.current = null

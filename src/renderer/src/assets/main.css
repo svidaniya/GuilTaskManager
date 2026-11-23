@@ -1097,6 +1097,27 @@ button:focus-visible {
   color: var(--muted);
   font-size: 10px;
 }
+.music-effects-section {
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.music-effects-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.music-effects-toggle:hover { background: var(--surface-hover); }
+.music-effects-toggle svg { transition: transform 180ms ease; }
+.music-effects-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.music-effects-section > div { padding: 0 12px 12px; }
+
 .theme-options {
   display: grid;
   max-width: 390px;
@@ -5424,6 +5445,9 @@ button:focus-visible {
 .audio-volume-row output {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.audio-volume-row:has(.audio-volume-reset) {
+  grid-template-columns: auto minmax(0, 1fr) 4ch auto;
 }
 .audio-volume-row input {
   display: block;

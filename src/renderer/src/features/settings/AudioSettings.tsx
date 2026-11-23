@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Music2, Play, RotateCcw, Upload, Volume2 } from 'lucide-react'
+import { ChevronDown, Music2, Play, RotateCcw, Upload, Volume2 } from 'lucide-react'
 import { Button, ContentSection, Switch } from '../../components/ui'
 import {
   clearQueuedUiSounds,
@@ -8,7 +8,8 @@ import {
 } from '../../components/uiSounds'
 import { previewWorkspaceMusic } from '../../components/workspaceMusicPreview'
 import { usePreferences } from './preferencesContext'
-import { UI_SOUND_VOLUME_PREVIEW_SOUND } from '../../../../shared/preferences'
+import { DEFAULT_PREFERENCES, UI_SOUND_VOLUME_PREVIEW_SOUND } from '../../../../shared/preferences'
+import { previewMusicEffects } from '../../components/workspaceMusicEffects'
 
 export function AudioSettings(): React.JSX.Element {
   const { preferences, save } = usePreferences()
@@ -16,11 +17,17 @@ export function AudioSettings(): React.JSX.Element {
   latestPreferences.current = preferences
   const [importing, setImporting] = useState(false)
   const [trackError, setTrackError] = useState('')
+  const [effectsExpanded, setEffectsExpanded] = useState(false)
+  const effectsId = useId()
 
-  useEffect(() => () => {
-    previewWorkspaceMusic(null)
-    setUiSoundsVolume(latestPreferences.current.uiSoundsVolume)
-  }, [])
+  useEffect(
+    () => () => {
+      previewWorkspaceMusic(null)
+      previewMusicEffects(null)
+      setUiSoundsVolume(latestPreferences.current.uiSoundsVolume)
+    },
+    []
+  )
 
   async function importTrack(): Promise<void> {
     setImporting(true)
@@ -145,7 +152,77 @@ export function AudioSettings(): React.JSX.Element {
             </Button>
           </div>
         </fieldset>
-        {trackError && <p className="setting-feedback error" role="alert">{trackError}</p>}
+        <div className="music-effects-section">
+          <button
+            type="button"
+            className="music-effects-toggle"
+            aria-expanded={effectsExpanded}
+            aria-controls={effectsId}
+            onClick={() => setEffectsExpanded((expanded) => !expanded)}
+          >
+            <span className="preference-label">Efeitos da música</span>
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+          <div id={effectsId} hidden={!effectsExpanded}>
+            {(['lowpass', 'reverb'] as const).map((effect) => {
+              const enabledKey = effect === 'lowpass' ? 'lowpassEnabled' : 'reverbEnabled'
+              const effects = preferences.workspaceMusicEffects
+              return (
+                <div className="audio-settings-block" key={effect}>
+                  <Switch
+                    checked={effects[enabledKey]}
+                    onChange={(enabled) => {
+                      void save({
+                        ...latestPreferences.current,
+                        workspaceMusicEffects: {
+                          ...latestPreferences.current.workspaceMusicEffects,
+                          [enabledKey]: enabled
+                        }
+                      })
+                    }}
+                  >
+                    <strong className="preference-label">
+                      {effect === 'lowpass' ? 'Low-pass' : 'Reverb'}
+                    </strong>
+                    <span className="setting-description">
+                      {effect === 'lowpass'
+                        ? 'Suaviza os agudos para um som mais abafado.'
+                        : 'Adiciona uma sensação de ambiente à música.'}
+                    </span>
+                  </Switch>
+                  <VolumeSlider
+                    label={`Intensidade do ${effect}`}
+                    defaultValue={DEFAULT_PREFERENCES.workspaceMusicEffects[effect]}
+                    icon={<Music2 size={16} />}
+                    value={effects[effect]}
+                    disabled={!preferences.workspaceMusicEnabled || !effects[enabledKey]}
+                    onPreview={(value) =>
+                      previewMusicEffects({
+                        ...latestPreferences.current.workspaceMusicEffects,
+                        [effect]: value
+                      })
+                    }
+                    onCommit={async (value) => {
+                      await save({
+                        ...latestPreferences.current,
+                        workspaceMusicEffects: {
+                          ...latestPreferences.current.workspaceMusicEffects,
+                          [effect]: value
+                        }
+                      })
+                      previewMusicEffects(null)
+                    }}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        {trackError && (
+          <p className="setting-feedback error" role="alert">
+            {trackError}
+          </p>
+        )}
       </div>
     </ContentSection>
   )
@@ -157,7 +234,8 @@ function VolumeSlider({
   value,
   disabled,
   onPreview,
-  onCommit
+  onCommit,
+  defaultValue
 }: {
   label: string
   icon: React.ReactNode
@@ -165,6 +243,7 @@ function VolumeSlider({
   disabled: boolean
   onPreview: (volume: number) => void
   onCommit: (volume: number) => Promise<void>
+  defaultValue?: number
 }): React.JSX.Element {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -204,6 +283,24 @@ function VolumeSlider({
       <output htmlFor={id} aria-hidden="true">
         {draft ?? value}%
       </output>
+      {defaultValue !== undefined && (draft ?? value) !== defaultValue && (
+        <Button
+          type="button"
+          variant="ghost"
+          iconOnly
+          className="audio-volume-reset"
+          aria-label={`Restaurar ${label.toLowerCase()} ao padrão`}
+          title={`Restaurar padrão (${defaultValue}%)`}
+          onClick={() => {
+            pendingVolume.current = null
+            setDraft(defaultValue)
+            onPreview(defaultValue)
+            void onCommit(defaultValue).finally(() => setDraft(null))
+          }}
+        >
+          <RotateCcw size={14} aria-hidden="true" />
+        </Button>
+      )}
     </div>
   )
 }
