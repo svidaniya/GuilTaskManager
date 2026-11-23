@@ -11,7 +11,7 @@ export type NotificationOptions = {
 const soundPaths: Record<Exclude<NotificationSound, 'none'>, string> = {
   generic: 'sounds/notifications/GENERIC-NOTIFICATION.wav',
   pomodoro: 'sounds/notifications/POMODORO-COMPLETE.wav',
-  attention: 'sounds/ui/ATENTION-SOUND.wav'
+  attention: 'sounds/ui/ATENTION-SOUND.mp3'
 }
 
 export async function notify({
