@@ -173,7 +173,8 @@ export function ProfileGate(): React.JSX.Element {
       <main className="profile-picker">
       <ButtonSoundEffects />
       <div className="profile-brand">
-        GuiL <span>Seu espaço pessoal</span>
+        <img className="profile-brand-icon" src={appIcon} alt="" aria-hidden="true" />
+        GuiL
       </div>
       <section className="profile-picker-content" aria-labelledby="profiles-title">
         <p className="eyebrow">Tudo começa com o seu espaço</p>
@@ -529,3 +530,4 @@ export function ProfileGate(): React.JSX.Element {
     </>
   )
 }
+import appIcon from '../../../../../resources/icon.png'

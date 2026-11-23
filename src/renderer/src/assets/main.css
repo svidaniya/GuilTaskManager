@@ -5716,6 +5716,12 @@ html[data-screen-transition='reveal']::after {
   font-weight: 400;
   color: var(--muted);
 }
+.profile-brand-icon {
+  width: 1lh;
+  height: 1lh;
+  flex: 0 0 1lh;
+  object-fit: contain;
+}
 .profile-picker-content {
   margin: auto;
   padding: 48px 0;
