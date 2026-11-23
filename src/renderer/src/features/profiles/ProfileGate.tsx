@@ -14,6 +14,7 @@ export function ProfileGate(): React.JSX.Element {
   const activeProfileStorageKey = 'guil.active-profile-id'
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [active, setActive] = useState<Profile | null>(null)
+  const [initializing, setInitializing] = useState(true)
   const [selectingProfile, setSelectingProfile] = useState(false)
   const transitionTimerRef = useRef<number | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -77,18 +78,26 @@ export function ProfileGate(): React.JSX.Element {
               transitionScreen(() => {
                 setActive(activatedProfile)
                 setSelectingProfile(false)
+                setInitializing(false)
               })
             }
           } catch (cause) {
-            if (!cancelled) setSelectingProfile(false)
+            if (!cancelled) {
+              setSelectingProfile(false)
+              setInitializing(false)
+            }
             throw cause
           }
         } else if (!savedProfile && savedProfileId) {
           localStorage.removeItem(activeProfileStorageKey)
         }
+        if (!savedProfile && !cancelled) setInitializing(false)
       })
       .catch((cause) => {
-        if (!cancelled) setError(String(cause))
+        if (!cancelled) {
+          setError(String(cause))
+          setInitializing(false)
+        }
       })
     return () => {
       cancelled = true
@@ -158,6 +167,7 @@ export function ProfileGate(): React.JSX.Element {
       </PreferencesProvider>
       </>
     )
+  if (initializing) return <main className="profile-picker-initializing" aria-busy="true" />
   return (
     <>
       <main className="profile-picker">
