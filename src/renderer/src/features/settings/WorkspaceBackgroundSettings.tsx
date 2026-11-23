@@ -52,6 +52,8 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
   const workspace = useRef<HTMLElement | null>(null)
   const pendingValues = useRef<Partial<Record<BackgroundEffect, number>>>({})
   const blurPreviewTimer = useRef<number | undefined>(undefined)
+  const galleryDrag = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null)
+  const galleryDragged = useRef(false)
 
   useEffect(() => {
     const shell = fileInput.current?.closest<HTMLElement>('.app-shell') ?? null
@@ -166,10 +168,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
     let importedSource: string | null = null
     try {
       const prepared = await prepareBackgroundImage(file)
-      const image = await window.api.app.importWorkspaceBackgroundImage(
-        prepared.dataUrl,
-        file.name
-      )
+      const image = await window.api.app.importWorkspaceBackgroundImage(prepared.dataUrl, file.name)
       importedSource = image.source
       const current = latestPreferences.current
       const existingIndex = current.workspaceBackgroundImages.findIndex(
@@ -322,7 +321,63 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
           )}
         </div>
       </div>
-      <div className="theme-background-gallery" role="group" aria-label="Fundos salvos">
+      <div
+        className="theme-background-gallery"
+        role="group"
+        aria-label="Fundos salvos"
+        onPointerDown={(event) => {
+          galleryDragged.current = false
+          if (
+            event.pointerType === 'touch' ||
+            event.button !== 0 ||
+            (event.target instanceof Element &&
+              event.target.closest('.theme-background-choice-remove'))
+          )
+            return
+          if (event.currentTarget.scrollWidth <= event.currentTarget.clientWidth) return
+          galleryDrag.current = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            scrollLeft: event.currentTarget.scrollLeft
+          }
+        }}
+        onPointerMove={(event) => {
+          if ((event.buttons & 1) === 0) {
+            galleryDrag.current = null
+            delete event.currentTarget.dataset.dragging
+            return
+          }
+          const start = galleryDrag.current
+          if (!start || start.pointerId !== event.pointerId) return
+          const distance = event.clientX - start.x
+          if (!galleryDragged.current && Math.abs(distance) < 5) return
+          if (!galleryDragged.current) {
+            galleryDragged.current = true
+            event.currentTarget.setPointerCapture(event.pointerId)
+            event.currentTarget.dataset.dragging = 'true'
+          }
+          event.preventDefault()
+          event.currentTarget.scrollLeft = start.scrollLeft - distance
+        }}
+        onPointerUp={(event) => {
+          galleryDrag.current = null
+          delete event.currentTarget.dataset.dragging
+        }}
+        onPointerCancel={(event) => {
+          galleryDrag.current = null
+          delete event.currentTarget.dataset.dragging
+        }}
+        onLostPointerCapture={(event) => {
+          galleryDrag.current = null
+          delete event.currentTarget.dataset.dragging
+        }}
+        onClickCapture={(event) => {
+          if (!galleryDragged.current || event.detail === 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          galleryDragged.current = false
+        }}
+      >
         <button
           className={`theme-background-choice${selectedImageIndex === null ? ' selected' : ''}`}
           type="button"
@@ -353,6 +408,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
             >
               <img
                 className="theme-background-choice-preview"
+                draggable={false}
                 src={image.source}
                 alt=""
                 loading="lazy"
@@ -374,7 +430,11 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
           </div>
         ))}
       </div>
-      {error && <p className="setting-feedback error" role="alert">{error}</p>}
+      {error && (
+        <p className="setting-feedback error" role="alert">
+          {error}
+        </p>
+      )}
       {confirmRemoval !== null && (
         <ConfirmationDialog
           title="Remover imagem salva?"

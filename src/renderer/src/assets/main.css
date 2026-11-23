@@ -1293,7 +1293,12 @@ button:focus-visible {
   gap: 10px;
   overflow-x: auto;
   padding: 2px 1px 5px;
+  cursor: grab;
+  user-select: none;
 }
+.theme-background-gallery .theme-background-choice { cursor: grab; }
+.theme-background-gallery[data-dragging='true'],
+.theme-background-gallery[data-dragging='true'] * { cursor: grabbing; }
 .theme-background-gallery > .theme-background-choice {
   flex: 0 0 116px;
 }
