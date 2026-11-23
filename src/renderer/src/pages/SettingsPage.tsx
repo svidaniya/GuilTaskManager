@@ -12,6 +12,7 @@ import { TagSettings } from '../features/settings/TagSettings'
 import { TaskReminderSettings } from '../features/settings/TaskReminderSettings'
 import { AudioSettings } from '../features/settings/AudioSettings'
 import { WorkspaceBackgroundSettings } from '../features/settings/WorkspaceBackgroundSettings'
+import { PrimaryColorSettings } from '../features/settings/PrimaryColorSettings'
 
 export function SettingsPage({
   focusAI = false,
@@ -116,6 +117,7 @@ export function SettingsPage({
             />
           </div>
           <WorkspaceBackgroundSettings />
+          <PrimaryColorSettings />
         </ContentSection>
         <ContentSection title="Exibição" className="settings-content-section">
           <div className="preference-row">

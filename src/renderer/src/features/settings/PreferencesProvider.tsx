@@ -117,6 +117,15 @@ export function PreferencesProvider({
     root.dataset.theme = preferences.theme
     root.dataset.density = preferences.density
     root.dataset.reduceMotion = String(preferences.reduceMotion)
+    if (preferences.primaryColor) {
+      root.style.setProperty('--primary', preferences.primaryColor)
+      root.style.setProperty('--primary-soft', `${preferences.primaryColor}1c`)
+      root.style.setProperty('--primary-border', `${preferences.primaryColor}4d`)
+    } else {
+      root.style.removeProperty('--primary')
+      root.style.removeProperty('--primary-soft')
+      root.style.removeProperty('--primary-border')
+    }
     for (const id of PRIORITIES)
       root.style.setProperty(
         `--priority-${id.toLowerCase()}`,
@@ -126,6 +135,9 @@ export function PreferencesProvider({
 
   async function save(next: Preferences): Promise<boolean> {
     if (!loaded) return false
+    const colorOnly = (Object.keys(next) as (keyof Preferences)[]).every(
+      (key) => key === 'primaryColor' || key === 'customPrimaryColors' || next[key] === preferences[key]
+    )
     const validated = validatePreferences(next)
     if (busy.current) {
       pendingSave.current = validated
@@ -133,7 +145,7 @@ export function PreferencesProvider({
       return true
     }
     busy.current = true
-    setSaving(true)
+    if (!colorOnly) setSaving(true)
     try {
       await window.api.storage.set(PREFERENCES_KEY, validated)
       setPreferences(validated)

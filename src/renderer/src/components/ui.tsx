@@ -493,37 +493,53 @@ export function MultiSelectPicker({
 export function ColorPicker({
   value,
   label,
-  onChange
+  onChange,
+  onConfirm,
+  disabled = false
 }: {
   value: string
   label: string
   onChange: (color: string) => void
+  onConfirm?: (color: string) => void
+  disabled?: boolean
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value)
+  const selectionCommitted = useRef(false)
   const ref = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
   function commit(next: string): void {
     setDraft(next)
-    if (/^#[0-9a-f]{6}$/i.test(next)) onChange(next.toLowerCase())
+    if (!/^#[0-9a-f]{6}$/i.test(next)) return
+    if (onConfirm && selectionCommitted.current) return
+    onChange(next.toLowerCase())
+    if (onConfirm) {
+      selectionCommitted.current = true
+      onConfirm(next.toLowerCase())
+      setOpen(false)
+    }
   }
   return (
     <div className="ui-color-picker" ref={ref}>
       <button
         ref={triggerRef}
         type="button"
-        className="ui-color-trigger"
+        className={onConfirm ? 'ui-button ui-button-outline' : 'ui-color-trigger'}
+        disabled={disabled}
         aria-label={label}
         title={label}
         aria-expanded={open}
         onClick={() => {
+          selectionCommitted.current = false
           setDraft(value)
           setOpen(!open)
         }}
       >
-        <i style={{ backgroundColor: value }} />
-        <ChevronDown size={12} />
+        {onConfirm ? <><Plus size={14} aria-hidden="true" /> {label}</> : <>
+          <i style={{ backgroundColor: value }} />
+          <ChevronDown size={12} />
+        </>}
       </button>
       {open && <AdaptivePopover anchorRef={triggerRef} containerRef={popoverRef} onDismiss={() => setOpen(false)}>
         <div className="ui-color-popover">
@@ -534,9 +550,11 @@ export function ColorPicker({
                 key={color}
                 type="button"
                 className={`ui-color-swatch${color === value ? ' selected' : ''}`}
+                data-sound={onConfirm ? 'dedicated' : undefined}
                 style={{ backgroundColor: color }}
                 aria-label={color}
                 aria-pressed={color === value}
+                onPointerDown={(event) => event.preventDefault()}
                 onClick={() => commit(color)}
               />
             ))}
@@ -547,9 +565,14 @@ export function ColorPicker({
               value={draft}
               maxLength={7}
               onChange={(event) => setDraft(event.target.value)}
-              onBlur={() => commit(draft)}
+              onBlur={() => {
+                if (!onConfirm || draft !== value) commit(draft)
+              }}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') commit(draft)
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  commit(draft)
+                }
               }}
             />
           </label>

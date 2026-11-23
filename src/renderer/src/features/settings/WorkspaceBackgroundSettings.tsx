@@ -11,6 +11,7 @@ import { usePreferences } from './preferencesContext'
 import { prepareBackgroundImage } from './prepareBackgroundImage'
 
 const defaultOpacity = DEFAULT_PREFERENCES.workspaceBackgroundOpacity
+const defaultBlur = DEFAULT_PREFERENCES.workspaceBackgroundBlur
 const effects = {
   opacity: { preference: 'workspaceBackgroundOpacity', label: 'Opacidade', unit: '%', max: 100 },
   blur: {
@@ -128,6 +129,28 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
     }
   }
 
+  async function resetEffects(): Promise<void> {
+    window.clearTimeout(blurPreviewTimer.current)
+    blurPreviewTimer.current = undefined
+    pendingValues.current = {}
+    setOpacity(defaultOpacity)
+    setBlur(defaultBlur)
+    applyPreview('opacity', defaultOpacity)
+    applyPreview('blur', defaultBlur)
+    const saved = await save({
+      ...latestPreferences.current,
+      workspaceBackgroundOpacity: defaultOpacity,
+      workspaceBackgroundBlur: defaultBlur
+    })
+    if (!saved) {
+      setOpacity(latestPreferences.current.workspaceBackgroundOpacity)
+      setBlur(latestPreferences.current.workspaceBackgroundBlur)
+    }
+    for (const effect of effectNames) {
+      workspace.current?.style.removeProperty(`--workspace-background-${effect}-preview`)
+    }
+  }
+
   async function importImage(file: File): Promise<void> {
     setError('')
     if (!imageTypes.includes(file.type)) {
@@ -185,17 +208,14 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
             A imagem aparece suavizada atrás do workspace para manter o texto legível.
           </p>
         </div>
-        {source && opacity !== defaultOpacity && (
+        {source && (opacity !== defaultOpacity || blur !== defaultBlur) && (
           <Button
             variant="ghost"
             type="button"
             iconOnly
-            aria-label="Restaurar opacidade padrão"
-            title="Restaurar opacidade padrão"
-            onClick={() => {
-              previewEffect('opacity', defaultOpacity)
-              void commitEffect('opacity')
-            }}
+            aria-label="Restaurar opacidade e desfoque padrão"
+            title="Restaurar opacidade e desfoque padrão"
+            onClick={() => void resetEffects()}
           >
             <RotateCcw size={14} aria-hidden="true" />
           </Button>

@@ -48,6 +48,8 @@ export const DEFAULT_TASK_REMINDERS: TaskReminderPreferences = {
 
 export interface Preferences {
   theme: 'dark' | 'light'
+  primaryColor: string | null
+  customPrimaryColors: string[]
   density: 'comfortable' | 'compact'
   reduceMotion: boolean
   uiSoundsEnabled: boolean
@@ -70,6 +72,8 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'dark',
+  primaryColor: null,
+  customPrimaryColors: [],
   density: 'comfortable',
   reduceMotion: false,
   uiSoundsEnabled: true,
@@ -81,7 +85,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   workspaceBackgroundImages: [],
   workspaceBackgroundImageIndex: null,
   workspaceBackgroundOpacity: 12,
-  workspaceBackgroundBlur: 0,
+  workspaceBackgroundBlur: 9,
   humanDateLabels: true,
   humanDateRange: 2,
   initialView: 'list',
@@ -168,6 +172,23 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
 /** Strict validation at the persistence boundary; stable priority IDs never change. */
 export function validatePreferences(value: unknown): Preferences {
   if (!isRecord(value)) throw new Error('Preferências inválidas.')
+  const rawColors = value.customPrimaryColors ?? []
+  if (
+    !Array.isArray(rawColors) ||
+    rawColors.some((color) => typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))
+  )
+    throw new Error('A lista de cores primárias é inválida.')
+  const customPrimaryColors = [
+    ...new Set<string>(rawColors.map((color: string) => color.toLowerCase()))
+  ]
+  const rawPrimaryColor = value.primaryColor ?? null
+  if (
+    rawPrimaryColor !== null &&
+    (typeof rawPrimaryColor !== 'string' ||
+      !customPrimaryColors.includes(rawPrimaryColor.toLowerCase()))
+  )
+    throw new Error('A cor primária selecionada é inválida.')
+  const primaryColor = typeof rawPrimaryColor === 'string' ? rawPrimaryColor.toLowerCase() : null
   if (value.theme !== 'dark' && value.theme !== 'light') throw new Error('Tema inválido.')
   if (value.density !== 'comfortable' && value.density !== 'compact')
     throw new Error('Densidade inválida.')
@@ -295,7 +316,9 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceBackgroundBlur < 0 ||
     workspaceBackgroundBlur > MAX_WORKSPACE_BACKGROUND_BLUR
   )
-    throw new Error(`O desfoque da imagem de fundo deve estar entre 0 e ${MAX_WORKSPACE_BACKGROUND_BLUR} px.`)
+    throw new Error(
+      `O desfoque da imagem de fundo deve estar entre 0 e ${MAX_WORKSPACE_BACKGROUND_BLUR} px.`
+    )
   const humanDateLabels =
     value.humanDateLabels === undefined
       ? DEFAULT_PREFERENCES.humanDateLabels
@@ -337,6 +360,8 @@ export function validatePreferences(value: unknown): Preferences {
   }
   return {
     theme: value.theme,
+    primaryColor,
+    customPrimaryColors,
     density: value.density,
     reduceMotion: value.reduceMotion,
     uiSoundsEnabled,
