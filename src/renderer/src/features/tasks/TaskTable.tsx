@@ -14,9 +14,7 @@ import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { StatusPicker } from './TaskRow'
 import { TimeTrackerControl } from './TimeTrackerControl'
-import type { TaskSortField } from './organizeTasks'
-
-type Group = { name: string; tasks: Task[] }
+import type { TaskGroup, TaskSortField } from './organizeTasks'
 
 export function TaskTable({
   tasks,
@@ -42,7 +40,7 @@ export function TaskTable({
   tasks: Task[]
   enteringTaskIds: Set<string>
   exitingTaskIds: Set<string>
-  groups: Group[]
+  groups: TaskGroup[]
   grouped: boolean
   field: TaskSortField
   direction: 'asc' | 'desc'
@@ -235,17 +233,17 @@ export function TaskTable({
         </thead>
         {grouped ? (
           groups.map((group) => (
-            <tbody key={group.name}>
+            <tbody key={group.id}>
               <tr className="task-table-group-row">
                 <th colSpan={9}>
                   <div className="task-table-group-heading">
                     <button
                       type="button"
                       className="task-table-group-toggle"
-                      aria-expanded={!collapsedGroups.has(group.name)}
-                      onClick={() => onToggleGroup(group.name)}
+                      aria-expanded={!collapsedGroups.has(group.id)}
+                      onClick={() => onToggleGroup(group.id)}
                     >
-                      {collapsedGroups.has(group.name) ? (
+                      {collapsedGroups.has(group.id) ? (
                         <ChevronRight size={14} />
                       ) : (
                         <ChevronDown size={14} />
@@ -267,7 +265,7 @@ export function TaskTable({
                   </div>
                 </th>
               </tr>
-              {!collapsedGroups.has(group.name) && group.tasks.map(row)}
+              {!collapsedGroups.has(group.id) && group.tasks.map(row)}
             </tbody>
           ))
         ) : (

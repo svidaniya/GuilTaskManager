@@ -19,16 +19,17 @@ export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
 export type TaskSortField =
   'title' | 'priority' | 'startAt' | 'dueAt' | 'estimatedSeconds' | 'tracked' | 'createdAt'
 export type SortDirection = 'asc' | 'desc'
+export type TaskGroupBy = 'none' | 'status' | 'tag' | 'priority'
 export interface TaskOrganization {
   field: TaskSortField
   direction: SortDirection
-  groupByStatus: boolean
+  groupBy: TaskGroupBy
 }
 
 export const DEFAULT_TASK_ORGANIZATION: TaskOrganization = {
   field: 'createdAt',
   direction: 'asc',
-  groupByStatus: false
+  groupBy: 'none'
 }
 
 export interface TaskReminderOption {
@@ -171,12 +172,19 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
     throw new Error('Campo de ordenação inválido.')
   if (value.direction !== 'asc' && value.direction !== 'desc')
     throw new Error('Ordem de classificação inválida.')
-  if (typeof value.groupByStatus !== 'boolean')
+  const legacyGroupByStatus = value.groupByStatus
+  const groupBy =
+    value.groupBy === undefined && typeof legacyGroupByStatus === 'boolean'
+      ? legacyGroupByStatus
+        ? 'status'
+        : 'none'
+      : value.groupBy
+  if (groupBy !== 'none' && groupBy !== 'status' && groupBy !== 'tag' && groupBy !== 'priority')
     throw new Error('Preferência de agrupamento inválida.')
   return {
     field: value.field as TaskSortField,
     direction: value.direction,
-    groupByStatus: value.groupByStatus
+    groupBy
   }
 }
 

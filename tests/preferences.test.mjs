@@ -36,6 +36,7 @@ function load(entry) {
 const { DEFAULT_PREFERENCES, PREFERENCES_KEY, validatePreferences } = load(
   'src/shared/preferences.ts'
 )
+const { groupTasks } = load('src/renderer/src/features/tasks/organizeTasks.ts')
 const { readablePriorityColor } = load('src/shared/preferenceColors.ts')
 const db = load('src/main/database.ts')
 const clone = (value) => JSON.parse(JSON.stringify(value))
@@ -77,12 +78,12 @@ test('preferences persist across database reopen without modifying task, status,
       reduceMotion: true,
       initialView: 'kanban'
     })
-    next.taskOrganization = { field: 'dueAt', direction: 'desc', groupByStatus: true }
+    next.taskOrganization = { field: 'dueAt', direction: 'desc', groupBy: 'tag' }
     next.priorities.Alta = { label: 'Importante', color: '#ffffff' }
     db.writeSetting('appearance.theme', 'dark')
     db.writeSetting(PREFERENCES_KEY, next)
     db.closeDatabase()
-    assert.equal(JSON.stringify(db.readSetting(PREFERENCES_KEY)), JSON.stringify(next))
+    assert.deepEqual(JSON.parse(JSON.stringify(db.readSetting(PREFERENCES_KEY))), next)
     assert.equal(snapshot(), before)
     assert.equal(db.listTasks().find((item) => item.id === task.id).priority, 'Alta')
     assert.equal(db.getTimeTrackerState().active.taskId, task.id)
@@ -102,6 +103,7 @@ test('invalid settings are rejected and leave the saved value intact', () => {
     { uiSoundsEnabled: 'false' },
     { initialView: 'unknown' },
     { taskOrganization: { field: 'status', direction: 'asc', groupByStatus: false } },
+    { taskOrganization: { field: 'title', direction: 'asc', groupBy: 'assignee' } },
     { priorities: null },
     { priorities: { ...DEFAULT_PREFERENCES.priorities, Alta: { label: '', color: '#000000' } } },
     {
@@ -124,6 +126,10 @@ test('invalid settings are rejected and leave the saved value intact', () => {
     JSON.parse(JSON.stringify(validatePreferences(legacyPreferences).taskOrganization)),
     JSON.parse(JSON.stringify(DEFAULT_PREFERENCES.taskOrganization))
   )
+  const legacyGroupedPreferences = clone(DEFAULT_PREFERENCES)
+  delete legacyGroupedPreferences.taskOrganization.groupBy
+  legacyGroupedPreferences.taskOrganization.groupByStatus = true
+  assert.equal(validatePreferences(legacyGroupedPreferences).taskOrganization.groupBy, 'status')
   assert.equal(
     validatePreferences({ ...DEFAULT_PREFERENCES, uiSoundsEnabled: false }).uiSoundsEnabled,
     false
@@ -132,6 +138,48 @@ test('invalid settings are rejected and leave the saved value intact', () => {
   input.priorities.Alta.label = '  Importante  '
   assert.equal(validatePreferences(input).priorities.Alta.label, 'Importante')
   db.closeDatabase()
+})
+
+test('tasks can be grouped by tags and priority, including missing values', () => {
+  const firstTag = { id: 'tag-a', name: 'Casa', color: '#000000' }
+  const secondTag = { id: 'tag-b', name: 'Trabalho', color: '#ffffff' }
+  const tasks = [
+    { id: 'one', status: 'Aberta', priority: 'Alta', tags: [firstTag, secondTag] },
+    { id: 'two', status: 'Aberta', priority: null, tags: [] }
+  ]
+
+  const tagGroups = groupTasks(
+    tasks,
+    'tag',
+    [],
+    [firstTag, secondTag],
+    (value) => value ?? 'Sem prioridade'
+  )
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(
+        tagGroups.map((group) => [group.id, group.name, group.tasks.map((task) => task.id)])
+      )
+    ),
+    [
+      ['tag:tag-a', 'Casa', ['one']],
+      ['tag:tag-b', 'Trabalho', ['one']],
+      ['tag:none', 'Sem tag', ['two']]
+    ]
+  )
+
+  const priorityGroups = groupTasks(tasks, 'priority', [], [], (value) => value ?? 'Sem prioridade')
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(
+        priorityGroups.map((group) => [group.name, group.tasks.map((task) => task.id)])
+      )
+    ),
+    [
+      ['Alta', ['one']],
+      ['Sem prioridade', ['two']]
+    ]
+  )
 })
 
 test('task timer can end at a Pomodoro deadline without accepting future end times', async () => {

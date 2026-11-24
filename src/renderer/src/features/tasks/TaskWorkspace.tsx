@@ -31,14 +31,14 @@ import { KanbanBoard } from './KanbanBoard'
 import { GanttBoard } from './GanttBoard'
 import {
   DEFAULT_TASK_ORGANIZATION,
-  groupTasksByStatus,
+  groupTasks,
   readCollapsedTaskGroups,
   sortTasks,
   TASK_COLLAPSED_GROUPS_STORAGE_KEY,
   type TaskOrganization
 } from './organizeTasks'
 import { TaskTable } from './TaskTable'
-import { usePreferences } from '../settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { TaskTemplatesDialog } from './TaskTemplatesDialog'
 
 type PendingTaskDeletion =
@@ -61,6 +61,7 @@ export function TaskWorkspace({
   }) => React.ReactNode
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
+  const priorityLabel = usePriorityLabel()
   const [tasks, setTasks] = useState<Task[]>([])
   const [enteringTaskIds, setEnteringTaskIds] = useState<Set<string>>(() => new Set())
   const [exitingTaskIds, setExitingTaskIds] = useState<Set<string>>(() => new Set())
@@ -84,7 +85,7 @@ export function TaskWorkspace({
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedTaskGroups)
   const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
   const organizedTasks = sortTasks(filteredTasks, organization, tracker, currentTime)
-  const taskGroups = organization.groupByStatus ? groupTasksByStatus(organizedTasks, statuses) : []
+  const taskGroups = groupTasks(organizedTasks, organization.groupBy, statuses, tags, priorityLabel)
   const hasFilters = Boolean(
     filters.query.trim() ||
     filters.statuses.length ||
@@ -401,18 +402,23 @@ export function TaskWorkspace({
             </Button>
             <SelectPicker
               label="Agrupar tarefas"
-              value={organization.groupByStatus ? 'status' : 'none'}
+              value={organization.groupBy}
               options={[
                 { value: 'none', label: 'Sem agrupamento' },
-                { value: 'status', label: 'Status' }
+                { value: 'status', label: 'Status' },
+                { value: 'tag', label: 'Tag' },
+                { value: 'priority', label: 'Prioridade' }
               ]}
               onChange={(value) =>
-                updateOrganization({ ...organization, groupByStatus: value === 'status' })
+                updateOrganization({
+                  ...organization,
+                  groupBy: value as TaskOrganization['groupBy']
+                })
               }
             />
             {(organization.field !== DEFAULT_TASK_ORGANIZATION.field ||
               organization.direction !== DEFAULT_TASK_ORGANIZATION.direction ||
-              organization.groupByStatus) && (
+              organization.groupBy !== DEFAULT_TASK_ORGANIZATION.groupBy) && (
               <Button
                 variant="ghost"
                 className="task-organization-reset"
@@ -489,7 +495,7 @@ export function TaskWorkspace({
             enteringTaskIds={enteringTaskIds}
             exitingTaskIds={exitingTaskIds}
             groups={taskGroups}
-            grouped={organization.groupByStatus}
+            grouped={organization.groupBy !== 'none'}
             field={organization.field}
             direction={organization.direction}
             onSort={(field) =>
@@ -501,7 +507,7 @@ export function TaskWorkspace({
                       ? 'desc'
                       : 'asc'
                     : 'asc',
-                groupByStatus: organization.groupByStatus
+                groupBy: organization.groupBy
               })
             }
             onStatusChange={(task, status) =>
@@ -545,21 +551,21 @@ export function TaskWorkspace({
             }
             onOpenDetails={(task) => setSelectedTask(task)}
           />
-        ) : organization.groupByStatus ? (
+        ) : organization.groupBy !== 'none' ? (
           taskGroups.map((group) => (
             <section
               className="task-status-group"
-              key={group.name}
-              aria-label={`Status ${group.name}`}
+              key={group.id}
+              aria-label={`Grupo ${group.name}`}
             >
               <h3 className="task-status-group-heading">
                 <button
                   type="button"
                   className="task-status-group-toggle"
-                  aria-expanded={!collapsedGroups.has(group.name)}
-                  onClick={() => toggleTaskGroup(group.name)}
+                  aria-expanded={!collapsedGroups.has(group.id)}
+                  onClick={() => toggleTaskGroup(group.id)}
                 >
-                  {collapsedGroups.has(group.name) ? (
+                  {collapsedGroups.has(group.id) ? (
                     <ChevronRight size={14} aria-hidden="true" />
                   ) : (
                     <ChevronDown size={14} aria-hidden="true" />
@@ -585,7 +591,7 @@ export function TaskWorkspace({
                   <Trash2 size={14} aria-hidden="true" />
                 </Button>
               </h3>
-              {!collapsedGroups.has(group.name) && group.tasks.map(renderTaskRow)}
+              {!collapsedGroups.has(group.id) && group.tasks.map(renderTaskRow)}
             </section>
           ))
         ) : (

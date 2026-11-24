@@ -1,13 +1,21 @@
-import type { Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
+import type {
+  Tag,
+  Task,
+  TaskPriority,
+  TaskStatusDefinition,
+  TimeTrackerState
+} from '../../../../shared/task'
 import {
   DEFAULT_TASK_ORGANIZATION,
+  PRIORITIES,
   type SortDirection,
+  type TaskGroupBy,
   type TaskOrganization,
   type TaskSortField
 } from '../../../../shared/preferences'
 
 export { DEFAULT_TASK_ORGANIZATION }
-export type { SortDirection, TaskOrganization, TaskSortField }
+export type { SortDirection, TaskGroupBy, TaskOrganization, TaskSortField }
 export const TASK_ORGANIZATION_STORAGE_KEY = 'guil.taskOrganization'
 export const TASK_COLLAPSED_GROUPS_STORAGE_KEY = 'guil.taskCollapsedGroups'
 
@@ -15,7 +23,7 @@ export function readTaskOrganization(): TaskOrganization {
   try {
     const saved = localStorage.getItem(TASK_ORGANIZATION_STORAGE_KEY)
     if (!saved) return DEFAULT_TASK_ORGANIZATION
-    const value = JSON.parse(saved) as Partial<TaskOrganization>
+    const value = JSON.parse(saved) as Partial<TaskOrganization> & { groupByStatus?: unknown }
     const fields: TaskSortField[] = [
       'title',
       'priority',
@@ -30,7 +38,14 @@ export function readTaskOrganization(): TaskOrganization {
         ? (value.field as TaskSortField)
         : DEFAULT_TASK_ORGANIZATION.field,
       direction: value.direction === 'desc' ? 'desc' : 'asc',
-      groupByStatus: value.groupByStatus === true
+      groupBy:
+        value.groupBy === 'status' || value.groupBy === 'tag' || value.groupBy === 'priority'
+          ? value.groupBy
+          : value.groupBy === 'none' || value.groupBy === undefined
+            ? value.groupByStatus === true
+              ? 'status'
+              : 'none'
+            : 'none'
     }
   } catch {
     return DEFAULT_TASK_ORGANIZATION
@@ -96,13 +111,54 @@ function sortValue(
   }
 }
 
-export function groupTasksByStatus(
+export interface TaskGroup {
+  id: string
+  name: string
+  tasks: Task[]
+}
+
+export function groupTasks(
   tasks: Task[],
-  statuses: TaskStatusDefinition[]
-): { name: string; tasks: Task[] }[] {
-  const names = [...statuses].sort((a, b) => a.position - b.position).map((status) => status.name)
-  for (const task of tasks) if (!names.includes(task.status)) names.push(task.status)
-  return names
-    .map((name) => ({ name, tasks: tasks.filter((task) => task.status === name) }))
-    .filter((group) => group.tasks.length > 0)
+  groupBy: TaskGroupBy,
+  statuses: TaskStatusDefinition[],
+  tags: Tag[],
+  priorityLabel: (priority: TaskPriority | null) => string
+): TaskGroup[] {
+  if (groupBy === 'status') {
+    const names = [...statuses].sort((a, b) => a.position - b.position).map((status) => status.name)
+    for (const task of tasks) if (!names.includes(task.status)) names.push(task.status)
+    return names
+      .map((name) => ({
+        id: name,
+        name,
+        tasks: tasks.filter((task) => task.status === name)
+      }))
+      .filter((group) => group.tasks.length > 0)
+  }
+
+  if (groupBy === 'priority') {
+    const priorities: (TaskPriority | null)[] = [...PRIORITIES, null]
+    return priorities
+      .map((priority) => ({
+        id: `priority:${priority ?? 'none'}`,
+        name: priorityLabel(priority),
+        tasks: tasks.filter((task) => task.priority === priority)
+      }))
+      .filter((group) => group.tasks.length > 0)
+  }
+
+  if (groupBy === 'tag') {
+    const groups = tags
+      .map((tag) => ({
+        id: `tag:${tag.id}`,
+        name: tag.name,
+        tasks: tasks.filter((task) => task.tags.some((taskTag) => taskTag.id === tag.id))
+      }))
+      .filter((group) => group.tasks.length > 0)
+    const untagged = tasks.filter((task) => task.tags.length === 0)
+    if (untagged.length) groups.push({ id: 'tag:none', name: 'Sem tag', tasks: untagged })
+    return groups
+  }
+
+  return []
 }
