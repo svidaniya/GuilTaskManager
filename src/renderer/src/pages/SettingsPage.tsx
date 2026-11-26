@@ -1,4 +1,4 @@
-import { LegacyFeatureSettings } from '../features/settings/LegacyFeatureSettings'
+//import { LegacyFeatureSettings } from '../features/settings/LegacyFeatureSettings'
 import { ProfileBackupSettings } from '../features/settings/ProfileBackupSettings'
 import { SyncSettings } from '../features/settings/SyncSettings'
 import { useEffect, useState } from 'react'

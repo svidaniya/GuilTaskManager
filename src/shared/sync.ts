@@ -1,6 +1,6 @@
 import type { ProfileImportResult } from './profileSync'
 
-export const DEFAULT_SYNC_API_URL = 'http://127.0.0.1:8000'
+export const DEFAULT_SYNC_API_URL = 'https://guil-sync-server.vercel.app'
 export const SYNC_STATE_KEY = 'sync.state'
 export const SYNC_TOKEN_MIN_LENGTH = 43
 export const SYNC_TOKEN_MAX_LENGTH = 512
