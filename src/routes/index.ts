@@ -1,5 +1,26 @@
 import { Router } from 'express'
 import { health } from '../controllers/health'
 
+import { routes as appSettingRoutes } from './appSetting.routes'
+import { routes as taskStatusRoutes } from './taskStatus.routes'
+import { routes as taskRoutes } from './task.routes'
+import { routes as tagRoutes } from './tag.routes'
+import { routes as taskTagRoutes } from './taskTag.routes'
+import { routes as timeEntryRoutes } from './timeEntry.routes'
+import { routes as timeAdjustmentRoutes } from './timeAdjustment.routes'
+import { routes as taskTemplateRoutes } from './taskTemplate.routes'
+import { routes as taskRoutineRoutes } from './taskRoutine.routes'
+import { routes as routineExecutionRoutes } from './routineExecution.routes'
 export const routes = Router()
 routes.get('/health', health)
+
+routes.use('/settings', appSettingRoutes)
+routes.use('/task-statuses', taskStatusRoutes)
+routes.use('/tasks', taskRoutes)
+routes.use('/tags', tagRoutes)
+routes.use('/task-tags', taskTagRoutes)
+routes.use('/time-entries', timeEntryRoutes)
+routes.use('/time-adjustments', timeAdjustmentRoutes)
+routes.use('/task-templates', taskTemplateRoutes)
+routes.use('/task-routines', taskRoutineRoutes)
+routes.use('/routine-executions', routineExecutionRoutes)

@@ -7,3 +7,155 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+
+enum TaskPriority {
+  Urgente
+  Alta
+  Normal
+  Baixa
+}
+
+enum ScheduleMode {
+  fixed
+  after
+}
+
+enum RoutineStatus {
+  active
+  waiting
+  paused
+  ended
+  failed
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model TaskStatus {
+  name        String  @id
+  color       String
+  position    Int     @default(0)
+  isInitial   Boolean @default(false)
+  isCompleted Boolean @default(false)
+  isCancelled Boolean @default(false)
+  tasks       Task[]
+
+  @@index([position])
+}
+
+model Task {
+  id                          String        @id @default(uuid())
+  title                       String
+  statusName                  String
+  status                      TaskStatus    @relation(fields: [statusName], references: [name], onDelete: Restrict, onUpdate: Cascade)
+  position                    Int           @default(0)
+  createdAt                   DateTime      @default(now())
+  updatedAt                   DateTime      @updatedAt
+  description                 String        @default("")
+  startAt                     DateTime?
+  dueAt                       DateTime?
+  estimatedSeconds            Int?
+  priority                    TaskPriority?
+  completedAt                 DateTime?
+  completeWhenSubtasksComplete Boolean       @default(false)
+  parentTaskId                String?
+  parent                      Task?         @relation("Subtasks", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks                    Task[]        @relation("Subtasks")
+  tags                        TaskTag[]
+  timeEntries                 TimeEntry[]
+  timeAdjustments             TimeAdjustment[]
+  routineExecutions           RoutineExecution[]
+
+  @@index([position, createdAt])
+  @@index([parentTaskId, position, createdAt])
+  @@index([statusName])
+}
+
+model Tag {
+  id    String    @id @default(uuid())
+  name  String    @unique
+  color String
+  tasks TaskTag[]
+}
+
+model TaskTag {
+  taskId String
+  tagId  String
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, tagId])
+  @@index([tagId])
+}
+
+model TimeEntry {
+  id        String   @id @default(uuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+
+  @@index([taskId, startedAt])
+}
+
+model TimeAdjustment {
+  id        String   @id @default(uuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  seconds   Int
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+model TaskTemplate {
+  id                  String        @id @default(uuid())
+  name                String        @unique
+  title               String
+  description         String        @default("")
+  priority            TaskPriority?
+  estimatedSeconds    Int?
+  tagIds              Json
+  subtasks            Json
+  startScheduleMode   ScheduleMode?
+  startDayOffset      Int?
+  startFixedTime      String?
+  startElapsedMinutes Int?
+  dueScheduleMode     ScheduleMode?
+  dueDayOffset        Int?
+  dueFixedTime        String?
+  dueElapsedMinutes   Int?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model TaskRoutine {
+  id               String        @id @default(uuid())
+  name             String
+  icon             String?
+  description      String        @default("")
+  startsAt         DateTime
+  endsAt           DateTime?
+  runImmediately   Boolean       @default(false)
+  status           RoutineStatus @default(active)
+  items            Json
+  pausedItemStates Json
+  setupPending     Boolean       @default(false)
+  updatedAt        DateTime      @updatedAt
+}
+
+model RoutineExecution {
+  itemId       String
+  occurrenceAt DateTime
+  taskId       String?
+  task         Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  error        String?
+  completedAt  DateTime?
+
+  @@id([itemId, occurrenceAt])
+  @@index([occurrenceAt])
+  @@index([taskId])
+}

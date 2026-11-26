@@ -1,0 +1,40 @@
+import type { Request, Response } from 'express'
+import * as service from '../services/taskRoutine.service'
+import type { TaskRoutineData } from '../shared/api'
+import * as v from './validation'
+import { routineItems, pausedItemStates } from './taskTemplate.validation'
+
+const fields = {
+  name: v.text(200),
+  icon: v.nullable(v.text(100)),
+  description: v.text(10000, true),
+  startsAt: v.date,
+  endsAt: v.nullable(v.date),
+  runImmediately: v.boolean,
+  status: v.choice(['active', 'waiting', 'paused', 'ended', 'failed'] as const),
+  items: routineItems,
+  pausedItemStates,
+  setupPending: v.boolean
+}
+
+export async function findAll(request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.findAll(v.query(request, { name: v.text(200) })) })
+}
+
+export async function findById(request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.findById(v.param(request)) })
+}
+
+export async function create(request: Request, response: Response): Promise<void> {
+  const data = v.body<TaskRoutineData>(request.body, fields, ['name', 'startsAt'])
+  response.status(201).json({ data: await service.create(data) })
+}
+
+export async function update(request: Request, response: Response): Promise<void> {
+  const data = v.body<Partial<TaskRoutineData>>(request.body, fields)
+  response.json({ data: await service.update(v.param(request), data) })
+}
+
+export async function remove(request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.remove(v.param(request)) })
+}

@@ -461,6 +461,7 @@ app.whenReady().then(async () => {
   const apiConfig = readApiConfig({
     isPackaged: app.isPackaged,
     userDataPath: app.getPath('userData'),
+    appPath: app.getAppPath(),
     rendererUrl: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
   })
   localApi = await startServer(apiConfig)

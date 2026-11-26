@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
-import { isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { homedir } from 'node:os'
 
 export const API_HOST = '127.0.0.1'
@@ -13,16 +13,21 @@ export interface ApiConfig {
   databaseUrl: string
   environment: 'development' | 'production'
   rendererOrigin: string
+  migrationCli: string
+  migrationConfig: string
+  migrationEnvironment: Record<string, string>
 }
 
 export function readApiConfig({
   isPackaged = false,
   userDataPath,
-  rendererUrl
+  rendererUrl,
+  appPath = process.cwd()
 }: {
   isPackaged?: boolean
   userDataPath?: string
   rendererUrl?: string
+  appPath?: string
 } = {}): ApiConfig {
   if (!isPackaged && existsSync('.env')) loadEnvFile('.env')
   const portText = process.env.GUIL_API_PORT ?? '0'
@@ -32,7 +37,31 @@ export function readApiConfig({
   }
   if (isPackaged && !userDataPath) throw new Error('Diretório de dados do aplicativo ausente.')
   const databasePath = join(userDataPath ?? cliUserDataPath(), 'api', 'guil.sqlite')
+  const schemaRoot = isPackaged ? join(dirname(appPath), 'prisma') : join(appPath, 'src', 'prisma')
+  const migrationEnvironment: Record<string, string> = {
+    GUIL_PRISMA_SCHEMA_PATH: join(schemaRoot, 'schema.prisma'),
+    GUIL_PRISMA_MIGRATIONS_PATH: join(schemaRoot, 'migrations'),
+    GUIL_PRISMA_DATABASE_URL: `file:${databasePath.replaceAll('\\', '/')}`
+  }
+  if (isPackaged) {
+    const engines = join(
+      dirname(appPath),
+      'app.asar.unpacked',
+      'node_modules',
+      '@prisma',
+      'engines'
+    )
+    const engine = existsSync(engines)
+      ? readdirSync(engines).find((name) => name.startsWith('schema-engine-'))
+      : undefined
+    if (engine) migrationEnvironment.PRISMA_SCHEMA_ENGINE_BINARY = join(engines, engine)
+  }
   return {
+    migrationCli: join(appPath, 'node_modules', 'prisma', 'build', 'index.js'),
+    migrationConfig: isPackaged
+      ? join(schemaRoot, 'prisma-runtime.config.cjs')
+      : join(appPath, 'src', 'config', 'prisma-runtime.config.cjs'),
+    migrationEnvironment,
     host: API_HOST,
     port,
     databasePath,

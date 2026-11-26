@@ -11,11 +11,11 @@ npm run dev
 
 O Electron-Vite inicia os processos Main, Preload e Renderer. Alterações no Renderer são atualizadas pelo Vite durante o desenvolvimento.
 
-## API local (base da versão 1.3.0)
+## API local (demandas 02 e 03 da versão 1.3.0)
 
 O Electron inicia o Express no processo principal, antes da janela. O terminal
 mostra `API local: http://127.0.0.1:<porta>`; `GET /health` responde
-`{"status":"ok"}` após `$connect()` do Prisma. Configure a porta em `.env`
+`{"data":{"status":"ok"}}` após `$connect()` do Prisma e aplicação das migrations. Configure a porta em `.env`
 (copie `.env.example`) ou nas variáveis do processo: `GUIL_API_PORT=0` escolhe uma
 porta livre. O servidor escuta somente em loopback e encerra junto com o app.
 No Windows, use **Sair** na bandeja; fechar a janela apenas a oculta.
@@ -34,7 +34,8 @@ explícito em `src/prisma/generated/` e `moduleFormat = "cjs"`. O código gerado
 arquivo que instancia o client e seu adapter; os models reutilizam essa instância.
 
 `src/config/api.ts` monta o caminho `app.getPath('userData')/api/guil.sqlite`,
-em dev e produção. O banco nasce vazio; o schema ainda não possui modelos.
+em dev e produção. O banco nasce do zero; a migration inicial cria as dez entidades
+de negócio e o app inicializa os status padrão quando não há nenhum.
 `prisma.config.ts` configura schema, diretório de migrations e datasource da CLI.
 Em dev, a CLI usa o diretório de configuração do usuário com o nome `guil`.
 Para um userData personalizado, indique `GUIL_API_USER_DATA_PATH` absoluto no
@@ -74,20 +75,107 @@ produção. Para verificar o executável, abra `dist/windows/win-unpacked/guil.e
 consulte `/health` no endereço anunciado pelo terminal e confirme o arquivo
 `api/guil.sqlite` dentro do userData do aplicativo. Encerre por **Sair** na bandeja.
 
-Validação neste ambiente: geração/validação do Prisma, TypeScript, lint dos arquivos
-alterados e compilação Vite aprovados. Rebuild nativo e execução ficaram bloqueados
-pela ausência do Visual Studio Build Tools; conexão, `/health` e pacote executável
-com Prisma 7 ainda precisam ser confirmados após instalar a ferramenta.
+A inicialização abre o arquivo novo via Prisma, aplica `prisma migrate deploy`
+e só então libera a API. `models/migrations.ts` executa a CLI em um processo
+encerrado antes da abertura da janela. A CLI Prisma está em `dependencies` e o
+pacote inclui schema, migrations e o schema-engine necessário ao Migrate; as
+consultas continuam usando o adapter, sem query engine Rust. Caminhos e ambiente
+ficam em `config/api.ts` e `config/prisma-runtime.config.cjs`. Não há conversão
+ou leitura do banco legado. Feche o app antes de gerar migrations novas:
 
-### Pendente para a demanda 03
+```powershell
+npm run prisma:migrate -- --name minha_alteracao
+npm run prisma:generate
+```
 
-Criar modelos, CRUDs e migrations. O app empacotado executará `prisma migrate deploy`
-incluindo a CLI Prisma no pacote, pela rota oficial, aceitando o aumento de tamanho.
-Hoje `prisma` permanece em `devDependencies` e é excluído explicitamente do pacote
-(junto de `@prisma/engines`, pois há um peer opcional no client). Não há migrations, execução de
-migrations na inicialização nem CLI incluída no pacote. Os scripts de desenvolvimento
-`prisma:migrate` e `prisma:deploy` ficam disponíveis para a próxima demanda;
-no Prisma 7, rode `prisma:generate` explicitamente após alterações no schema.
+## Modelos e CRUD da demanda 03
+
+Cada linha abaixo tem `models/<nome>.model.ts`, `services/<nome>.service.ts`,
+`controllers/<nome>.controller.ts` e `routes/<nome>.routes.ts`.
+
+| Tabela de origem (referência) | Modelo / nome base | Coleção HTTP | Identificador / filtros GET |
+| --- | --- | --- | --- |
+| app_settings | AppSetting / appSetting | `/settings` | chave; `key` |
+| task_statuses | TaskStatus / taskStatus | `/task-statuses` | nome; `name` |
+| tasks | Task / task | `/tasks` | UUID; `statusName`, `parentTaskId`, `priority` |
+| tags | Tag / tag | `/tags` | UUID; `name` |
+| task_tags | TaskTag / taskTag | `/task-tags` | `taskId/tagId`; ambos como filtro |
+| time_entries | TimeEntry / timeEntry | `/time-entries` | UUID; `taskId` |
+| time_adjustments | TimeAdjustment / timeAdjustment | `/time-adjustments` | UUID; `taskId` |
+| task_templates | TaskTemplate / taskTemplate | `/task-templates` | UUID; `name` |
+| task_routines | TaskRoutine / taskRoutine | `/task-routines` | UUID; `name` |
+| routine_executions | RoutineExecution / routineExecution | `/routine-executions` | `itemId/occurrenceAt`; `itemId`, `taskId` |
+
+Os nomes físicos novos são os nomes dos modelos, com campos camelCase, sem aliases
+para estruturas antigas. A tabela técnica `schema_migrations` do legado não é uma
+entidade: o Prisma mantém seu próprio histórico `_prisma_migrations`. Perfis, que
+hoje são arquivos JSON, não ganham uma tabela nesta demanda.
+
+Templates mantêm `tagIds` e `subtasks` em JSON; rotinas expõem os campos existentes
+em colunas e mantêm `items` e `pausedItemStates` em JSON. Não foi criada uma tabela
+especulativa de itens. Por isso, `RoutineExecution.itemId` é validado pelos services
+contra os itens das rotinas, enquanto `taskId` possui chave estrangeira. A exclusão
+de uma rotina ou de seus itens limpa as execuções correspondentes.
+
+Todas as coleções oferecem `GET /colecao`, `POST /colecao`, e `GET`, `PUT`, `DELETE`
+em `/colecao/:id`. Para as duas chaves compostas, use os dois segmentos indicados
+na tabela; codifique `occurrenceAt` em URL. `PUT` aceita os campos editáveis enviados,
+preservando os omitidos. `POST` retorna 201; os demais retornam 200, inclusive DELETE
+com o registro removido. O corpo de sucesso sempre é `{ "data": ... }`, inclusive
+em `/health`. Erros são `{ "error": { "code": "...", "message": "..." } }`:
+400 para entrada inválida, 404 para registro ausente e 409 para conflitos.
+
+Exemplo de criação: `POST /tasks` com `{ "title": "Estudar" }`. O status inicial é
+selecionado pelo service; o nome da relação no contrato novo é `statusName`.
+`GET /tasks/pending`, `PATCH /tasks/:id/done` e `PATCH /tasks/:id/pending` usam os
+papéis dos status, sem depender dos nomes padrão. A conclusão preenche `completedAt`,
+pausa o cronômetro e pode concluir o pai configurado para conclusão por subtarefas.
+Use `parentTaskId=null` na query para listar apenas tarefas principais.
+
+Status e configurações usam suas chaves naturais, sem um ID artificial. Para remover
+um status em uso, informe `?replacement=<nome>`; status com função especial e o mínimo
+de status são protegidos. Tags respeitam os limites existentes e seus nomes são
+comparados sem diferenciar maiúsculas. `POST /task-tags` recebe `{ "taskId": "...",
+"tagId": "..." }`. A exclusão de tags limpa também referências em templates e rotinas.
+
+`POST /time-entries` recebe `taskId`, `startedAt` opcional e `endedAt` opcional/nulo;
+sem término, inicia uma sessão. Encerre com PUT e uma data ISO de término. Só existe
+uma sessão ativa, mesmo com pedidos concorrentes. Ajustes de tempo precisam de
+`seconds` diferente de zero. Datas devem ser ISO com fuso; datas invertidas,
+identificadores inválidos, campos desconhecidos e referências ausentes são rejeitados.
+`models/database.ts` mantém as operações de vários models na mesma transação, sem
+passar Prisma aos services. A geração automática de tarefas pelas rotinas e a troca
+das telas para HTTP permanecem na demanda 04; os CRUDs aqui persistem as entidades.
+
+Para validar as dez entidades contra um banco temporário novo, execute
+`npm run test:api`. O roteiro de Electron acima também verifica criação, consulta,
+conclusão e exclusão de uma tarefa pelo client HTTP, em dev ou no pacote indicado.
+
+Validação da demanda 03: migration inicial, CRUD das dez entidades, concorrência
+de sessões e testes de Electron com `app.asar` aprovados; build, TypeScript e lint
+da API também aprovados. A suíte geral mantém quatro falhas anteriores em
+notificações e migração de templates, fora da nova API.
+
+## Como criar uma nova entidade
+
+Defina primeiro os campos e relações no schema, gere a migration com a CLI e rode
+`prisma:generate`. O SQL da migration é gerado pelo Prisma; não escreva SQL manual.
+Depois siga as quatro camadas, usando o mesmo nome base:
+
+1. **Model:** crie `models/exemplo.model.ts` com `create`, `findAll`, `findById`,
+   `update` e `remove`, usando `database()` de `models/database.ts`. Todo acesso ao
+   Prisma fica aqui; auxiliares precisam atender a um uso real.
+2. **Service:** crie `services/exemplo.service.ts` com regras de negócio. Chame os
+   models e, quando houver alterações relacionadas, coordene-as com `atomic()`.
+   Não receba `req`/`res` nem importe o client gerado.
+3. **Controller:** crie `controllers/exemplo.controller.ts`, valide parâmetros,
+   query e corpo com os helpers de `controllers/validation.ts`, chame o service e
+   devolva `{ data }`. Use `ApiError` para erros previstos.
+4. **Routes:** crie `routes/exemplo.routes.ts`, mapeie verbos/caminhos aos controllers
+   e registre o router em `routes/index.ts`, já montado pelo servidor.
+
+Inclua testes HTTP para CRUD, validações, relações e regras da entidade em um banco
+novo. O SQL legado e o frontend permanecem independentes até a demanda 04.
 
 ## Compilar para Windows
 

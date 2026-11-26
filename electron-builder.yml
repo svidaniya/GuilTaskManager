@@ -7,11 +7,18 @@ files:
   - out/**
   - resources/**
   - package.json
-  # @prisma/client has an optional peer on the CLI; keep tooling out of this package.
-  - '!node_modules/prisma/**'
-  - '!node_modules/@prisma/engines/**'
+extraResources:
+  - from: src/prisma
+    to: prisma
+    filter:
+      - schema.prisma
+      - migrations/**
+  - from: src/config/prisma-runtime.config.cjs
+    to: prisma/prisma-runtime.config.cjs
 asarUnpack:
+  - node_modules/@prisma/engines/**
   - node_modules/better-sqlite3/**
+  - node_modules/@prisma/adapter-better-sqlite3/node_modules/better-sqlite3/**
   - resources/**
 win:
   executableName: guil

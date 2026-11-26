@@ -21,18 +21,21 @@ dialog.showErrorBox = (title, message) => {
 const packagedArgument = process.argv.find((argument) => argument.startsWith('--packaged='))
 if (packagedArgument) {
   const archive = resolve(packagedArgument.slice('--packaged='.length))
-  assert.equal(existsSync(join(archive, 'node_modules/prisma/package.json')), false)
-  assert.equal(existsSync(join(archive, 'node_modules/@prisma/engines/package.json')), false)
+  assert.equal(existsSync(join(archive, 'node_modules/prisma/package.json')), true)
   assert.equal(
-    existsSync(
-      join(`${archive}.unpacked`, 'node_modules/better-sqlite3/build/Release/better_sqlite3.node')
-    ),
+    existsSync(join(`${archive}.unpacked`, 'node_modules/@prisma/engines/package.json')),
     true
   )
+  const nativePaths = [
+    'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
+    'node_modules/@prisma/adapter-better-sqlite3/node_modules/better-sqlite3/build/Release/better_sqlite3.node'
+  ]
+  assert.ok(nativePaths.some((path) => existsSync(join(`${archive}.unpacked`, path))))
   Object.defineProperty(app, 'isPackaged', { value: true })
   app.setAppPath(archive)
   require(join(archive, 'out/main/index.js'))
 } else {
+  app.setAppPath(resolve('.'))
   require('../out/main/index.js')
 }
 
@@ -42,7 +45,7 @@ let baseUrl
 const timeout = setTimeout(() => {
   console.error('Electron API test timed out')
   app.exit(1)
-}, 20000)
+}, 60000)
 app.whenReady().then(async () => {
   try {
     let window
@@ -66,8 +69,20 @@ app.whenReady().then(async () => {
       ${client}
       return exports.request('/health');
     })()`)
-    assert.deepEqual(health, { status: 'ok' })
+    assert.deepEqual(health, { data: { status: 'ok' } })
     assert.equal(existsSync(join(app.getPath('userData'), 'api', 'guil.sqlite')), true)
+    const task = await window.webContents.executeJavaScript(`(async () => {
+      const exports = {};
+      ${client}
+      const created = await exports.request('/tasks', { method: 'POST', body: JSON.stringify({ title: 'Packaged CRUD' }) });
+      const task = created.data;
+      const updated = await exports.request('/tasks/' + task.id + '/done', { method: 'PATCH' });
+      if (!updated.data.completedAt) throw new Error('Task was not completed');
+      const read = await exports.request('/tasks/' + task.id);
+      await exports.request('/tasks/' + task.id, { method: 'DELETE' });
+      return read.data;
+    })()`)
+    assert.equal(task.title, 'Packaged CRUD')
     assert.deepEqual(rendererErrors, [])
     app.quit()
   } catch (error) {
@@ -87,7 +102,7 @@ app.on('will-quit', (event) => {
     probe.close(() => {
       clearTimeout(timeout)
       console.log(
-        'PASS: Prisma 7 + adapter connects, creates the database in userData, /health responds and quit releases the port.'
+        'PASS: migrations on a new userData database, Prisma CRUD via HTTP, /health and port release on quit.'
       )
       app.exit(0)
     })
