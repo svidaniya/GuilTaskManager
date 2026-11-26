@@ -1,9 +1,13 @@
+<img src="docs/icon.png" alt="Ícone do GuiL Sync Server" width="128">
+
 # GuiL
  
 Um gerenciador pessoal de tarefas para o desktop. **Gratuito e open source.**
  
 Use do jeito que está, de graça, ou modifique o que quiser. O código é seu para
 adaptar ao seu jeito de trabalhar.
+
+![Lista de tarefas do GuiL com tags, prioridades e prazos](docs/demo/01-lista.png)
  
 ## O que ele faz
  
@@ -19,6 +23,35 @@ adaptar ao seu jeito de trabalhar.
   [GuiL Sync Server](https://github.com/svidaniya/GuilSyncServer).
 - **Personalização:** tema claro ou escuro, cor primária, imagem de fundo e música de
   fundo.
+ 
+## Conheça as visões
+
+Diferentes formas de organizar suas tarefas.
+
+### Kanban
+
+Acompanhe o andamento das tarefas em colunas por status.
+
+![Quadro Kanban do GuiL com tarefas pendentes, em andamento e concluídas](docs/demo/02-kanban.png)
+
+### Tabela
+
+Compare status, prioridades, tags, prazos, estimativas e tempo gasto em uma única visão.
+
+![Tabela de tarefas do GuiL com prioridades, tags e controle de tempo](docs/demo/03-tabela.png)
+
+### Gantt
+
+Visualize o início e o prazo das tarefas em uma linha do tempo.
+
+![Gráfico de Gantt do GuiL com o planejamento das tarefas](docs/demo/04-gantt.png)
+
+### Perfis
+
+Cada perfil tem suas próprias tarefas, preferências e histórico.
+
+![Seleção de perfis do GuiL com exemplos de trabalho, estudos e projetos pessoais](docs/demo/05-perfis.png)
+
 ## Feito com
  
 Electron, React e TypeScript.
