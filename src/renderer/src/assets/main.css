@@ -1,5 +1,82 @@
 ﻿@import 'tailwindcss';
 
+/* Registered theme colors interpolate together, including surfaces, text and borders. */
+@property --background {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #111214;
+}
+@property --sidebar {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #151619;
+}
+@property --surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #191a1e;
+}
+@property --surface-raised {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1d1e23;
+}
+@property --surface-hover {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #24252b;
+}
+@property --foreground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e9e9ed;
+}
+@property --muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9698a2;
+}
+@property --subtle {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #696b75;
+}
+@property --border {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #292a30;
+}
+@property --border-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #222328;
+}
+@property --scrollbar-thumb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #45464f;
+}
+@property --scrollbar-thumb-hover {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #686a78;
+}
+@property --success {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #73c99a;
+}
+@property --danger {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ed8b8b;
+}
+@property --today {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e4a85f;
+}
+
 @property --primary {
   syntax: '<color>';
   inherits: true;
@@ -17,16 +94,39 @@
 }
 :root {
   --status-neutral: #8d909b;
-  transition:
-    --primary 350ms ease,
-    --primary-soft 350ms ease,
-    --primary-border 350ms ease;
+  --theme-transition-duration: 580ms;
+  --theme-transition-easing: ease;
+  transition-property:
+    --primary,
+    --primary-soft,
+    --primary-border,
+    --background,
+    --sidebar,
+    --surface,
+    --surface-raised,
+    --surface-hover,
+    --foreground,
+    --muted,
+    --subtle,
+    --border,
+    --border-soft,
+    --scrollbar-thumb,
+    --scrollbar-thumb-hover,
+    --success,
+    --danger,
+    --today;
+  transition-duration: var(--theme-transition-duration);
+  transition-timing-function: var(--theme-transition-easing);
 }
 :root[data-reduce-motion='true'] {
+  --theme-transition-duration: 0ms;
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { transition: none; }
+  :root {
+    --theme-transition-duration: 0ms;
+    transition: none;
+  }
 }
 
 :root,
@@ -2070,7 +2170,7 @@ button:focus-visible {
   color: var(--foreground);
   font-size: 10px;
 }
-.task-entering { animation: task-created 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.task-entering { animation: task-created 580ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .task-exiting {
   animation: task-removed 180ms cubic-bezier(0.4, 0, 1, 1) both;
   pointer-events: none;
@@ -5616,12 +5716,14 @@ button:focus-visible {
   color: var(--muted);
   font-size: 12px;
 }
+:root[data-reduce-motion='true'],
 :root[data-reduce-motion='true'] *,
 :root[data-reduce-motion='true'] *::before,
 :root[data-reduce-motion='true'] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition-property: none !important;
+  transition-duration: 0s !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
@@ -5631,7 +5733,9 @@ button:focus-visible {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
