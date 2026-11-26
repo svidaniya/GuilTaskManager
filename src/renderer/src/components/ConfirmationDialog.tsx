@@ -30,7 +30,7 @@ export function ConfirmationDialog({
         </p>
       </div>
       <div className="confirmation-dialog-actions">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button data-sound="back" type="button" variant="outline" onClick={onCancel}>
           Cancelar
         </Button>
         <Button

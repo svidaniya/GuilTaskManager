@@ -395,8 +395,7 @@ export function RoutinesPage(): React.JSX.Element {
         setupPending: isNew || routineTarget.setupPending,
         items: draftItems
       })
-      setRoutineTarget(saved)
-      setDraftItems(saved.items)
+      applySavedRoutine(saved)
       setView('items')
       await refresh()
     } catch (cause) {
@@ -412,6 +411,11 @@ export function RoutinesPage(): React.JSX.Element {
     setView('item')
   }
 
+  function applySavedRoutine(saved: TaskRoutine): void {
+    setRoutineTarget(saved)
+    setDraftItems(saved.items)
+  }
+
   async function saveItem(item: RoutineItem): Promise<void> {
     if (!routineTarget) return
     const nextItems = draftItems.some((entry) => entry.id === item.id)
@@ -421,8 +425,7 @@ export function RoutinesPage(): React.JSX.Element {
     setError('')
     try {
       const saved = await apiData.routines.save({ ...routineTarget, items: nextItems })
-      setRoutineTarget(saved)
-      setDraftItems(saved.items)
+      applySavedRoutine(saved)
       setView('items')
       await refresh()
     } catch (cause) {
@@ -439,8 +442,7 @@ export function RoutinesPage(): React.JSX.Element {
     try {
       const nextItems = draftItems.filter((entry) => entry.id !== item.id)
       const saved = await apiData.routines.save({ ...routineTarget, items: nextItems })
-      setRoutineTarget(saved)
-      setDraftItems(saved.items)
+      applySavedRoutine(saved)
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível remover a tarefa.')
@@ -599,7 +601,7 @@ export function RoutinesPage(): React.JSX.Element {
     return (
       <section className="page-section routine-page routine-subpage">
         <header className="routine-subpage-heading">
-          <Button variant="ghost" onClick={() => setView('list')}>
+          <Button data-sound="back" variant="ghost" onClick={() => setView('list')}>
             <ArrowLeft size={16} /> Voltar para Rotinas
           </Button>
           <div className="routine-subpage-heading-copy">
@@ -615,96 +617,7 @@ export function RoutinesPage(): React.JSX.Element {
             <span>2</span>
           </div>
         </header>
-        <form className="routine-details-form" onSubmit={(event) => void saveRoutineDetails(event)}>
-          <section className="routine-form-section">
-            <div className="routine-section-heading">
-              <div>
-                <h2>Identificação</h2>
-                <p>Dê um nome claro e reconhecível para esta rotina.</p>
-              </div>
-            </div>
-            <div className="routine-identification-grid">
-              <div className="routine-identification-main">
-                <label className="form-field">
-                  <span>Nome da rotina</span>
-                  <Input
-                    required
-                    maxLength={MAX_ROUTINE_NAME_LENGTH}
-                    value={routineName}
-                    onChange={(event) => setRoutineName(event.target.value)}
-                    placeholder="Ex.: Reuniões"
-                  />
-                </label>
-                <label className="form-field">
-                  <span>
-                    Descrição ou contexto <small>(opcional)</small>
-                  </span>
-                  <Textarea
-                    rows={4}
-                    maxLength={MAX_ROUTINE_DESCRIPTION_LENGTH}
-                    value={routineDescription}
-                    onChange={(event) => setRoutineDescription(event.target.value)}
-                    placeholder="Explique o objetivo deste grupo de tarefas."
-                  />
-                </label>
-              </div>
-              <IconPicker
-                label="Ícone da rotina"
-                value={routineIcon}
-                options={routineIconOptions}
-                onChange={setRoutineIcon}
-              />
-            </div>
-          </section>
-          <section className="routine-form-section">
-            <h2>Vigência</h2>
-            <p>Escolha quando a rotina começa e, se necessário, quando termina.</p>
-            <div className="routine-date-grid">
-              <div className="form-field">
-                <span>
-                  Data e hora de início <small>(obrigatório)</small>
-                </span>
-                <DateTimePicker
-                  label="Data e hora de início da rotina"
-                  value={startsAt}
-                  onChange={setStartsAt}
-                />
-              </div>
-              <div className="form-field">
-                <span>
-                  Data e hora de término <small>(opcional)</small>
-                </span>
-                <DateTimePicker
-                  label="Data e hora de término da rotina"
-                  value={endsAt}
-                  onChange={setEndsAt}
-                />
-              </div>
-            </div>
-          </section>
-          {!routineTarget && (
-            <section className="routine-form-section routine-first-run-section">
-              <h2>Primeira execução</h2>
-              <Checkbox checked={runImmediately} onChange={setRunImmediately}>
-                Criar as tarefas quando a rotina iniciar
-              </Checkbox>
-              <p>Se desativada, cada tarefa será criada no próximo horário programado.</p>
-            </section>
-          )}
-          {error && (
-            <p className="setting-feedback error" role="alert">
-              {error}
-            </p>
-          )}
-          <footer className="routine-page-footer">
-            <Button type="button" variant="ghost" onClick={() => setView('list')}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Salvando...' : 'Continuar para configurar tarefas'}
-            </Button>
-          </footer>
-        </form>
+        <RoutineDetailsForm routineName={routineName} setRoutineName={setRoutineName} routineDescription={routineDescription} setRoutineDescription={setRoutineDescription} routineIcon={routineIcon} setRoutineIcon={setRoutineIcon} startsAt={startsAt} setStartsAt={setStartsAt} endsAt={endsAt} setEndsAt={setEndsAt} runImmediately={runImmediately} setRunImmediately={setRunImmediately} routineTarget={routineTarget} error={error} busy={busy} saveRoutineDetails={saveRoutineDetails} onCancel={() => setView('list')} />
       </section>
     )
   }
@@ -713,7 +626,7 @@ export function RoutinesPage(): React.JSX.Element {
     return (
       <section className="page-section routine-page routine-subpage">
         <header className="routine-subpage-heading">
-          <Button variant="ghost" onClick={() => setView('list')}>
+          <Button data-sound="back" variant="ghost" onClick={() => setView('list')}>
             <ArrowLeft size={16} /> Voltar para Rotinas
           </Button>
           <div className="routine-subpage-heading-copy">
@@ -1318,7 +1231,7 @@ function RoutineItemEditor({
   return (
     <section className="page-section routine-page routine-subpage routine-item-editor-page">
       <header className="routine-subpage-heading">
-        <Button variant="ghost" onClick={onClose}>
+        <Button data-sound="back" variant="ghost" onClick={onClose}>
           <ArrowLeft size={16} /> Voltar às tarefas
         </Button>
         <div className="routine-subpage-heading-copy">
@@ -1558,7 +1471,7 @@ function RoutineItemEditor({
           </p>
         )}
         <footer className="routine-page-footer">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <Button data-sound="back" type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancelar
           </Button>
           <Button type="submit" disabled={busy}>
@@ -1567,5 +1480,118 @@ function RoutineItemEditor({
         </footer>
       </form>
     </section>
+  )
+}
+
+function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, setRoutineDescription, routineIcon, setRoutineIcon, startsAt, setStartsAt, endsAt, setEndsAt, runImmediately, setRunImmediately, routineTarget, error, busy, saveRoutineDetails, onCancel }: {
+  routineName: string
+  setRoutineName: (value: string) => void
+  routineDescription: string
+  setRoutineDescription: (value: string) => void
+  routineIcon: string
+  setRoutineIcon: (value: string) => void
+  startsAt: string
+  setStartsAt: (value: string) => void
+  endsAt: string
+  setEndsAt: (value: string) => void
+  runImmediately: boolean
+  setRunImmediately: (value: boolean) => void
+  routineTarget: TaskRoutine | null
+  error: string
+  busy: boolean
+  saveRoutineDetails: (event: React.FormEvent<HTMLFormElement>) => Promise<void>
+  onCancel: () => void
+}): React.JSX.Element {
+  return (
+        <form className="routine-details-form" onSubmit={(event) => void saveRoutineDetails(event)}>
+          <section className="routine-form-section">
+            <div className="routine-section-heading">
+              <div>
+                <h2>Identificação</h2>
+                <p>Dê um nome claro e reconhecível para esta rotina.</p>
+              </div>
+            </div>
+            <div className="routine-identification-grid">
+              <div className="routine-identification-main">
+                <label className="form-field">
+                  <span>Nome da rotina</span>
+                  <Input
+                    required
+                    maxLength={MAX_ROUTINE_NAME_LENGTH}
+                    value={routineName}
+                    onChange={(event) => setRoutineName(event.target.value)}
+                    placeholder="Ex.: Reuniões"
+                  />
+                </label>
+                <label className="form-field">
+                  <span>
+                    Descrição ou contexto <small>(opcional)</small>
+                  </span>
+                  <Textarea
+                    rows={4}
+                    maxLength={MAX_ROUTINE_DESCRIPTION_LENGTH}
+                    value={routineDescription}
+                    onChange={(event) => setRoutineDescription(event.target.value)}
+                    placeholder="Explique o objetivo deste grupo de tarefas."
+                  />
+                </label>
+              </div>
+              <IconPicker
+                label="Ícone da rotina"
+                value={routineIcon}
+                options={routineIconOptions}
+                onChange={setRoutineIcon}
+              />
+            </div>
+          </section>
+          <section className="routine-form-section">
+            <h2>Vigência</h2>
+            <p>Escolha quando a rotina começa e, se necessário, quando termina.</p>
+            <div className="routine-date-grid">
+              <div className="form-field">
+                <span>
+                  Data e hora de início <small>(obrigatório)</small>
+                </span>
+                <DateTimePicker
+                  label="Data e hora de início da rotina"
+                  value={startsAt}
+                  onChange={setStartsAt}
+                />
+              </div>
+              <div className="form-field">
+                <span>
+                  Data e hora de término <small>(opcional)</small>
+                </span>
+                <DateTimePicker
+                  label="Data e hora de término da rotina"
+                  value={endsAt}
+                  onChange={setEndsAt}
+                />
+              </div>
+            </div>
+          </section>
+          {!routineTarget && (
+            <section className="routine-form-section routine-first-run-section">
+              <h2>Primeira execução</h2>
+              <Checkbox checked={runImmediately} onChange={setRunImmediately}>
+                Criar as tarefas quando a rotina iniciar
+              </Checkbox>
+              <p>Se desativada, cada tarefa será criada no próximo horário programado.</p>
+            </section>
+          )}
+          {error && (
+            <p className="setting-feedback error" role="alert">
+              {error}
+            </p>
+          )}
+          <footer className="routine-page-footer">
+            <Button data-sound="back" type="button" variant="ghost" onClick={onCancel}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Salvando...' : 'Continuar para configurar tarefas'}
+            </Button>
+          </footer>
+        </form>
   )
 }

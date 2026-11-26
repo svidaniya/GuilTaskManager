@@ -42,6 +42,10 @@ import { TaskTable } from './TaskTable'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { TaskTemplatesDialog } from './TaskTemplatesDialog'
 
+// main.css: task-created 280ms + 40ms cleanup margin; task-removed 180ms + 10ms.
+const TASK_ENTER_CLEANUP_MS = 320
+const TASK_REMOVE_WAIT_MS = 190
+
 type PendingTaskDeletion =
   { kind: 'task'; task: Task } | { kind: 'group'; groupName: string; tasks: Task[] }
 
@@ -148,7 +152,7 @@ export function TaskWorkspace({
         ids.forEach((id) => next.delete(id))
         return next
       })
-    }, 320)
+    }, TASK_ENTER_CLEANUP_MS)
   }
 
   function clearTaskAnimation(ids: string[]): void {
@@ -172,7 +176,7 @@ export function TaskWorkspace({
       return next
     })
     setExitingTaskIds((current) => new Set([...current, ...ids]))
-    await new Promise((resolve) => window.setTimeout(resolve, 190))
+    await new Promise((resolve) => window.setTimeout(resolve, TASK_REMOVE_WAIT_MS))
   }
 
   useEffect(() => {

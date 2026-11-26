@@ -308,7 +308,7 @@ export function ProfileGate(): React.JSX.Element {
                 </p>
               )}
               <div className="profile-actions">
-                <Button
+                <Button data-sound="back"
                   disabled={busy}
                   onClick={() => {
                     setConfirmDelete(false)
@@ -446,7 +446,7 @@ export function ProfileGate(): React.JSX.Element {
                           Esta ação apaga permanentemente todas as tarefas, subtarefas e seus registros de tempo deste perfil.
                         </p>
                         <div className="profile-actions">
-                          <Button type="button" disabled={busy} onClick={() => setConfirmDeleteTasks(false)}>
+                          <Button data-sound="back" type="button" disabled={busy} onClick={() => setConfirmDeleteTasks(false)}>
                             Voltar
                           </Button>
                           <Button
@@ -519,7 +519,7 @@ export function ProfileGate(): React.JSX.Element {
                     </Button>
                   )}
                   <div className="profile-form-submit">
-                    <Button type="button" onClick={() => setEditing(null)}>
+                    <Button data-sound="back" type="button" onClick={() => setEditing(null)}>
                       Cancelar
                     </Button>
                     <Button

@@ -87,7 +87,7 @@ export function Modal({
       >
         <div className="profile-modal-heading">
           <h2 id={id}>{title}</h2>
-          <Button
+          <Button data-sound="back"
             type="button"
             variant="ghost"
             iconOnly

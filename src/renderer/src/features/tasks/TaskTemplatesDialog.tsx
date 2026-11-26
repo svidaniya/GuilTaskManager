@@ -41,6 +41,10 @@ import { markdownToPlainText } from './markdown'
 import { TemplateDateFields } from './TemplateDateFields'
 import { formatEstimate, parseDuration } from './taskUtils'
 
+// main.css: task-template-enter 380ms + 40ms cleanup margin; exit transition 220ms.
+const TEMPLATE_ENTER_CLEANUP_MS = 420
+const TEMPLATE_REMOVE_WAIT_MS = 220
+
 type Mode = 'list' | 'edit' | 'review'
 
 const emptySubtask = (): TaskTemplateSubtask => ({ title: '' })
@@ -103,7 +107,7 @@ export function TaskTemplatesDialog({
     setTemplates(items)
     if (enteringIds.size) {
       setEnteringTemplateIds(enteringIds)
-      window.setTimeout(() => setEnteringTemplateIds(new Set()), 420)
+      window.setTimeout(() => setEnteringTemplateIds(new Set()), TEMPLATE_ENTER_CLEANUP_MS)
     }
   }
 
@@ -243,7 +247,7 @@ export function TaskTemplatesDialog({
     setError('')
     setExitingTemplateIds(new Set([template.id]))
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 220))
+      await new Promise((resolve) => window.setTimeout(resolve, TEMPLATE_REMOVE_WAIT_MS))
       await apiData.templates.delete(template.id)
       setDeleting('')
       setSelectedTemplateIds((current) => current.filter((id) => id !== template.id))
@@ -273,7 +277,7 @@ export function TaskTemplatesDialog({
     setError('')
     setExitingTemplateIds(new Set(selectedTemplateIds))
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 220))
+      await new Promise((resolve) => window.setTimeout(resolve, TEMPLATE_REMOVE_WAIT_MS))
       for (const id of selectedTemplateIds) await apiData.templates.delete(id)
       setSelectedTemplateIds([])
       setConfirmBulkDelete(false)
@@ -357,7 +361,7 @@ export function TaskTemplatesDialog({
                           : `Excluir selecionados (${selectedTemplateIds.length})`}
                       </Button>
                       {confirmBulkDelete && (
-                        <Button
+                        <Button data-sound="back"
                           variant="ghost"
                           type="button"
                           disabled={busy}
@@ -426,7 +430,7 @@ export function TaskTemplatesDialog({
                         {deleting === template.id ? 'Confirmar' : <Trash2 size={14} aria-hidden="true" />}
                       </Button>
                       {deleting === template.id && (
-                        <Button variant="ghost" type="button" onClick={() => setDeleting('')}>
+                        <Button data-sound="back" variant="ghost" type="button" onClick={() => setDeleting('')}>
                           Cancelar
                         </Button>
                       )}
@@ -524,7 +528,7 @@ export function TaskTemplatesDialog({
               </div>
             )}
             <div className="task-template-footer">
-              <Button variant="secondary" type="button" onClick={onClose}>
+              <Button data-sound="back" variant="secondary" type="button" onClick={onClose}>
                 Fechar
               </Button>
             </div>
@@ -677,7 +681,7 @@ export function TaskTemplatesDialog({
               </p>
             )}
             <div className="task-template-footer">
-              <Button
+              <Button data-sound="back"
                 variant="secondary"
                 type="button"
                 disabled={busy}

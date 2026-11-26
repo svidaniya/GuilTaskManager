@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { Button, DateTimePicker, SelectPicker } from '../../components/ui'
 import { playUiSound } from '../../components/uiSounds'
-import { StatusPicker } from './TaskRow'
+import { StatusPicker } from './StatusPicker'
 import {
   formatDateTime,
   formatEstimate,
@@ -569,7 +569,7 @@ export function GanttBoard({
               quickDates={getTaskDateQuickOptions('due')}
             />
           </label>
-          <Button
+          <Button data-sound="back"
             variant="ghost"
             className="gantt-date-editor-close"
             type="button"

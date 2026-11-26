@@ -654,7 +654,7 @@ export function TagMultiSelect({
               placeholder="Buscar tags"
               onChange={(event) => setQuery(event.target.value)}
             />
-            <button type="button" aria-label="Fechar seletor" onClick={() => setOpen(false)}>
+            <button data-sound="back" type="button" aria-label="Fechar seletor" onClick={() => setOpen(false)}>
               <X size={13} />
             </button>
           </label>

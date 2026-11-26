@@ -249,7 +249,7 @@ function AppContent({
                   Abrir Pomodoro
                 </Button>
               </div>
-              <Button
+              <Button data-sound="back"
                 variant="ghost"
                 className="pomodoro-toast-close"
                 type="button"
@@ -322,11 +322,15 @@ function WorkspaceBackgroundMusic({
   onFadeOutCompleteRef.current = onFadeOutComplete
 
   useEffect(() => {
-    const audio = new Audio()
-    audio.crossOrigin = 'anonymous'
-    audio.src = sourceUrl ?? new URL('sounds/ui/WORKSPACE-BG.mp3', document.baseURI).toString()
-    audio.loop = false
-    audio.preload = 'auto'
+    function createWorkspaceAudio(): HTMLAudioElement {
+      const audio = new Audio()
+      audio.crossOrigin = 'anonymous'
+      audio.src = sourceUrl ?? new URL('sounds/ui/WORKSPACE-BG.mp3', document.baseURI).toString()
+      audio.loop = false
+      audio.preload = 'auto'
+      return audio
+    }
+    const audio = createWorkspaceAudio()
     const fadeInDurationMs = 8000
     const fadeOutDurationMs = 1800
     audio.volume = 0
@@ -461,7 +465,11 @@ function WorkspaceBackgroundMusic({
       applyVolume()
       if (!disposed) syncPlayback()
     }
-    audio.addEventListener('ended', handleEnded)
+    function registerAudioEvents(): () => void {
+      audio.addEventListener('ended', handleEnded)
+      return () => audio.removeEventListener('ended', handleEnded)
+    }
+    const removeAudioEvents = registerAudioEvents()
     const volumeTimer = window.setInterval(applyVolume, 40)
 
     syncPlaybackRef.current = syncPlayback
@@ -508,13 +516,13 @@ function WorkspaceBackgroundMusic({
         syncPlayback()
       })
 
-    return () => {
+    function disposePlayback(): void {
       disposed = true
       window.removeEventListener(MUSIC_EFFECTS_PREVIEW_EVENT, handleEffectsPreview)
       updateEffectsRef.current = () => {}
       musicEffects.dispose()
       window.clearInterval(volumeTimer)
-      audio.removeEventListener('ended', handleEnded)
+      removeAudioEvents()
       document.removeEventListener('visibilitychange', handleDocumentVisibility)
       window.removeEventListener('pointerdown', syncPlayback)
       window.removeEventListener('keydown', syncPlayback)
@@ -525,6 +533,7 @@ function WorkspaceBackgroundMusic({
       audio.volume = 0
       syncPlaybackRef.current = () => {}
     }
+    return disposePlayback
   }, [sourceUrl])
 
   useEffect(() => { updateEffectsRef.current() }, [effects])

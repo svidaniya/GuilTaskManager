@@ -97,6 +97,7 @@ export function ButtonSoundEffects(): null {
         return
       }
 
+      // data-sound: delete, back/cancel, confirm; dedicated skips this handler.
       const sound = button.dataset.sound
       if (sound === 'delete') {
         playUiSound('deleteButton')
@@ -110,10 +111,7 @@ export function ButtonSoundEffects(): null {
         playUiSound('confirmButton')
         return
       }
-      const label = `${button.textContent ?? ''} ${button.getAttribute('aria-label') ?? ''} ${button.title}`
-      if (/\b(voltar|cancelar|retornar|fechar|dispensar)\b/i.test(label))
-        playUiSound('backOrCancelButton')
-      else playUiSound('genericButton')
+      playUiSound('genericButton')
     }
 
     function playHoverSound(event: PointerEvent): void {

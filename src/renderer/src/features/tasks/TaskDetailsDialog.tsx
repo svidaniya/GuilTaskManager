@@ -1,14 +1,14 @@
+import { TaskTimeSection } from './TaskTimeSection'
+import { useTaskSessions } from './useTaskSessions'
 import { MAX_TASK_TITLE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from '../../../../shared/config'
 import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   AlertTriangle,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   BookmarkPlus,
   Flag,
   Pencil,
@@ -16,7 +16,6 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { Modal } from '../../components/Modal'
 import { playUiSound } from '../../components/uiSounds'
 import type {
@@ -24,7 +23,6 @@ import type {
   TaskPriority,
   TaskStatusDefinition,
   Tag,
-  TimeSession,
   TimeTrackerState,
   UpdateTaskInput,
   SaveTaskTemplateInput
@@ -49,9 +47,7 @@ import {
   toIsoDateTime,
   toLocalDateTime
 } from './taskUtils'
-import { TimeTrackerControl } from './TimeTrackerControl'
 
-const TIME_SESSION_PAGE_SIZE = 8
 
 export function TaskDetailsDialog({
   task,
@@ -123,134 +119,8 @@ export function TaskDetailsDialog({
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
   const [subtaskError, setSubtaskError] = useState('')
   const [subtaskBusy, setSubtaskBusy] = useState(false)
-  const [sessions, setSessions] = useState<TimeSession[]>([])
-  const [sessionStart, setSessionStart] = useState('')
-  const [sessionEnd, setSessionEnd] = useState('')
-  const [sessionDuration, setSessionDuration] = useState('')
-  const [editingSession, setEditingSession] = useState<TimeSession | null>(null)
-  const [sessionError, setSessionError] = useState('')
-  const [sessionBusy, setSessionBusy] = useState(false)
-  const [pendingSessionDelete, setPendingSessionDelete] = useState<TimeSession | null>(null)
-  const [sessionPage, setSessionPage] = useState(1)
-  const previousTaskIdRef = useRef(task.id)
-  const sessionPageCount = Math.max(1, Math.ceil(sessions.length / TIME_SESSION_PAGE_SIZE))
-  const currentSessionPage = Math.min(sessionPage, sessionPageCount)
-  const visibleSessions = sessions.slice(
-    (currentSessionPage - 1) * TIME_SESSION_PAGE_SIZE,
-    currentSessionPage * TIME_SESSION_PAGE_SIZE
-  )
-
-  async function refreshSessions(): Promise<void> {
-    const loadedSessions = await apiData.tracker.sessions.list(task.id)
-    setSessions(loadedSessions)
-    setSessionPage((page) =>
-      Math.min(page, Math.max(1, Math.ceil(loadedSessions.length / TIME_SESSION_PAGE_SIZE)))
-    )
-  }
-  useEffect(() => {
-    let cancelled = false
-    const taskChanged = previousTaskIdRef.current !== task.id
-    previousTaskIdRef.current = task.id
-    apiData.tracker.sessions
-      .list(task.id)
-      .then((loadedSessions) => {
-        if (!cancelled) {
-          setSessions(loadedSessions)
-          if (taskChanged) setSessionPage(1)
-        }
-      })
-      .catch((loadError: unknown) => {
-        if (!cancelled)
-          setSessionError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'Não foi possível carregar o histórico.'
-          )
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [task.id, trackerActive, trackerStartedAt])
-
-  function updateSessionDuration(start: string, end: string): void {
-    if (!start || !end) return
-    const seconds = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 1000)
-    setSessionDuration(seconds > 0 ? formatEstimate(seconds) : '')
-  }
-
-  function beginSessionEdit(session: TimeSession): void {
-    const start = toLocalDateTime(session.startedAt)
-    const end = toLocalDateTime(session.endedAt)
-    setEditingSession(session)
-    setSessionStart(start)
-    setSessionEnd(end)
-    setSessionDuration(formatEstimate(session.durationSeconds))
-    setSessionError('')
-  }
-
-  async function saveSession(): Promise<void> {
-    let durationSeconds: number | null
-    try {
-      durationSeconds = parseDuration(sessionDuration)
-    } catch (error) {
-      setSessionError(error instanceof Error ? error.message : 'Duração inválida.')
-      return
-    }
-    if (!sessionStart || !sessionEnd) {
-      setSessionError('Informe o início e o término da sessão.')
-      return
-    }
-    if (!durationSeconds || !Number.isSafeInteger(durationSeconds)) {
-      setSessionError('Informe uma duração maior que zero.')
-      return
-    }
-    const startMs = new Date(sessionStart).getTime()
-    const endMs = new Date(sessionEnd).getTime()
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
-      setSessionError('O término deve ser posterior ao início.')
-      return
-    }
-    const expectedEnd = startMs + durationSeconds * 1000
-    if (Math.abs(endMs - expectedEnd) > 60000) {
-      setSessionError('A duração deve corresponder ao intervalo entre início e término.')
-      return
-    }
-    setSessionBusy(true)
-    try {
-      const wasEditing = Boolean(editingSession)
-      const input = { startedAt: toIsoDateTime(sessionStart)!, endedAt: toIsoDateTime(sessionEnd)! }
-      await onTimeMutation(() =>
-        editingSession
-          ? apiData.tracker.sessions.update(editingSession.id, input)
-          : apiData.tracker.sessions.create(task.id, input)
-      )
-      await refreshSessions()
-      if (!wasEditing) setSessionPage(1)
-      setEditingSession(null)
-      setSessionStart('')
-      setSessionEnd('')
-      setSessionDuration('')
-      setSessionError('')
-    } catch (error) {
-      setSessionError(error instanceof Error ? error.message : 'Não foi possível salvar a sessão.')
-    } finally {
-      setSessionBusy(false)
-    }
-  }
-
-  async function removeSession(session: TimeSession): Promise<void> {
-    setSessionBusy(true)
-    try {
-      await onTimeMutation(() => apiData.tracker.sessions.delete(session.id))
-      await refreshSessions()
-      if (editingSession?.id === session.id) setEditingSession(null)
-      setSessionError('')
-    } catch (error) {
-      setSessionError(error instanceof Error ? error.message : 'Não foi possível excluir a sessão.')
-    } finally {
-      setSessionBusy(false)
-    }
-  }
+  const timeSectionProps = { task, trackerActive, trackerStartedAt, trackedSeconds, currentTime, onTrackerToggle, trackerDisabled, trackerUnavailable, trackerRunning, onTimeMutation }
+  const timeSessions = useTaskSessions(timeSectionProps)
 
   function changeStartAt(value: string): void {
     setStartAt(value)
@@ -396,7 +266,7 @@ export function TaskDetailsDialog({
             >
               <BookmarkPlus size={16} />
             </Button>
-            <button
+            <button data-sound="back"
               className="task-icon-action"
               type="button"
               aria-label="Fechar detalhes"
@@ -626,235 +496,14 @@ export function TaskDetailsDialog({
               </Checkbox>
             </div>
           </ContentSection>
-          <ContentSection
-            collapsible={true}
-            defaultCollapsed={true}
-            title="Rastreamento de tempo"
-            className="form-field full-field task-form-section"
-          >
-            <div className={`task-tracker-summary${trackerActive ? ' is-running' : ''}`}>
-              <div className="task-tracker-summary-heading">
-                <span className="task-tracker-total-label">TEMPO RASTREADO</span>
-                <span className="task-tracker-state">
-                  {trackerActive ? 'Em andamento' : 'Pausado'}
-                </span>
-              </div>
-              <div className="task-dialog-tracker">
-                <TimeTrackerControl
-                  taskId={task.id}
-                  taskTitle={task.title}
-                  active={trackerActive}
-                  startedAt={trackerStartedAt}
-                  totalSeconds={trackedSeconds}
-                  currentTime={currentTime}
-                  onToggle={onTrackerToggle}
-                  disabled={
-                    trackerDisabled || sessionBusy || (trackerUnavailable && !trackerActive)
-                  }
-                  onReset={async () => {
-                    setSessionBusy(true)
-                    try {
-                      await onTimeMutation(() => apiData.tracker.reset(task.id))
-                      await refreshSessions()
-                      setSessionPage(1)
-                      setEditingSession(null)
-                      setSessionStart('')
-                      setSessionEnd('')
-                      setSessionDuration('')
-                      setSessionError('')
-                    } catch (resetError) {
-                      setSessionError(
-                        resetError instanceof Error
-                          ? resetError.message
-                          : 'Não foi possível reiniciar o rastreamento.'
-                      )
-                    } finally {
-                      setSessionBusy(false)
-                    }
-                  }}
-                />
-              </div>
-            </div>
-            <div className="time-comparison mt-5">
-              <div>
-                <span>Tempo estimado</span>
-                <strong>
-                  {task.estimatedSeconds === null
-                    ? 'Sem estimativa'
-                    : formatEstimate(task.estimatedSeconds)}
-                </strong>
-              </div>
-              <div>
-                <span>Tempo real</span>
-                <strong>
-                  {formatEstimate(
-                    trackedSeconds +
-                      (trackerActive && trackerStartedAt
-                        ? Math.max(
-                            0,
-                            Math.floor((currentTime - new Date(trackerStartedAt).getTime()) / 1000)
-                          )
-                        : 0)
-                  )}
-                </strong>
-              </div>
-            </div>
-            <div className="time-session-form">
-              <h3>{editingSession ? 'Editar sessão' : 'Adicionar sessão manual'}</h3>
-              <div className="time-session-fields">
-                <label className="form-field">
-                  <span>Início</span>
-                  <DateTimePicker
-                    label="Início da sessão"
-                    value={sessionStart}
-                    onChange={(value) => {
-                      setSessionStart(value)
-                      updateSessionDuration(value, sessionEnd)
-                    }}
-                  />
-                </label>
-                <label className="form-field">
-                  <span>Término</span>
-                  <DateTimePicker
-                    label="Término da sessão"
-                    value={sessionEnd}
-                    onChange={(value) => {
-                      setSessionEnd(value)
-                      updateSessionDuration(sessionStart, value)
-                    }}
-                  />
-                </label>
-                <label className="form-field">
-                  <span>Duração</span>
-                  <Input
-                    className="duration-input"
-                    aria-label="Duração da sessão"
-                    placeholder="Ex.: 1h 20m"
-                    value={sessionDuration}
-                    onChange={(event) => setSessionDuration(event.target.value)}
-                  />
-                </label>
-              </div>
-              <div className="time-session-form-actions">
-                {editingSession && (
-                  <Button variant="ghost" type="button" onClick={() => setEditingSession(null)}>
-                    Cancelar edição
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  type="button"
-                  data-sound="confirm"
-                  disabled={
-                    sessionBusy ||
-                    trackerRunning ||
-                    !sessionStart ||
-                    !sessionEnd ||
-                    !sessionDuration.trim()
-                  }
-                  onClick={() => void saveSession()}
-                >
-                  <Plus size={13} />
-                  {editingSession ? 'Salvar sessão' : 'Adicionar sessão'}
-                </Button>
-              </div>
-              {sessionError && (
-                <span className="field-error" role="alert">
-                  {sessionError}
-                </span>
-              )}
-            </div>
-            <div className="time-session-history">
-              <h3>Histórico de sessões</h3>
-              {sessions.length === 0 ? (
-                <p className="time-session-empty">Nenhuma sessão registrada.</p>
-              ) : (
-                <>
-                  <div className="time-session-list-header">
-                    <span>Início</span>
-                    <span>Término</span>
-                    <span>Duração</span>
-                    <span className="sr-only">Ações</span>
-                  </div>
-                  {visibleSessions.map((session) => (
-                    <div className="time-session-row" key={session.id}>
-                      <time dateTime={session.startedAt}>
-                        {formatDateTime(session.startedAt, humanDateOptions)}
-                      </time>
-                      <time dateTime={session.endedAt}>
-                        {formatDateTime(session.endedAt, humanDateOptions)}
-                      </time>
-                      <strong>{formatEstimate(session.durationSeconds)}</strong>
-                      <span className="time-session-actions">
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          aria-label="Editar sessão"
-                          disabled={sessionBusy || trackerRunning}
-                          onClick={() => beginSessionEdit(session)}
-                        >
-                          <Pencil size={13} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          aria-label="Excluir sessão"
-                          disabled={sessionBusy || trackerRunning}
-                          onClick={() => setPendingSessionDelete(session)}
-                        >
-                          <Trash2 size={13} />
-                        </Button>
-                      </span>
-                    </div>
-                  ))}
-                  {sessionPageCount > 1 && (
-                    <nav className="time-session-pagination" aria-label="Paginação do histórico">
-                      <span>
-                        {Math.min(
-                          (currentSessionPage - 1) * TIME_SESSION_PAGE_SIZE + 1,
-                          sessions.length
-                        )}
-                        –{Math.min(currentSessionPage * TIME_SESSION_PAGE_SIZE, sessions.length)} de{' '}
-                        {sessions.length}
-                      </span>
-                      <div>
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          aria-label="Página anterior do histórico"
-                          disabled={currentSessionPage <= 1}
-                          onClick={() => setSessionPage((page) => Math.max(1, page - 1))}
-                        >
-                          <ChevronLeft size={14} />
-                        </Button>
-                        <span>
-                          Página {currentSessionPage} de {sessionPageCount}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          type="button"
-                          aria-label="Próxima página do histórico"
-                          disabled={currentSessionPage >= sessionPageCount}
-                          onClick={() =>
-                            setSessionPage((page) => Math.min(sessionPageCount, page + 1))
-                          }
-                        >
-                          <ChevronRight size={14} />
-                        </Button>
-                      </div>
-                    </nav>
-                  )}
-                </>
-              )}
-            </div>
-          </ContentSection>
+<TaskTimeSection {...timeSectionProps} state={timeSessions} editing={true} />
           {error && (
             <p className="task-error dialog-error" role="alert">
               {error}
             </p>
           )}
           <footer className="task-dialog-footer">
-              <Button variant="secondary" className="dialog-cancel" type="button" onClick={() => setIsEditing(false)}>
+              <Button data-sound="back" variant="secondary" className="dialog-cancel" type="button" onClick={() => setIsEditing(false)}>
               Cancelar edição
             </Button>
             <Button
@@ -935,29 +584,13 @@ export function TaskDetailsDialog({
               {subtaskError && <p className="setting-feedback error" role="alert">{subtaskError}</p>}
               <p className="task-detail-note">{task.completeWhenSubtasksComplete ? 'Concluir todas as subtarefas também conclui esta tarefa.' : 'A tarefa não é concluída automaticamente com as subtarefas.'}</p>
             </ContentSection>
-            <ContentSection title="Rastreamento de tempo" className="task-detail-section">
-              <div className="task-detail-section-heading"><span>{trackerActive ? 'Em andamento' : 'Pausado'}</span></div>
-              <TimeTrackerControl taskId={task.id} taskTitle={task.title} active={trackerActive} startedAt={trackerStartedAt} totalSeconds={trackedSeconds} currentTime={currentTime} onToggle={onTrackerToggle} disabled={trackerDisabled || (trackerUnavailable && !trackerActive)} />
-              {sessions.length ? <ul className="task-detail-sessions">{sessions.map((session) => <li key={session.id}><span>{formatDateTime(session.startedAt, humanDateOptions)} — {formatDateTime(session.endedAt, humanDateOptions)}</span><strong>{formatEstimate(session.durationSeconds)}</strong></li>)}</ul> : <p className="task-detail-empty">Nenhuma sessão registrada.</p>}
-            </ContentSection>
+<TaskTimeSection {...timeSectionProps} state={timeSessions} editing={false} />
             {error && <p className="task-error dialog-error" role="alert">{error}</p>}
-            <footer className="task-dialog-footer"><Button variant="secondary" type="button" onClick={onClose}>Fechar</Button></footer>
+            <footer className="task-dialog-footer"><Button data-sound="back" variant="secondary" type="button" onClick={onClose}>Fechar</Button></footer>
           </div>
         )}
       </section>
-      {pendingSessionDelete && (
-        <ConfirmationDialog
-          title="Excluir sessão?"
-          message="Excluir esta sessão de trabalho? Esta ação não pode ser desfeita."
-          confirmLabel="Excluir sessão"
-          onCancel={() => setPendingSessionDelete(null)}
-          onConfirm={() => {
-            const session = pendingSessionDelete
-            setPendingSessionDelete(null)
-            void removeSession(session)
-          }}
-        />
-      )}
+
       {showTemplateSave && (
         <Modal
           title="Salvar como modelo"
@@ -970,7 +603,7 @@ export function TaskDetailsDialog({
                 Modelo “{templateName}” salvo.
               </p>
               <div className="task-template-footer">
-                <Button variant="primary" type="button" onClick={() => setShowTemplateSave(false)}>
+                <Button data-sound="back" variant="primary" type="button" onClick={() => setShowTemplateSave(false)}>
                   Fechar
                 </Button>
               </div>
@@ -1000,7 +633,7 @@ export function TaskDetailsDialog({
                 </p>
               )}
               <div className="task-template-footer">
-                <Button
+                <Button data-sound="back"
                   variant="secondary"
                   type="button"
                   disabled={templateSaveBusy}

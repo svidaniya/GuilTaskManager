@@ -12,7 +12,7 @@ import {
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
 import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
-import { StatusPicker } from './TaskRow'
+import { StatusPicker } from './StatusPicker'
 import { TimeTrackerControl } from './TimeTrackerControl'
 import type { TaskGroup, TaskSortField } from './organizeTasks'
 
