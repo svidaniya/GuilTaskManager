@@ -1,3 +1,4 @@
+import { COMMON_TEXT } from '../../config/texts'
 import { TaskTimeSection } from './TaskTimeSection'
 import { useTaskSessions } from './useTaskSessions'
 import { MAX_TASK_TITLE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from '../../../../shared/config'
@@ -513,7 +514,7 @@ export function TaskDetailsDialog({
               data-sound="confirm"
               disabled={isSaving}
             >
-              {isSaving ? 'Salvando...' : 'Salvar alterações'}
+              {isSaving ? COMMON_TEXT.saving : COMMON_TEXT.saveChanges}
             </Button>
           </footer>
         </form>
@@ -522,7 +523,7 @@ export function TaskDetailsDialog({
           <div className="task-detail-view">
             <ContentSection title="Informações gerais" className="task-detail-section task-detail-overview">
               <div className="task-detail-hero-top">
-                <span className="task-detail-status" style={{ '--status-color': taskStatus?.color ?? '#8d909b' } as React.CSSProperties}>{task.status}</span>
+                <span className="task-detail-status" style={{ '--status-color': taskStatus?.color ?? 'var(--status-neutral)' } as React.CSSProperties}>{task.status}</span>
                 {task.priority && <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={12} fill="currentColor" />{priorityLabel(task.priority)}</span>}
               </div>
               <h3 className="task-detail-title">{task.title}</h3>
@@ -639,10 +640,10 @@ export function TaskDetailsDialog({
                   disabled={templateSaveBusy}
                   onClick={() => setShowTemplateSave(false)}
                 >
-                  Cancelar
+                  {COMMON_TEXT.cancel}
                 </Button>
                 <Button variant="primary" type="submit" disabled={templateSaveBusy}>
-                  {templateSaveBusy ? 'Salvando...' : 'Salvar modelo'}
+                  {templateSaveBusy ? COMMON_TEXT.saving : 'Salvar modelo'}
                 </Button>
               </div>
             </form>

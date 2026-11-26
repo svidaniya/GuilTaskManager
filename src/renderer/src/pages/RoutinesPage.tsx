@@ -1,3 +1,5 @@
+import { COMMON_TEXT } from '../config/texts'
+import { emptyContent, copyTemplate } from '../features/tasks/templateContent'
 import {
   MAX_ROUTINE_NAME_LENGTH,
   MAX_ROUTINE_DESCRIPTION_LENGTH,
@@ -71,7 +73,7 @@ import { usePreferences, usePriorityLabel } from '../features/settings/preferenc
 import { PRIORITIES } from '../../../shared/preferences'
 import { MarkdownDescription } from '../features/tasks/MarkdownDescription'
 import { TemplateDateFields } from '../features/tasks/TemplateDateFields'
-import { formatDateTime, formatEstimate, parseDuration } from '../features/tasks/taskUtils'
+import { toLocalDateTime, formatDateTime, formatEstimate, parseDuration } from '../features/tasks/taskUtils'
 
 const unitOptions = [
   { value: 'minutes', label: 'Minutos' },
@@ -116,29 +118,6 @@ const routineIconOptions = [
   { value: 'Camera', label: 'Fotografia', icon: Camera }
 ]
 const routineIconMap = new Map(routineIconOptions.map((option) => [option.value, option.icon]))
-const emptyContent = (): TaskTemplateContent => ({
-  title: '',
-  description: '',
-  estimatedSeconds: null,
-  priority: null,
-  tagIds: [],
-  startScheduleMode: null,
-  startDayOffset: null,
-  startFixedTime: null,
-  startElapsedMinutes: null,
-  dueScheduleMode: null,
-  dueDayOffset: null,
-  dueFixedTime: null,
-  dueElapsedMinutes: null,
-  subtasks: []
-})
-
-function localDateTimeValue(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  const pad = (part: number): string => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
 
 function frequencyLabel(item: RoutineItem): string {
   if (item.frequency === 'once') return 'Uma vez'
@@ -210,24 +189,6 @@ function itemStatusLabel(status: RoutineItem['status']): string {
   return { active: 'Ativo', paused: 'Pausado', ended: 'Encerrado', failed: 'Com falha' }[status]
 }
 
-function copyTemplate(template: TaskTemplate): TaskTemplateContent {
-  return {
-    title: template.title,
-    description: template.description,
-    estimatedSeconds: template.estimatedSeconds,
-    priority: template.priority,
-    tagIds: [...template.tagIds],
-    startScheduleMode: template.startScheduleMode,
-    startDayOffset: template.startDayOffset,
-    startFixedTime: template.startFixedTime,
-    startElapsedMinutes: template.startElapsedMinutes,
-    dueScheduleMode: template.dueScheduleMode,
-    dueDayOffset: template.dueDayOffset,
-    dueFixedTime: template.dueFixedTime,
-    dueElapsedMinutes: template.dueElapsedMinutes,
-    subtasks: template.subtasks.map(({ title }) => ({ title }))
-  }
-}
 
 export function RoutinesPage(): React.JSX.Element {
   const { preferences } = usePreferences()
@@ -340,7 +301,7 @@ export function RoutinesPage(): React.JSX.Element {
     setRoutineName('')
     setRoutineIcon('CalendarDays')
     setRoutineDescription('')
-    setStartsAt(localDateTimeValue(new Date().toISOString()))
+    setStartsAt(toLocalDateTime(new Date().toISOString()))
     setEndsAt('')
     setRunImmediately(false)
     setDraftItems([])
@@ -353,8 +314,8 @@ export function RoutinesPage(): React.JSX.Element {
     setRoutineName(routine.name)
     setRoutineIcon(routine.icon && routineIconMap.has(routine.icon) ? routine.icon : 'CalendarDays')
     setRoutineDescription(routine.description)
-    setStartsAt(localDateTimeValue(routine.startsAt))
-    setEndsAt(localDateTimeValue(routine.endsAt))
+    setStartsAt(toLocalDateTime(routine.startsAt))
+    setEndsAt(toLocalDateTime(routine.endsAt))
     setRunImmediately(routine.runImmediately)
     setDraftItems(
       routine.items.map((item) => ({
@@ -1472,10 +1433,10 @@ function RoutineItemEditor({
         )}
         <footer className="routine-page-footer">
           <Button data-sound="back" type="button" variant="ghost" onClick={onClose} disabled={busy}>
-            Cancelar
+            {COMMON_TEXT.cancel}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Salvando...' : item ? 'Salvar alterações' : 'Adicionar tarefa à rotina'}
+            {busy ? COMMON_TEXT.saving : item ? COMMON_TEXT.saveChanges : 'Adicionar tarefa à rotina'}
           </Button>
         </footer>
       </form>
@@ -1586,10 +1547,10 @@ function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, s
           )}
           <footer className="routine-page-footer">
             <Button data-sound="back" type="button" variant="ghost" onClick={onCancel}>
-              Cancelar
+              {COMMON_TEXT.cancel}
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? 'Salvando...' : 'Continuar para configurar tarefas'}
+              {busy ? COMMON_TEXT.saving : 'Continuar para configurar tarefas'}
             </Button>
           </footer>
         </form>

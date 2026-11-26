@@ -1,13 +1,10 @@
+import { AUDIO_PATHS } from '../config/audio'
 import { getUiSoundsVolume } from '../components/uiSounds'
-import type { NotificationOptions, NotificationSound } from '../../../shared/notifications'
+import type { NotificationOptions } from '../../../shared/notifications'
 import { validateNotificationOptions } from '../../../shared/notifications'
 export type { NotificationOptions, NotificationSound } from '../../../shared/notifications'
 
-const soundPaths: Record<Exclude<NotificationSound, 'none'>, string> = {
-  generic: 'sounds/notifications/GENERIC-NOTIFICATION.wav',
-  pomodoro: 'sounds/notifications/POMODORO-COMPLETE.wav',
-  attention: 'sounds/ui/ATENTION-SOUND.mp3'
-}
+const soundPaths = AUDIO_PATHS.notifications
 
 export async function notify(options: NotificationOptions): Promise<void> {
   validateNotificationOptions(options)

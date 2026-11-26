@@ -1,3 +1,5 @@
+import { COMMON_TEXT } from '../../config/texts'
+import { emptyContent, copyTemplate } from './templateContent'
 import {
   MAX_TASK_TITLE_LENGTH,
   MAX_TEMPLATE_NAME_LENGTH,
@@ -133,22 +135,7 @@ export function TaskTemplatesDialog({
   function begin(template: TaskTemplate, nextMode: Exclude<Mode, 'list'>): void {
     setTarget(nextMode === 'edit' ? template : null)
     setName(template.name)
-    const nextContent: TaskTemplateContent = {
-      title: template.title,
-      description: template.description,
-      estimatedSeconds: template.estimatedSeconds,
-      priority: template.priority,
-      tagIds: [...template.tagIds],
-      startScheduleMode: template.startScheduleMode,
-      startDayOffset: template.startDayOffset,
-      startFixedTime: template.startFixedTime,
-      startElapsedMinutes: template.startElapsedMinutes,
-      dueScheduleMode: template.dueScheduleMode,
-      dueDayOffset: template.dueDayOffset,
-      dueFixedTime: template.dueFixedTime,
-      dueElapsedMinutes: template.dueElapsedMinutes,
-      subtasks: template.subtasks.map((item) => ({ title: item.title }))
-    }
+    const nextContent = copyTemplate(template)
     setContent(nextContent)
     setEstimate(formatEstimate(template.estimatedSeconds))
     setError('')
@@ -158,22 +145,7 @@ export function TaskTemplatesDialog({
   function beginNew(): void {
     setTarget(null)
     setName('')
-    setContent({
-      title: '',
-      description: '',
-      estimatedSeconds: null,
-      priority: null,
-      tagIds: [],
-      startScheduleMode: null,
-      startDayOffset: null,
-      startFixedTime: null,
-      startElapsedMinutes: null,
-      dueScheduleMode: null,
-      dueDayOffset: null,
-      dueFixedTime: null,
-      dueElapsedMinutes: null,
-      subtasks: []
-    })
+    setContent(emptyContent())
     setEstimate('')
     setError('')
     setMode('edit')
@@ -367,7 +339,7 @@ export function TaskTemplatesDialog({
                           disabled={busy}
                           onClick={() => setConfirmBulkDelete(false)}
                         >
-                          Cancelar
+                          {COMMON_TEXT.cancel}
                         </Button>
                       )}
                     </div>
@@ -431,7 +403,7 @@ export function TaskTemplatesDialog({
                       </Button>
                       {deleting === template.id && (
                         <Button data-sound="back" variant="ghost" type="button" onClick={() => setDeleting('')}>
-                          Cancelar
+                          {COMMON_TEXT.cancel}
                         </Button>
                       )}
                       <Button
@@ -694,7 +666,7 @@ export function TaskTemplatesDialog({
               </Button>
               <Button variant="primary" type="submit" disabled={busy}>
                 {busy
-                  ? 'Salvando...'
+                  ? COMMON_TEXT.saving
                   : mode === 'review'
                     ? 'Criar tarefa'
                     : target

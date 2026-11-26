@@ -38,7 +38,7 @@ export function KanbanBoard({
     return statusNames.map((name) => ({
       status: statuses.find((item) => item.name === name) ?? {
         name,
-        color: '#8d909b',
+        color: 'var(--status-neutral)',
         position: statusNames.length,
         isInitial: false,
         isCompleted: false,

@@ -1,3 +1,4 @@
+import { COMMON_TEXT } from '../config/texts'
 import { useId } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from './ui'
@@ -31,7 +32,7 @@ export function ConfirmationDialog({
       </div>
       <div className="confirmation-dialog-actions">
         <Button data-sound="back" type="button" variant="outline" onClick={onCancel}>
-          Cancelar
+          {COMMON_TEXT.cancel}
         </Button>
         <Button
           type="button"

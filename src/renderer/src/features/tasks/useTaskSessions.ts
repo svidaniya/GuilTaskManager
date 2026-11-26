@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Task, TimeSession, TimeTrackerState } from '../../../../shared/task'
 import { data as apiData } from '../../api/data'
 import { formatEstimate, parseDuration, toLocalDateTime, toIsoDateTime } from './taskUtils'
+// datetime-local inputs and toLocalDateTime display minutes, truncating stored seconds.
+// Allow one minute when comparing a recorded duration with that displayed interval.
+const SESSION_DURATION_TOLERANCE_MS = 60_000
 const TIME_SESSION_PAGE_SIZE = 8
 export type TimeSectionProps = {
   task: Task
@@ -135,7 +138,7 @@ export function useTaskSessions({
       return
     }
     const expectedEnd = startMs + durationSeconds * 1000
-    if (Math.abs(endMs - expectedEnd) > 60000) {
+    if (Math.abs(endMs - expectedEnd) > SESSION_DURATION_TOLERANCE_MS) {
       setSessionError('A duração deve corresponder ao intervalo entre início e término.')
       return
     }

@@ -16,6 +16,7 @@
   initial-value: #9989ff4a;
 }
 :root {
+  --status-neutral: #8d909b;
   transition:
     --primary 350ms ease,
     --primary-soft 350ms ease,
@@ -2944,7 +2945,7 @@ button:focus-visible {
   color: var(--muted);
 }
 .status-pendente {
-  --status-color: #8d909b;
+  --status-color: var(--status-neutral);
 }
 .status-em-andamento {
   --status-color: var(--primary);

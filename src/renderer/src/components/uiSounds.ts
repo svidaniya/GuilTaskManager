@@ -1,19 +1,5 @@
-const soundPaths = {
-  genericButton: 'sounds/ui/GENERIC-BUTTON-CLICK.wav',
-  hover: 'sounds/ui/HOVER-SOUND.wav',
-  confirmButton: 'sounds/ui/CONFIRM-BUTTON-CLICK.wav',
-  backOrCancelButton: 'sounds/ui/BACK-OR-CANCEL-BUTTON-CLICK.wav',
-  deleteButton: 'sounds/ui/DELETE-BUTTON-CLICK.wav',
-  attention: 'sounds/ui/ATENTION-SOUND.mp3',
-  checkboxOn: 'sounds/ui/CHECK_BTN.wav',
-  checkboxOff: 'sounds/ui/CHECK_BTN_OFF.wav',
-  scroll: 'sounds/ui/SCROLL.wav',
-  kanbanGrab: 'sounds/ui/KANBAN-GRAB.wav',
-  kanbanLeave: 'sounds/ui/KANBAN-LEAVE.wav',
-  welcome: 'sounds/ui/WELCOME-SOUND.mp3',
-  profileEnter: 'sounds/ui/PROFILE-ENTER-SOUND.wav',
-  newTask: 'sounds/ui/NEW-TASK.wav'
-} as const
+import { AUDIO_PATHS } from '../config/audio'
+const soundPaths = AUDIO_PATHS.ui
 
 export type UiSound = keyof typeof soundPaths
 

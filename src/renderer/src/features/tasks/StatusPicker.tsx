@@ -17,7 +17,7 @@ export function StatusPicker({
   const menuRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const definition = statuses.find((item) => item.name === status)
-  const colorStyle = { '--status-color': definition?.color ?? '#8d909b' } as React.CSSProperties
+  const colorStyle = { '--status-color': definition?.color ?? 'var(--status-neutral)' } as React.CSSProperties
 
   return (
     <details

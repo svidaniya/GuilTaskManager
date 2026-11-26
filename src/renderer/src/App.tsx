@@ -1,3 +1,4 @@
+import { AUDIO_PATHS } from './config/audio'
 import type { Profile } from '../../shared/profile'
 import type { WorkspaceMusicEffects } from '../../shared/preferences'
 import { createMusicEffects, MUSIC_EFFECTS_PREVIEW_EVENT } from './components/workspaceMusicEffects'
@@ -325,7 +326,7 @@ function WorkspaceBackgroundMusic({
     function createWorkspaceAudio(): HTMLAudioElement {
       const audio = new Audio()
       audio.crossOrigin = 'anonymous'
-      audio.src = sourceUrl ?? new URL('sounds/ui/WORKSPACE-BG.mp3', document.baseURI).toString()
+      audio.src = sourceUrl ?? new URL(AUDIO_PATHS.workspace, document.baseURI).toString()
       audio.loop = false
       audio.preload = 'auto'
       return audio
