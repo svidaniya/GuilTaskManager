@@ -596,6 +596,7 @@ button:focus-visible {
 
 .pomodoro-page {
   max-width: 860px;
+  margin-inline: auto;
 }
 .pomodoro-card {
   display: grid;
