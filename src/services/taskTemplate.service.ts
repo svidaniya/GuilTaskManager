@@ -1,3 +1,7 @@
+import type { TaskTemplateContent, Task as WorkspaceTask } from '../shared/task'
+import * as taskService from './task.service'
+import * as taskLinks from './taskTag.service'
+import * as workspace from './workspaceTask.service'
 import * as model from '../models/taskTemplate.model'
 import type { TaskTemplate } from '../models/taskTemplate.model'
 import { atomic } from '../models/database'
@@ -53,4 +57,84 @@ export function update(id: string, data: Partial<TaskTemplateData>): Promise<Tas
 export async function remove(id: string): Promise<TaskTemplate> {
   await findById(id)
   return model.remove(id)
+}
+
+export function duplicate(id: string): Promise<TaskTemplate> {
+  return atomic(async () => {
+    const original = await findById(id)
+    const names = new Set((await findAll()).map((item) => item.name.toLocaleLowerCase('pt-BR')))
+    const base = `${original.name} (cópia)`.slice(0, 200)
+    let name = base,
+      suffix = 2
+    while (names.has(name.toLocaleLowerCase('pt-BR'))) {
+      const ending = ` ${suffix++}`
+      name = `${base.slice(0, 200 - ending.length)}${ending}`
+    }
+    return create({
+      name,
+      title: original.title,
+      description: original.description,
+      priority: original.priority,
+      estimatedSeconds: original.estimatedSeconds,
+      tagIds: original.tagIds as string[],
+      subtasks: original.subtasks as { title: string }[],
+      startScheduleMode: original.startScheduleMode,
+      startDayOffset: original.startDayOffset,
+      startFixedTime: original.startFixedTime,
+      startElapsedMinutes: original.startElapsedMinutes,
+      dueScheduleMode: original.dueScheduleMode,
+      dueDayOffset: original.dueDayOffset,
+      dueFixedTime: original.dueFixedTime,
+      dueElapsedMinutes: original.dueElapsedMinutes
+    })
+  })
+}
+export function templateDate(
+  mode: 'fixed' | 'after' | null,
+  dayOffset: number | null,
+  fixedTime: string | null,
+  elapsedMinutes: number | null,
+  usedAt: Date
+): Date | null {
+  if (mode === null || dayOffset === null) return null
+  if (mode === 'after')
+    return new Date(usedAt.getTime() + dayOffset * 86400000 + (elapsedMinutes ?? 0) * 60000)
+  const date = new Date(usedAt)
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + dayOffset)
+  const [hours, minutes] = (fixedTime ?? '09:00').split(':').map(Number)
+  date.setHours(hours, minutes, 0, 0)
+  return date
+}
+export function instantiate(
+  content: TaskTemplateContent,
+  occurrenceAt = new Date()
+): Promise<WorkspaceTask> {
+  return atomic(async () => {
+    await checkContent(content)
+    const root = await taskService.create({
+      title: content.title,
+      description: content.description,
+      priority: content.priority,
+      estimatedSeconds: content.estimatedSeconds,
+      startAt: templateDate(
+        content.startScheduleMode,
+        content.startDayOffset,
+        content.startFixedTime,
+        content.startElapsedMinutes,
+        occurrenceAt
+      ),
+      dueAt: templateDate(
+        content.dueScheduleMode,
+        content.dueDayOffset,
+        content.dueFixedTime,
+        content.dueElapsedMinutes,
+        occurrenceAt
+      )
+    })
+    for (const tagId of content.tagIds) await taskLinks.create({ taskId: root.id, tagId })
+    for (const child of content.subtasks)
+      await taskService.create({ title: child.title, parentTaskId: root.id })
+    return workspace.findById(root.id)
+  })
 }

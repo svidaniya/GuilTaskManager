@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, CirclePlus, RotateCcw, Trash2 } from 'lucide-react'
 import type { TaskStatusDefinition } from '../../../../shared/task'
@@ -17,7 +18,7 @@ export function StatusSettings(): React.JSX.Element {
   const [color, setColor] = useState('#8b7cf6')
   const [error, setError] = useState('')
   useEffect(() => {
-    window.api.statuses
+    apiData.statuses
       .list()
       .then(setStatuses)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar status.'))
@@ -34,7 +35,7 @@ export function StatusSettings(): React.JSX.Element {
     previous?: string
   ): Promise<void> {
     try {
-      setStatuses(await window.api.statuses.save(input, previous))
+      setStatuses(await apiData.statuses.save(input, previous))
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível salvar o status.')
@@ -42,7 +43,7 @@ export function StatusSettings(): React.JSX.Element {
   }
   async function remove(item: TaskStatusDefinition, replacement: string): Promise<void> {
     try {
-      setStatuses(await window.api.statuses.delete(item.name, replacement))
+      setStatuses(await apiData.statuses.delete(item.name, replacement))
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível excluir o status.')
@@ -50,7 +51,7 @@ export function StatusSettings(): React.JSX.Element {
   }
   async function reset(): Promise<void> {
     try {
-      setStatuses(await window.api.statuses.reset())
+      setStatuses(await apiData.statuses.reset())
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'N\u00e3o foi poss\u00edvel restaurar os status.')

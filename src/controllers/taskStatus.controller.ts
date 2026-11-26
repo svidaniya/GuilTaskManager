@@ -38,3 +38,7 @@ export async function remove(request: Request, response: Response): Promise<void
     )
   })
 }
+
+export async function reset(_request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.reset() })
+}

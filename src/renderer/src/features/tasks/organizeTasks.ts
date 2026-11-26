@@ -16,54 +16,7 @@ import {
 
 export { DEFAULT_TASK_ORGANIZATION }
 export type { SortDirection, TaskGroupBy, TaskOrganization, TaskSortField }
-export const TASK_ORGANIZATION_STORAGE_KEY = 'guil.taskOrganization'
 export const TASK_COLLAPSED_GROUPS_STORAGE_KEY = 'guil.taskCollapsedGroups'
-
-export function readTaskOrganization(): TaskOrganization {
-  try {
-    const saved = localStorage.getItem(TASK_ORGANIZATION_STORAGE_KEY)
-    if (!saved) return DEFAULT_TASK_ORGANIZATION
-    const value = JSON.parse(saved) as Partial<TaskOrganization> & { groupByStatus?: unknown }
-    const fields: TaskSortField[] = [
-      'title',
-      'priority',
-      'startAt',
-      'dueAt',
-      'estimatedSeconds',
-      'tracked',
-      'createdAt'
-    ]
-    return {
-      field: fields.includes(value.field as TaskSortField)
-        ? (value.field as TaskSortField)
-        : DEFAULT_TASK_ORGANIZATION.field,
-      direction: value.direction === 'desc' ? 'desc' : 'asc',
-      groupBy:
-        value.groupBy === 'status' || value.groupBy === 'tag' || value.groupBy === 'priority'
-          ? value.groupBy
-          : value.groupBy === 'none' || value.groupBy === undefined
-            ? value.groupByStatus === true
-              ? 'status'
-              : 'none'
-            : 'none'
-    }
-  } catch {
-    return DEFAULT_TASK_ORGANIZATION
-  }
-}
-
-export function readCollapsedTaskGroups(): Set<string> {
-  try {
-    const saved = localStorage.getItem(TASK_COLLAPSED_GROUPS_STORAGE_KEY)
-    if (!saved) return new Set()
-    const groups: unknown = JSON.parse(saved)
-    return new Set(
-      Array.isArray(groups) ? groups.filter((name): name is string => typeof name === 'string') : []
-    )
-  } catch {
-    return new Set()
-  }
-}
 
 export function sortTasks(
   tasks: Task[],

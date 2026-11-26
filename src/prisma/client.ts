@@ -17,3 +17,9 @@ export function getPrismaClient(databaseUrl?: string): PrismaClient {
   }
   return client
 }
+
+export async function releasePrismaClient(): Promise<void> {
+  await client?.$disconnect()
+  client = undefined
+  configuredUrl = undefined
+}

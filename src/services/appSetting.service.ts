@@ -1,3 +1,4 @@
+import { atomic } from '../models/database'
 import * as model from '../models/appSetting.model'
 import type { AppSetting } from '../models/appSetting.model'
 import type { AppSettingData, JsonValue } from '../shared/api'
@@ -36,4 +37,10 @@ export async function update(id: string, data: Partial<AppSettingData>): Promise
 export async function remove(id: string): Promise<AppSetting> {
   await findById(id)
   return model.remove(id)
+}
+
+export function setValue(key: string, value: JsonValue): Promise<AppSetting> {
+  return atomic(async () =>
+    (await model.findById(key)) ? update(key, { value }) : create({ key, value })
+  )
 }

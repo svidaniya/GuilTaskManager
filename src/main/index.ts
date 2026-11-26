@@ -15,67 +15,10 @@ import {
 } from 'electron'
 import AutoLaunch from 'auto-launch'
 import { copyFile, mkdir, readFile, writeFile, stat, unlink } from 'node:fs/promises'
-import {
-  listProfiles,
-  saveProfile,
-  deleteProfile,
-  activateProfile,
-  leaveProfile,
-  requireProfile,
-  getProfileDatabasePath,
-  deleteAllProfileTasks
-} from './profiles'
-import { basename, extname, join, resolve, sep } from 'path'
+import { basename, extname, join } from 'path'
 import { randomUUID } from 'node:crypto'
 import { MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB } from '../shared/preferences'
-import { fileURLToPath } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import type {
-  CreateTaskInput,
-  TaskStatus,
-  UpdateTaskInput,
-  SaveTaskTemplateInput,
-  TaskTemplateContent
-} from '../shared/task'
-import {
-  cancelTask,
-  closeDatabase,
-  completeTask,
-  createTask,
-  deleteTask,
-  listTasks,
-  readSetting,
-  removeSetting,
-  reopenTask,
-  setTaskStatus,
-  listTaskStatuses,
-  saveTaskStatus,
-  deleteTaskStatus,
-  resetTaskStatuses,
-  listTags,
-  saveTag,
-  deleteTag,
-  updateTask,
-  writeSetting,
-  getTimeTrackerState,
-  startTaskTimer,
-  pauseTaskTimer,
-  listTimeSessions,
-  createTimeSession,
-  updateTimeSession,
-  deleteTimeSession,
-  resetTaskTime,
-  listTaskTemplates,
-  saveTaskTemplate,
-  duplicateTaskTemplate,
-  deleteTaskTemplate,
-  createTasksFromTemplate,
-  listTaskRoutines,
-  saveTaskRoutine,
-  deleteTaskRoutine,
-  setRoutinePaused,
-  processTaskRoutineOccurrences
-} from './database'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -150,21 +93,6 @@ function registerStartupHandlers(): void {
   })
 }
 
-function registerPersistenceHandlers(): void {
-  ipcMain.handle('storage:get', (_event, key: unknown) =>
-    handleStorageOperation(() => readSetting(key as string))
-  )
-  ipcMain.handle('storage:set', (_event, key: unknown, value: unknown) =>
-    handleStorageOperation(() => {
-      writeSetting(key as string, value)
-      return true
-    })
-  )
-  ipcMain.handle('storage:remove', (_event, key: unknown) =>
-    handleStorageOperation(() => removeSetting(key as string))
-  )
-}
-
 function registerNotificationHandlers(): void {
   ipcMain.handle(
     'notifications:show',
@@ -204,118 +132,7 @@ function showNativeNotification(title: string, description: string): Promise<voi
   })
 }
 
-function registerTaskHandlers(): void {
-  ipcMain.handle('tracker:get', () => handleStorageOperation(getTimeTrackerState))
-  ipcMain.handle('tracker:start', (_event, id: unknown) =>
-    handleStorageOperation(() => startTaskTimer(id as string))
-  )
-  ipcMain.handle('tracker:pause', (_event, id: unknown, endedAt: unknown) =>
-    handleStorageOperation(() => pauseTaskTimer(id as string, endedAt as string | undefined))
-  )
-  ipcMain.handle('tracker:reset', (_event, id: unknown) =>
-    handleStorageOperation(() => resetTaskTime(id as string))
-  )
-  ipcMain.handle('tracker:sessions:list', (_event, id: unknown) =>
-    handleStorageOperation(() => listTimeSessions(id as string))
-  )
-  ipcMain.handle('tracker:sessions:create', (_event, id: unknown, input: unknown) =>
-    handleStorageOperation(() =>
-      createTimeSession(id as string, input as import('../shared/task').TimeSessionInput)
-    )
-  )
-  ipcMain.handle('tracker:sessions:update', (_event, id: unknown, input: unknown) =>
-    handleStorageOperation(() =>
-      updateTimeSession(id as string, input as import('../shared/task').TimeSessionInput)
-    )
-  )
-  ipcMain.handle('tracker:sessions:delete', (_event, id: unknown) =>
-    handleStorageOperation(() => deleteTimeSession(id as string))
-  )
-  ipcMain.handle('tags:list', () => handleStorageOperation(listTags))
-  ipcMain.handle('tags:save', (_event, input: unknown, id: unknown) =>
-    handleStorageOperation(() =>
-      saveTag(input as import('../shared/task').TagInput, id as string | undefined)
-    )
-  )
-  ipcMain.handle('tags:delete', (_event, id: unknown) =>
-    handleStorageOperation(() => deleteTag(id as string))
-  )
-  ipcMain.handle('statuses:list', () => handleStorageOperation(listTaskStatuses))
-  ipcMain.handle('statuses:reset', () => handleStorageOperation(resetTaskStatuses))
-  ipcMain.handle('statuses:save', (_event, input: unknown, previous: unknown) =>
-    handleStorageOperation(() =>
-      saveTaskStatus(
-        input as import('../shared/task').TaskStatusInput,
-        previous as string | undefined
-      )
-    )
-  )
-  ipcMain.handle('statuses:delete', (_event, name: unknown, replacement: unknown) =>
-    handleStorageOperation(() => deleteTaskStatus(name as string, replacement as string))
-  )
-  ipcMain.handle('tasks:list', () => handleStorageOperation(listTasks))
-  ipcMain.handle('tasks:create', (_event, input: unknown) =>
-    handleStorageOperation(() => createTask(input as CreateTaskInput))
-  )
-  ipcMain.handle('tasks:update', (_event, id: unknown, input: unknown) =>
-    handleStorageOperation(() => updateTask(id as string, input as UpdateTaskInput))
-  )
-  ipcMain.handle('tasks:set-status', (_event, id: unknown, status: unknown) =>
-    handleStorageOperation(() => setTaskStatus(id as string, status as TaskStatus))
-  )
-  ipcMain.handle('tasks:complete', (_event, id: unknown) =>
-    handleStorageOperation(() => completeTask(id as string))
-  )
-  ipcMain.handle('tasks:reopen', (_event, id: unknown) =>
-    handleStorageOperation(() => reopenTask(id as string))
-  )
-  ipcMain.handle('tasks:cancel', (_event, id: unknown) =>
-    handleStorageOperation(() => cancelTask(id as string))
-  )
-  ipcMain.handle('tasks:delete', (_event, id: unknown) =>
-    handleStorageOperation(() => deleteTask(id as string))
-  )
-  ipcMain.handle('templates:list', () => handleStorageOperation(listTaskTemplates))
-  ipcMain.handle('templates:save', (_event, input: unknown, id: unknown) =>
-    handleStorageOperation(() =>
-      saveTaskTemplate(input as SaveTaskTemplateInput, id as string | undefined)
-    )
-  )
-  ipcMain.handle('templates:duplicate', (_event, id: unknown) =>
-    handleStorageOperation(() => duplicateTaskTemplate(id as string))
-  )
-  ipcMain.handle('templates:delete', (_event, id: unknown) =>
-    handleStorageOperation(() => deleteTaskTemplate(id as string))
-  )
-  ipcMain.handle('templates:create-task', (_event, input: unknown) =>
-    handleStorageOperation(() => createTasksFromTemplate(input as TaskTemplateContent))
-  )
-  ipcMain.handle('routines:list', () => handleStorageOperation(listTaskRoutines))
-  ipcMain.handle('routines:save', (_event, routine: unknown) =>
-    handleStorageOperation(() => {
-      const saved = saveTaskRoutine(routine as import('../shared/task').TaskRoutine)
-      runDueTaskRoutines()
-      return saved
-    })
-  )
-  ipcMain.handle('routines:delete', (_event, id: unknown) =>
-    handleStorageOperation(() => deleteTaskRoutine(id as string))
-  )
-  ipcMain.handle('routines:pause', (_event, id: unknown, paused: unknown, itemId: unknown) =>
-    handleStorageOperation(() =>
-      setRoutinePaused(
-        id as string,
-        paused === true,
-        typeof itemId === 'string' ? itemId : undefined
-      )
-    )
-  )
-}
-
-function runDueTaskRoutines(): void {
-  try {
-    requireProfile()
-    const executions = processTaskRoutineOccurrences()
+function notifyRoutineExecutions(executions: import('../services/taskRoutine.service').RoutineNotice[]): void {
     for (const execution of executions) {
       if (!execution.taskTitles.length) continue
       const visibleTitles = execution.taskTitles.slice(0, 3).map((title) => `• ${title}`)
@@ -334,25 +151,6 @@ function runDueTaskRoutines(): void {
         // A indisponibilidade do sistema de notificações não afeta a execução da rotina.
       })
     }
-  } catch {
-    // No active profile, there are no profile routines to process.
-  }
-}
-
-function handleStorageOperation<T>(
-  operation: () => T,
-  needsProfile = true
-): { ok: true; value: T } | { ok: false; error: string } {
-  try {
-    if (needsProfile) requireProfile()
-    return { ok: true, value: operation() }
-  } catch (error) {
-    console.error('Falha na persistência local:', error)
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'Não foi possível acessar os dados locais.'
-    }
-  }
 }
 
 function createWindow(): void {
@@ -464,7 +262,7 @@ app.whenReady().then(async () => {
     appPath: app.getAppPath(),
     rendererUrl: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
   })
-  localApi = await startServer(apiConfig)
+  localApi = await startServer(apiConfig, notifyRoutineExecutions)
   console.log(`API local: ${localApi.baseUrl} (${apiConfig.environment})`)
   ipcMain.handle('api:base-url', () => localApi!.baseUrl)
 
@@ -563,41 +361,6 @@ app.whenReady().then(async () => {
     }
   )
 
-  ipcMain.handle('profiles:list', () => handleStorageOperation(listProfiles, false))
-  ipcMain.handle('profiles:database-path', (_event, id: unknown) =>
-    handleStorageOperation(() => {
-      if (app.isPackaged) return null
-      if (typeof id !== 'string') throw new Error('Perfil inválido.')
-      return getProfileDatabasePath(id)
-    }, false)
-  )
-  ipcMain.handle('profiles:delete-all-tasks', (_event, id: unknown) =>
-    handleStorageOperation(() => {
-      if (app.isPackaged) throw new Error('Esta ação só está disponível em desenvolvimento.')
-      if (typeof id !== 'string') throw new Error('Perfil inválido.')
-      return deleteAllProfileTasks(id)
-    }, false)
-  )
-  ipcMain.handle('profiles:delete', (_event, id) =>
-    handleStorageOperation(() => {
-      deleteProfile(id)
-    }, false)
-  )
-  ipcMain.handle('profiles:save', (_event, input, id) =>
-    handleStorageOperation(() => saveProfile(input, id), false)
-  )
-  ipcMain.handle('profiles:activate', (_event, id) =>
-    handleStorageOperation(() => {
-      const profile = activateProfile(id)
-      runDueTaskRoutines()
-      return profile
-    }, false)
-  )
-  ipcMain.handle('profiles:leave', () =>
-    handleStorageOperation(() => {
-      leaveProfile()
-    })
-  )
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
   // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
@@ -725,28 +488,6 @@ app.whenReady().then(async () => {
       }
     }
   })
-  ipcMain.handle('app:workspace-music:resolve-legacy', async (_event, url: unknown) => {
-    try {
-      if (typeof url !== 'string' || !url.startsWith('file:'))
-        throw new Error('O caminho da música antiga é inválido.')
-      const legacyPath = resolve(fileURLToPath(url))
-      const musicDirectory = resolve(join(app.getPath('userData'), 'data', 'workspace-music'))
-      if (!legacyPath.startsWith(`${musicDirectory}${sep}`))
-        throw new Error('O arquivo antigo não pertence à pasta de músicas do GuiL.')
-      const filename = basename(legacyPath)
-      const extension = extname(filename).slice(1).toLowerCase()
-      if (!/^[0-9a-f-]{36}$/i.test(basename(filename, extname(filename))) ||
-          !['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(extension))
-        throw new Error('O arquivo antigo da música é inválido.')
-      await stat(legacyPath)
-      return {
-        ok: true,
-        value: { url: `guil-music://workspace/${filename}`, name: filename }
-      }
-    } catch {
-      return { ok: true, value: null }
-    }
-  })
   ipcMain.handle(
     'app:window-is-visible',
     () =>
@@ -759,12 +500,8 @@ app.whenReady().then(async () => {
       )
   )
   registerStartupHandlers()
-  registerPersistenceHandlers()
   registerNotificationHandlers()
-  registerTaskHandlers()
 
-  runDueTaskRoutines()
-  setInterval(runDueTaskRoutines, 60_000)
 
   createTray()
   createWindow()
@@ -799,7 +536,6 @@ app.on('before-quit', (event) => {
     app.quit()
   })
 })
-app.on('before-quit', closeDatabase)
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.

@@ -6,10 +6,12 @@ const { mkdtempSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const Module = require('node:module')
+const rendererDataBootstrap = require('./helpers/renderer-data.cjs')
 
 // Exercise the built application and its real IPC/database in an isolated profile.
 const profile = mkdtempSync(join(tmpdir(), 'guil-preferences-ui-'))
 app.setPath('userData', profile)
+app.setAppPath(resolve('.'))
 BrowserWindow.prototype.show = function () {
   /* Keep the test window hidden. */
 }
@@ -28,10 +30,17 @@ main._compile(
 
 const delay = (ms) => new Promise((done) => setTimeout(done, ms))
 let window
-const evaluate = (code) =>
-  window.webContents.executeJavaScript(code, true).catch((error) => {
+const evaluate = async (code) => {
+  if (code.includes('__testData')) {
+    await window.webContents.executeJavaScript(`if (!window.__testData) ${rendererDataBootstrap()}`)
+    await window.webContents.executeJavaScript(
+      `window.__testData.profiles.selected().then(profile => window.__testClient.setProfileContext(profile?.id ?? null))`
+    )
+  }
+  return window.webContents.executeJavaScript(code, true).catch((error) => {
     throw new Error(`Renderer script failed: ${code}\n${error.message}`)
   })
+}
 async function waitFor(code) {
   for (let index = 0; index < 100; index++) {
     if (await evaluate(code)) return
@@ -103,8 +112,8 @@ app.whenReady().then(async () => {
     await evaluate(`document.querySelector('.profile-choice').click()`)
     await waitFor(`!!document.querySelector('.primary-nav')`)
     await evaluate(`(async () => {
-      const task = await window.api.tasks.create({ title: 'Validar personalização' });
-      await window.api.tasks.update(task.id, { title: task.title, priority: 'Alta', startAt: new Date().toISOString(), dueAt: new Date(Date.now() + 86400000).toISOString() });
+      const task = await window.__testData.tasks.create({ title: 'Validar personalização' });
+      await window.__testData.tasks.update(task.id, { title: task.title, priority: 'Alta', startAt: new Date().toISOString(), dueAt: new Date(Date.now() + 86400000).toISOString() });
     })()`)
     await clickText('Configurações')
     await clickText('Claro')
@@ -124,7 +133,7 @@ app.whenReady().then(async () => {
       `!![...document.querySelectorAll('[role="status"]')].find((item) => item.textContent.includes('Prioridades salvas.'))`
     )
     await screenshot('settings-light')
-    const tasksBefore = await evaluate('window.api.tasks.list()')
+    const tasksBefore = await evaluate('window.__testData.tasks.list()')
     assert.equal(await evaluate("'backup' in window.api || 'ai' in window.api"), false)
     for (const label of ['Exportar backup', 'Importar backup', 'Ativar assistente GuiL']) {
       await clickText(label)
@@ -139,7 +148,7 @@ app.whenReady().then(async () => {
       `document.querySelector('main [role=status]')?.textContent === 'Funcionalidade indisponível'`
     )
     assert.equal(await evaluate("!!document.querySelector('textarea')"), false)
-    assert.deepEqual(await evaluate('window.api.tasks.list()'), tasksBefore)
+    assert.deepEqual(await evaluate('window.__testData.tasks.list()'), tasksBefore)
     if (process.argv.includes('--legacy-features-only')) {
       console.log(
         'PASS: unavailable feature notices, removed preload APIs and preserved tasks in real Electron.'
@@ -170,10 +179,14 @@ app.whenReady().then(async () => {
       await screenshot(`${view === 'Tarefas' ? 'list' : view.toLowerCase()}-dark`)
     }
     await evaluate(`location.reload()`)
-    await waitFor(`!!document.querySelector('.profile-choice')`)
-    await evaluate(`document.querySelector('.profile-choice').click()`)
     await waitFor(
-      `document.querySelector('.nav-item[aria-current="page"]')?.textContent.trim() === 'Kanban'`
+      `!!document.querySelector('.primary-nav') && document.body.textContent.includes('Importante')`
+    )
+    assert.equal(
+      await evaluate(
+        `window.__testData.storage.get('app.preferences').then(value => value.initialView)`
+      ),
+      'gantt'
     )
     assert.equal(await evaluate(`document.documentElement.dataset.theme`), 'dark')
     assert.equal(await evaluate(`document.documentElement.dataset.density`), 'compact')
@@ -207,7 +220,7 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true)
     await evaluate(`document.querySelectorAll('.profile-choice')[1].click()`)
     await waitFor(`!!document.querySelector('.primary-nav')`)
-    assert.equal(await evaluate(`window.api.tasks.list().then(tasks => tasks.length)`), 0)
+    assert.equal(await evaluate(`window.__testData.tasks.list().then(tasks => tasks.length)`), 0)
     assert.equal(await evaluate(`document.documentElement.dataset.theme`), 'dark')
     assert.equal(await evaluate(`document.documentElement.dataset.density`), 'comfortable')
     await evaluate(`document.querySelector('button[aria-label="Trocar perfil"]').click()`)
@@ -217,14 +230,14 @@ app.whenReady().then(async () => {
     await clickText('Excluir perfil')
     await screenshot('profile-delete-confirmation')
     await clickText('Cancelar')
-    assert.equal(await evaluate(`window.api.profiles.list().then(items => items.length)`), 2)
+    assert.equal(await evaluate(`window.__testData.profiles.list().then(items => items.length)`), 2)
     await clickText('Excluir perfil')
     await clickText('Excluir definitivamente')
     await waitFor(
       `document.querySelectorAll('.profile-choice').length === 2 && !document.querySelector('[role="dialog"]')`
     )
     assert.equal(
-      await evaluate(`window.api.profiles.list().then(items => items[0].name)`),
+      await evaluate(`window.__testData.profiles.list().then(items => items[0].name)`),
       'Meu perfil'
     )
     await clickText('Gerenciar perfis')
@@ -235,7 +248,7 @@ app.whenReady().then(async () => {
     await waitFor(
       `document.querySelectorAll('.profile-choice').length === 1 && !document.querySelector('[role="dialog"]')`
     )
-    assert.equal(await evaluate(`window.api.profiles.list().then(items => items.length)`), 0)
+    assert.equal(await evaluate(`window.__testData.profiles.list().then(items => items.length)`), 0)
     console.log(
       'PASS: real Electron profiles, isolated data, settings, unavailable feature notices, all views, themes, focus, small window and reload.'
     )

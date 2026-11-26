@@ -1,3 +1,4 @@
+import { data as apiData } from '../api/data'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
 import {
@@ -47,7 +48,7 @@ export function PomodoroPage({
 
   useEffect(() => {
     let cancelled = false
-    window.api.storage
+    apiData.storage
       .get(POMODORO_STORAGE_KEY)
       .then((stored) => {
         const next = clearGeneralPomodoroCycles(
@@ -75,7 +76,7 @@ export function PomodoroPage({
   useEffect(() => {
     if (!active) return
     let cancelled = false
-    Promise.all([window.api.tasks.list(), window.api.statuses.list()])
+    Promise.all([apiData.tasks.list(), apiData.statuses.list()])
       .then(([tasks, statuses]) => {
         if (cancelled) return
         const terminalStatuses = new Set(
@@ -103,7 +104,7 @@ export function PomodoroPage({
   }, [active, taskAttempt])
 
   const saveState = useCallback(async (next: PomodoroState): Promise<void> => {
-    await window.api.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
+    await apiData.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
     stateRef.current = next
     setState(next)
     setError('')
@@ -129,23 +130,23 @@ export function PomodoroPage({
   const pauseLinkedTracker = useCallback(
     async (taskId: string | null, endedAt?: string): Promise<void> => {
       if (!taskId) return
-      const tracker = await window.api.tracker.get()
+      const tracker = await apiData.tracker.get()
       if (
         tracker.active?.taskId === taskId &&
         (!endedAt || new Date(tracker.active.startedAt).getTime() < new Date(endedAt).getTime())
       )
-        await window.api.tracker.pause(taskId, endedAt)
+        await apiData.tracker.pause(taskId, endedAt)
     },
     []
   )
 
   const startLinkedTracker = useCallback(async (taskId: string | null): Promise<void> => {
     if (!taskId) return
-    const tracker = await window.api.tracker.get()
+    const tracker = await apiData.tracker.get()
     if (tracker.active && tracker.active.taskId !== taskId)
       throw new Error('Pause o rastreamento de outra tarefa antes de iniciar este Pomodoro.')
-    if (tracker.active?.taskId === taskId) await window.api.tracker.pause(taskId)
-    await window.api.tracker.start(taskId)
+    if (tracker.active?.taskId === taskId) await apiData.tracker.pause(taskId)
+    await apiData.tracker.start(taskId)
   }, [])
 
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {

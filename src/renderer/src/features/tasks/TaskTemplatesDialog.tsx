@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -90,7 +91,7 @@ export function TaskTemplatesDialog({
   const [error, setError] = useState('')
 
   async function refresh(): Promise<void> {
-    const items = await window.api.templates.list()
+    const items = await apiData.templates.list()
     const enteringIds = new Set(
       items.filter((item) => !templateIdsBeforeSave.current.has(item.id)).map((item) => item.id)
     )
@@ -104,7 +105,7 @@ export function TaskTemplatesDialog({
 
   useEffect(() => {
     let cancelled = false
-    window.api.templates
+    apiData.templates
       .list()
       .then((items) => {
         if (!cancelled) {
@@ -202,9 +203,9 @@ export function TaskTemplatesDialog({
     try {
       const nextContent = readContent()
       if (mode === 'review') {
-        onCreated(await window.api.templates.createTask(nextContent))
+        onCreated(await apiData.templates.createTask(nextContent))
       } else {
-        await window.api.templates.save({ name, content: nextContent }, target?.id)
+        await apiData.templates.save({ name, content: nextContent }, target?.id)
         await refresh()
         setMode('list')
       }
@@ -219,7 +220,7 @@ export function TaskTemplatesDialog({
     setBusy(true)
     setError('')
     try {
-      await window.api.templates.duplicate(template.id)
+      await apiData.templates.duplicate(template.id)
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível duplicar o modelo.')
@@ -239,7 +240,7 @@ export function TaskTemplatesDialog({
     setExitingTemplateIds(new Set([template.id]))
     try {
       await new Promise((resolve) => window.setTimeout(resolve, 220))
-      await window.api.templates.delete(template.id)
+      await apiData.templates.delete(template.id)
       setDeleting('')
       setSelectedTemplateIds((current) => current.filter((id) => id !== template.id))
       await refresh()
@@ -269,7 +270,7 @@ export function TaskTemplatesDialog({
     setExitingTemplateIds(new Set(selectedTemplateIds))
     try {
       await new Promise((resolve) => window.setTimeout(resolve, 220))
-      for (const id of selectedTemplateIds) await window.api.templates.delete(id)
+      for (const id of selectedTemplateIds) await apiData.templates.delete(id)
       setSelectedTemplateIds([])
       setConfirmBulkDelete(false)
       setDeleting('')

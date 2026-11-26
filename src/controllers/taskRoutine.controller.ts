@@ -38,3 +38,20 @@ export async function update(request: Request, response: Response): Promise<void
 export async function remove(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.remove(v.param(request)) })
 }
+
+export async function save(request: Request, response: Response): Promise<void> {
+  const { id, ...data } = v.body<TaskRoutineData & { id?: string }>(
+    request.body,
+    { ...fields, id: v.uuid },
+    ['name', 'startsAt']
+  )
+  response.json({ data: await service.save(data, id) })
+}
+export async function setPaused(request: Request, response: Response): Promise<void> {
+  const data = v.body<{ paused: boolean; itemId?: string }>(
+    request.body,
+    { paused: v.boolean, itemId: v.uuid },
+    ['paused']
+  )
+  response.json({ data: await service.setPaused(v.param(request), data.paused, data.itemId) })
+}

@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 ﻿import { useEffect, useState } from 'react'
 import {
   ArrowDownWideNarrow,
@@ -32,7 +33,6 @@ import { GanttBoard } from './GanttBoard'
 import {
   DEFAULT_TASK_ORGANIZATION,
   groupTasks,
-  readCollapsedTaskGroups,
   sortTasks,
   TASK_COLLAPSED_GROUPS_STORAGE_KEY,
   type TaskOrganization
@@ -82,7 +82,7 @@ export function TaskWorkspace({
   const [organization, setOrganization] = useState<TaskOrganization>(
     () => preferences.taskOrganization
   )
-  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedTaskGroups)
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
   const organizedTasks = sortTasks(filteredTasks, organization, tracker, currentTime)
   const taskGroups = groupTasks(organizedTasks, organization.groupBy, statuses, tags, priorityLabel)
@@ -99,6 +99,14 @@ export function TaskWorkspace({
     filters.trackedMin.trim() ||
     filters.trackedMax.trim()
   )
+
+  useEffect(() => {
+    let alive = true
+    void apiData.storage.get(TASK_COLLAPSED_GROUPS_STORAGE_KEY).then((value) => {
+      if (alive && Array.isArray(value)) setCollapsedGroups(new Set(value.filter((item): item is string => typeof item === 'string')))
+    }).catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o estado dos agrupamentos.') })
+    return () => { alive = false }
+  }, [])
 
   function markTasksEntering(ids: string[]): void {
     if (!ids.length) return
@@ -137,11 +145,11 @@ export function TaskWorkspace({
   }
 
   useEffect(() => {
-    window.api.statuses
+    apiData.statuses
       .list()
       .then(setStatuses)
       .catch(() => setStatuses([]))
-    window.api.tags
+    apiData.tags
       .list()
       .then(setTags)
       .catch((loadError: unknown) =>
@@ -157,7 +165,7 @@ export function TaskWorkspace({
   }, [])
 
   useEffect(() => {
-    window.api.tracker
+    apiData.tracker
       .get()
       .then(setTracker)
       .catch((loadError: unknown) =>
@@ -172,12 +180,12 @@ export function TaskWorkspace({
     void save({ ...preferences, taskOrganization: next })
   }
 
-  function toggleTaskGroup(name: string): void {
+  async function toggleTaskGroup(name: string): Promise<void> {
     const next = new Set(collapsedGroups)
     if (next.has(name)) next.delete(name)
     else next.add(name)
     try {
-      localStorage.setItem(TASK_COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify([...next]))
+      await apiData.storage.set(TASK_COLLAPSED_GROUPS_STORAGE_KEY, [...next])
       setCollapsedGroups(next)
     } catch (storageError) {
       setError(
@@ -193,7 +201,7 @@ export function TaskWorkspace({
     setTrackerBusy(true)
     try {
       setTracker(
-        await (active ? window.api.tracker.pause(taskId) : window.api.tracker.start(taskId))
+        await (active ? apiData.tracker.pause(taskId) : apiData.tracker.start(taskId))
       )
       setCurrentTime(Date.now())
       setError('')
@@ -210,7 +218,7 @@ export function TaskWorkspace({
 
   useEffect(() => {
     let ignore = false
-    window.api.tasks
+    apiData.tasks
       .list()
       .then((loadedTasks) => {
         if (ignore) return
@@ -235,7 +243,7 @@ export function TaskWorkspace({
   async function createTask(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     try {
-      const task = await window.api.tasks.create({ title: newTitle })
+      const task = await apiData.tasks.create({ title: newTitle })
       setTasks((current) => [...current, task])
       markTasksEntering([task.id])
       setNewTitle('')
@@ -265,7 +273,7 @@ export function TaskWorkspace({
   async function removeTask(task: Task): Promise<void> {
     await animateTaskRemoval([task.id])
     try {
-      await window.api.tasks.delete(task.id)
+      await apiData.tasks.delete(task.id)
       setTasks((current) => current.filter((item) => item.id !== task.id))
       setError('')
     } catch (deleteError) {
@@ -280,7 +288,7 @@ export function TaskWorkspace({
   async function removeTaskGroup(groupTasks: Task[]): Promise<void> {
     await animateTaskRemoval(groupTasks.map((task) => task.id))
     const results = await Promise.allSettled(
-      groupTasks.map((task) => window.api.tasks.delete(task.id))
+      groupTasks.map((task) => apiData.tasks.delete(task.id))
     )
     const deletedIds = new Set<string>()
     const failures: unknown[] = []
@@ -511,7 +519,7 @@ export function TaskWorkspace({
               })
             }
             onStatusChange={(task, status) =>
-              void updateTask(task, () => window.api.tasks.setStatus(task.id, status))
+              void updateTask(task, () => apiData.tasks.setStatus(task.id, status))
             }
             onOpenDetails={(task) => setSelectedTask(task)}
             onDelete={(task) => setPendingDelete({ kind: 'task', task })}
@@ -533,7 +541,7 @@ export function TaskWorkspace({
             statuses={statuses}
             currentTime={currentTime}
             onMoveTask={(task, status) =>
-              void updateTask(task, () => window.api.tasks.setStatus(task.id, status))
+              void updateTask(task, () => apiData.tasks.setStatus(task.id, status))
             }
             onOpenDetails={(task) => setSelectedTask(task)}
           />
@@ -543,11 +551,11 @@ export function TaskWorkspace({
             statuses={statuses}
             onUpdateTask={(task, dates) =>
               updateTask(task, () =>
-                window.api.tasks.update(task.id, { title: task.title, ...dates })
+                apiData.tasks.update(task.id, { title: task.title, ...dates })
               )
             }
             onUpdateStatus={(task, status) =>
-              updateTask(task, () => window.api.tasks.setStatus(task.id, status))
+              updateTask(task, () => apiData.tasks.setStatus(task.id, status))
             }
             onOpenDetails={(task) => setSelectedTask(task)}
           />
@@ -628,20 +636,20 @@ export function TaskWorkspace({
           error={error}
           onOpenAppearance={onOpenAppearance}
           onRefresh={async () => {
-            const refreshed = await window.api.tasks.list()
+            const refreshed = await apiData.tasks.list()
             setTasks(refreshed)
             setSelectedTask(refreshed.find((item) => item.id === selectedTask.id) ?? null)
           }}
           onClose={() => setSelectedTask(null)}
           onSave={async (input) => {
             const saved = await updateTask(selectedTask, () =>
-              window.api.tasks.update(selectedTask.id, input)
+              apiData.tasks.update(selectedTask.id, input)
             )
             if (saved) setSelectedTask(null)
             return saved
           }}
           onSaveAsTemplate={async (input: SaveTaskTemplateInput) => {
-            await window.api.templates.save(input)
+            await apiData.templates.save(input)
           }}
         />
       )}

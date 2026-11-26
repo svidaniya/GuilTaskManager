@@ -26,3 +26,12 @@ export async function update(request: Request, response: Response): Promise<void
 export async function remove(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.remove(v.param(request, 'id', v.text(200))) })
 }
+
+export async function setValue(request: Request, response: Response): Promise<void> {
+  const data = v.body<{ value: import('../shared/api').JsonValue }>(
+    request.body,
+    { value: v.json },
+    ['value']
+  )
+  response.json({ data: await service.setValue(v.param(request, 'id', v.text(200)), data.value) })
+}

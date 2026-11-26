@@ -1,12 +1,13 @@
+import { serialize } from '../controllers/serialize'
 import { Router } from 'express'
 import * as controller from '../controllers/task.controller'
 
 export const routes = Router()
-routes.get('/pending', controller.findPending)
-routes.patch('/:id/done', controller.markAsDone)
-routes.patch('/:id/pending', controller.markAsPending)
-routes.get('/', controller.findAll)
-routes.get('/:id', controller.findById)
-routes.post('/', controller.create)
-routes.put('/:id', controller.update)
-routes.delete('/:id', controller.remove)
+routes.get('/pending', serialize(controller.findPending))
+routes.patch('/:id/done', serialize(controller.markAsDone))
+routes.patch('/:id/pending', serialize(controller.markAsPending))
+routes.get('/', serialize(controller.findAll))
+routes.get('/:id', serialize(controller.findById))
+routes.post('/', serialize(controller.create))
+routes.put('/:id', serialize(controller.update))
+routes.delete('/:id', serialize(controller.remove))

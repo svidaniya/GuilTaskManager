@@ -2,11 +2,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS Electron main entry. */
 const { app, BrowserWindow, dialog } = require('electron')
 const assert = require('node:assert/strict')
-const { existsSync, mkdtempSync, readFileSync } = require('node:fs')
+const { existsSync, mkdtempSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 const { createServer } = require('node:net')
-const ts = require('typescript')
+const rendererDataBootstrap = require('./helpers/renderer-data.cjs')
 
 const directory = mkdtempSync(join(tmpdir(), 'guil-api-electron-'))
 app.setPath('userData', directory)
@@ -61,28 +61,34 @@ app.whenReady().then(async () => {
     if (window.webContents.isLoading())
       await new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
     baseUrl = await window.webContents.executeJavaScript('window.api.getApiBaseUrl()')
-    const client = ts.transpileModule(readFileSync('src/renderer/src/api/client.ts', 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-    }).outputText
-    const health = await window.webContents.executeJavaScript(`(() => {
-      const exports = {};
-      ${client}
-      return exports.request('/health');
+    await window.webContents.executeJavaScript(rendererDataBootstrap())
+    const result = await window.webContents.executeJavaScript(`(async () => {
+      const data = window.__testData;
+      const first = await data.profiles.save({ name: 'Packaged', avatar: null });
+      const second = await data.profiles.save({ name: 'Isolated', avatar: null });
+      await data.profiles.activate(first.id);
+      const task = await data.tasks.create({ title: 'Packaged CRUD' });
+      await data.tasks.complete(task.id);
+      if (!(await data.tasks.list())[0].completedAt) throw new Error('Task was not completed');
+      await data.profiles.activate(second.id);
+      if ((await data.tasks.list()).length) throw new Error('Profiles share data');
+      await data.profiles.activate(first.id);
+      if ((await data.tasks.list())[0].id !== task.id) throw new Error('Task was lost');
+      await data.tasks.delete(task.id);
+      return first.id;
     })()`)
+    assert.equal(
+      existsSync(join(app.getPath('userData'), 'api', 'profiles', result + '.sqlite')),
+      true
+    )
+    const health = await fetch(baseUrl + '/health').then((response) => response.json())
     assert.deepEqual(health, { data: { status: 'ok' } })
-    assert.equal(existsSync(join(app.getPath('userData'), 'api', 'guil.sqlite')), true)
-    const task = await window.webContents.executeJavaScript(`(async () => {
-      const exports = {};
-      ${client}
-      const created = await exports.request('/tasks', { method: 'POST', body: JSON.stringify({ title: 'Packaged CRUD' }) });
-      const task = created.data;
-      const updated = await exports.request('/tasks/' + task.id + '/done', { method: 'PATCH' });
-      if (!updated.data.completedAt) throw new Error('Task was not completed');
-      const read = await exports.request('/tasks/' + task.id);
-      await exports.request('/tasks/' + task.id, { method: 'DELETE' });
-      return read.data;
-    })()`)
-    assert.equal(task.title, 'Packaged CRUD')
+    assert.equal(
+      await window.webContents.executeJavaScript(
+        `['tasks', 'storage', 'profiles', 'tracker', 'routines'].some(key => key in window.api)`
+      ),
+      false
+    )
     assert.deepEqual(rendererErrors, [])
     app.quit()
   } catch (error) {

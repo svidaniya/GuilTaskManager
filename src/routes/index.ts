@@ -1,3 +1,7 @@
+import { routes as trackerRoutes } from './tracker.routes'
+import { routes as workspaceRoutes } from './workspaceTask.routes'
+import { routes as profileRoutes } from './profile.routes'
+import { serialize } from '../controllers/serialize'
 import { Router } from 'express'
 import { health } from '../controllers/health'
 
@@ -12,7 +16,7 @@ import { routes as taskTemplateRoutes } from './taskTemplate.routes'
 import { routes as taskRoutineRoutes } from './taskRoutine.routes'
 import { routes as routineExecutionRoutes } from './routineExecution.routes'
 export const routes = Router()
-routes.get('/health', health)
+routes.get('/health', serialize(health, false))
 
 routes.use('/settings', appSettingRoutes)
 routes.use('/task-statuses', taskStatusRoutes)
@@ -24,3 +28,8 @@ routes.use('/time-adjustments', timeAdjustmentRoutes)
 routes.use('/task-templates', taskTemplateRoutes)
 routes.use('/task-routines', taskRoutineRoutes)
 routes.use('/routine-executions', routineExecutionRoutes)
+
+routes.use('/profiles', profileRoutes)
+
+routes.use('/tracker', trackerRoutes)
+routes.use('/workspace/tasks', workspaceRoutes)

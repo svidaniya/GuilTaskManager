@@ -30,3 +30,7 @@ export function findActive(): Promise<TimeEntry[]> {
 export async function stopForTask(taskId: string, at: Date): Promise<void> {
   await database().timeEntry.updateMany({ where: { taskId, endedAt: null }, data: { endedAt: at } })
 }
+
+export async function removeForTask(taskId: string): Promise<void> {
+  await database().timeEntry.deleteMany({ where: { taskId } })
+}

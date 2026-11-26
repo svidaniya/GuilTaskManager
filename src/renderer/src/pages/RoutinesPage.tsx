@@ -1,3 +1,4 @@
+import { data as apiData } from '../api/data'
 ﻿import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -258,9 +259,9 @@ export function RoutinesPage(): React.JSX.Element {
 
   const refresh = useCallback(async (): Promise<void> => {
     const [nextRoutines, nextTemplates, nextTags] = await Promise.all([
-      window.api.routines.list(),
-      window.api.templates.list(),
-      window.api.tags.list()
+      apiData.routines.list(),
+      apiData.templates.list(),
+      apiData.tags.list()
     ])
     setRoutines(nextRoutines)
     setTemplates(nextTemplates)
@@ -269,7 +270,7 @@ export function RoutinesPage(): React.JSX.Element {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([window.api.routines.list(), window.api.templates.list(), window.api.tags.list()])
+    Promise.all([apiData.routines.list(), apiData.templates.list(), apiData.tags.list()])
       .then(([nextRoutines, nextTemplates, nextTags]) => {
         if (cancelled) return
         setRoutines(nextRoutines)
@@ -382,7 +383,7 @@ export function RoutinesPage(): React.JSX.Element {
       const startsAtIso = new Date(startsAt).toISOString()
       const endsAtIso = endsAt ? new Date(endsAt).toISOString() : null
       const isNew = routineTarget === null
-      const saved = await window.api.routines.save({
+      const saved = await apiData.routines.save({
         id: routineTarget?.id ?? crypto.randomUUID(),
         name: routineName,
         icon: routineIcon,
@@ -419,7 +420,7 @@ export function RoutinesPage(): React.JSX.Element {
     setBusy(true)
     setError('')
     try {
-      const saved = await window.api.routines.save({ ...routineTarget, items: nextItems })
+      const saved = await apiData.routines.save({ ...routineTarget, items: nextItems })
       setRoutineTarget(saved)
       setDraftItems(saved.items)
       setView('items')
@@ -437,7 +438,7 @@ export function RoutinesPage(): React.JSX.Element {
     setError('')
     try {
       const nextItems = draftItems.filter((entry) => entry.id !== item.id)
-      const saved = await window.api.routines.save({ ...routineTarget, items: nextItems })
+      const saved = await apiData.routines.save({ ...routineTarget, items: nextItems })
       setRoutineTarget(saved)
       setDraftItems(saved.items)
       await refresh()
@@ -454,7 +455,7 @@ export function RoutinesPage(): React.JSX.Element {
     setError('')
     try {
       if (routineTarget.setupPending) {
-        const saved = await window.api.routines.save({
+        const saved = await apiData.routines.save({
           ...routineTarget,
           setupPending: false,
           status: 'active'
@@ -474,7 +475,7 @@ export function RoutinesPage(): React.JSX.Element {
     setBusy(true)
     setError('')
     try {
-      await window.api.routines.setPaused(routine.id, paused)
+      await apiData.routines.setPaused(routine.id, paused)
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a rotina.')
@@ -488,7 +489,7 @@ export function RoutinesPage(): React.JSX.Element {
     setBusy(true)
     setError('')
     try {
-      const updated = await window.api.routines.setPaused(routineTarget.id, paused, item.id)
+      const updated = await apiData.routines.setPaused(routineTarget.id, paused, item.id)
       setRoutineTarget(updated)
       setDraftItems(updated.items)
       await refresh()
@@ -507,7 +508,7 @@ export function RoutinesPage(): React.JSX.Element {
       const nowIso = now.toISOString()
       const suffix = ' (cópia)'
       const endsAt = routine.endsAt && new Date(routine.endsAt) > now ? routine.endsAt : null
-      await window.api.routines.save({
+      await apiData.routines.save({
         ...routine,
         id: crypto.randomUUID(),
         name: `${routine.name.slice(0, 200 - suffix.length)}${suffix}`,
@@ -559,7 +560,7 @@ export function RoutinesPage(): React.JSX.Element {
     setError('')
     try {
       const results = await Promise.allSettled(
-        targets.map((routine) => window.api.routines.delete(routine.id))
+        targets.map((routine) => apiData.routines.delete(routine.id))
       )
       const deletedIds = targets
         .filter((_, index) => {

@@ -1,46 +1,12 @@
+import { load } from './helpers/load.mjs'
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- JavaScript test runner. */
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import { createRequire } from 'node:module'
-import { runInNewContext } from 'node:vm'
 import { createServer } from 'node:net'
 import { after, test } from 'node:test'
-import ts from 'typescript'
-
-const require = createRequire(import.meta.url)
-const modules = new Map()
-function load(entry) {
-  const filename = resolve(entry)
-  if (modules.has(filename)) return modules.get(filename)
-  const code = ts.transpileModule(readFileSync(filename, 'utf8'), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true
-    }
-  }).outputText
-  const module = { exports: {} }
-  modules.set(filename, module.exports)
-  runInNewContext(code, {
-    module,
-    exports: module.exports,
-    process,
-    console,
-    URL,
-    require: (name) => {
-      if (!name.startsWith('.')) return require(name)
-      const path = resolve(dirname(filename), name)
-      const candidates = [`${path}.ts`, path.replace(/\.js$/, '.ts'), join(path, 'index.ts')]
-      return load(
-        candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile())
-      )
-    }
-  })
-  return module.exports
-}
 
 const directory = mkdtempSync(join(tmpdir(), 'guil-local-api-'))
 const { readApiConfig } = load('src/config/api.ts')
@@ -65,14 +31,29 @@ after(() => {
   rmSync(directory, { recursive: true, force: true })
 })
 
+let testProfileId
+async function activateTestProfile(api) {
+  const created = await fetch(`${api.baseUrl}/profiles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'API test', avatar: null })
+  }).then((response) => response.json())
+  testProfileId = created.data.id
+  const activated = await fetch(`${api.baseUrl}/profiles/${testProfileId}/activate`, {
+    method: 'POST'
+  })
+  assert.equal(activated.status, 200, await activated.text())
+}
+
 test('API deploys the initial migration to a new database, handles errors and releases its port', async () => {
   assert.equal(existsSync(config.databasePath), false)
   const api = await startServer(config)
+  await activateTestProfile(api)
   try {
     const url = new URL(api.baseUrl)
     assert.equal(url.hostname, config.host)
     assert.ok(Number(url.port) > 0)
-    assert.equal(getPrismaClient(config.databaseUrl), getPrismaClient())
+    assert.equal(getPrismaClient(), getPrismaClient())
     const response = await fetch(`${api.baseUrl}/health`, { headers: { Origin: 'null' } })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('access-control-allow-origin'), 'null')
@@ -152,10 +133,15 @@ test('config rejects invalid ports and relative CLI userData overrides', () => {
 
 test('every entity supports REST CRUD against a migrated SQLite database', async () => {
   const api = await startServer(config)
+  await activateTestProfile(api)
   async function request(path, method = 'GET', body, expected = 200) {
     const response = await fetch(`${api.baseUrl}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', Origin: 'null' },
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'null',
+        'X-Profile-Id': testProfileId
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     })
     const result = await response.json()
@@ -237,7 +223,7 @@ test('every entity supports REST CRUD against a migrated SQLite database', async
       [1, 2].map(() =>
         fetch(`${api.baseUrl}/time-entries`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Profile-Id': testProfileId },
           body: JSON.stringify({
             taskId: task.id,
             startedAt: new Date(Date.now() - 1000).toISOString()
@@ -362,6 +348,57 @@ test('every entity supports REST CRUD against a migrated SQLite database', async
     await request(`/tasks/${task.id}`, 'GET', undefined, 404)
     await request(`/tasks/${child.id}`, 'GET', undefined, 404)
     await request(`/tags/${tag2.id}`, 'DELETE')
+  } finally {
+    await api.close()
+  }
+})
+
+test('profile CRUD preserves isolated databases, pauses timers and rejects stale requests', async () => {
+  const api = await startServer(config)
+  async function call(path, method = 'GET', value, profileId, expected = 200) {
+    const response = await fetch(`${api.baseUrl}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(profileId ? { 'X-Profile-Id': profileId } : {})
+      },
+      ...(value === undefined ? {} : { body: JSON.stringify(value) })
+    })
+    const result = await response.json()
+    assert.equal(response.status, expected, JSON.stringify(result))
+    return result.data
+  }
+  try {
+    const first = await call('/profiles', 'POST', { name: 'First', avatar: null }, null, 201)
+    const second = await call('/profiles', 'POST', { name: 'Second', avatar: null }, null, 201)
+    await call(`/profiles/${first.id}/activate`, 'POST')
+    const task = await call('/tasks', 'POST', { title: 'Private' }, first.id, 201)
+    await call('/settings', 'POST', { key: 'isolated', value: 'first' }, first.id, 201)
+    await call(
+      '/time-entries',
+      'POST',
+      { taskId: task.id, startedAt: new Date(Date.now() - 1000).toISOString() },
+      first.id,
+      201
+    )
+    await call(`/profiles/${second.id}/activate`, 'POST')
+    await call('/tasks', 'GET', undefined, first.id, 409)
+    assert.equal((await call('/tasks', 'GET', undefined, second.id)).length, 0)
+    assert.equal((await call('/settings', 'GET', undefined, second.id)).length, 0)
+    await call(`/profiles/${second.id}`, 'PUT', { name: 'Renamed', avatar: null })
+    await call(`/profiles/${first.id}/activate`, 'POST')
+    assert.equal((await call('/tasks', 'GET', undefined, first.id))[0].title, 'Private')
+    assert.equal((await call('/settings/isolated', 'GET', undefined, first.id)).value, 'first')
+    assert.ok((await call('/time-entries', 'GET', undefined, first.id))[0].endedAt)
+    await call('/profiles/leave', 'POST')
+    await call('/tasks', 'GET', undefined, first.id, 409)
+    assert.equal(await call(`/profiles/${first.id}/tasks`, 'DELETE'), 1)
+    await call(`/profiles/${first.id}`, 'DELETE')
+    assert.equal(
+      (await call('/profiles')).find((item) => item.id === first.id),
+      undefined
+    )
+    await call(`/profiles/${second.id}`, 'DELETE')
   } finally {
     await api.close()
   }

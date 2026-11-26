@@ -1,3 +1,4 @@
+import type { TaskTemplateContent } from '../shared/task'
 import type { Request, Response } from 'express'
 import * as service from '../services/taskTemplate.service'
 import type { TaskTemplateData } from '../shared/api'
@@ -26,4 +27,15 @@ export async function update(request: Request, response: Response): Promise<void
 
 export async function remove(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.remove(v.param(request)) })
+}
+
+export async function duplicate(request: Request, response: Response): Promise<void> {
+  response.status(201).json({ data: await service.duplicate(v.param(request)) })
+}
+export async function instantiate(request: Request, response: Response): Promise<void> {
+  response.status(201).json({
+    data: await service.instantiate(
+      v.body<TaskTemplateContent>(request.body, contentFields, Object.keys(contentFields))
+    )
+  })
 }

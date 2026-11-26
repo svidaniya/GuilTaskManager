@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
@@ -139,7 +140,7 @@ export function TaskDetailsDialog({
   )
 
   async function refreshSessions(): Promise<void> {
-    const loadedSessions = await window.api.tracker.sessions.list(task.id)
+    const loadedSessions = await apiData.tracker.sessions.list(task.id)
     setSessions(loadedSessions)
     setSessionPage((page) =>
       Math.min(page, Math.max(1, Math.ceil(loadedSessions.length / TIME_SESSION_PAGE_SIZE)))
@@ -149,7 +150,7 @@ export function TaskDetailsDialog({
     let cancelled = false
     const taskChanged = previousTaskIdRef.current !== task.id
     previousTaskIdRef.current = task.id
-    window.api.tracker.sessions
+    apiData.tracker.sessions
       .list(task.id)
       .then((loadedSessions) => {
         if (!cancelled) {
@@ -219,8 +220,8 @@ export function TaskDetailsDialog({
       const input = { startedAt: toIsoDateTime(sessionStart)!, endedAt: toIsoDateTime(sessionEnd)! }
       await onTimeMutation(() =>
         editingSession
-          ? window.api.tracker.sessions.update(editingSession.id, input)
-          : window.api.tracker.sessions.create(task.id, input)
+          ? apiData.tracker.sessions.update(editingSession.id, input)
+          : apiData.tracker.sessions.create(task.id, input)
       )
       await refreshSessions()
       if (!wasEditing) setSessionPage(1)
@@ -239,7 +240,7 @@ export function TaskDetailsDialog({
   async function removeSession(session: TimeSession): Promise<void> {
     setSessionBusy(true)
     try {
-      await onTimeMutation(() => window.api.tracker.sessions.delete(session.id))
+      await onTimeMutation(() => apiData.tracker.sessions.delete(session.id))
       await refreshSessions()
       if (editingSession?.id === session.id) setEditingSession(null)
       setSessionError('')
@@ -325,7 +326,7 @@ export function TaskDetailsDialog({
     if (!newSubtaskTitle.trim()) return
     setSubtaskBusy(true)
     try {
-      await window.api.tasks.create({ title: newSubtaskTitle, parentTaskId: task.id })
+      await apiData.tasks.create({ title: newSubtaskTitle, parentTaskId: task.id })
       playUiSound('newTask')
       setNewSubtaskTitle('')
       setSubtaskError('')
@@ -549,8 +550,8 @@ export function TaskDetailsDialog({
                     onClick={() =>
                       void mutateSubtask(() =>
                         completed
-                          ? window.api.tasks.reopen(subtask.id)
-                          : window.api.tasks.complete(subtask.id)
+                          ? apiData.tasks.reopen(subtask.id)
+                          : apiData.tasks.complete(subtask.id)
                       )
                     }
                   >
@@ -563,7 +564,7 @@ export function TaskDetailsDialog({
                     onBlur={(event) => {
                       const title = event.target.value.trim()
                       if (title && title !== subtask.title)
-                        void mutateSubtask(() => window.api.tasks.update(subtask.id, { title }))
+                        void mutateSubtask(() => apiData.tasks.update(subtask.id, { title }))
                     }}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
@@ -578,7 +579,7 @@ export function TaskDetailsDialog({
                     data-sound="delete"
                     aria-label={`Excluir ${subtask.title}`}
                     disabled={subtaskBusy}
-                    onClick={() => void mutateSubtask(() => window.api.tasks.delete(subtask.id))}
+                    onClick={() => void mutateSubtask(() => apiData.tasks.delete(subtask.id))}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -652,7 +653,7 @@ export function TaskDetailsDialog({
                   onReset={async () => {
                     setSessionBusy(true)
                     try {
-                      await onTimeMutation(() => window.api.tracker.reset(task.id))
+                      await onTimeMutation(() => apiData.tracker.reset(task.id))
                       await refreshSessions()
                       setSessionPage(1)
                       setEditingSession(null)
@@ -921,8 +922,8 @@ export function TaskDetailsDialog({
                     aria-pressed={completed}
                     disabled={subtaskBusy}
                     onClick={() => void mutateSubtask(() => completed
-                      ? window.api.tasks.reopen(subtask.id)
-                      : window.api.tasks.complete(subtask.id))}
+                      ? apiData.tasks.reopen(subtask.id)
+                      : apiData.tasks.complete(subtask.id))}
                   >
                     {completed ? <Check size={14} /> : null}
                   </button>

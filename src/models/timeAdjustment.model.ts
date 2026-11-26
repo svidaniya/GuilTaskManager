@@ -22,3 +22,7 @@ export function update(id: string, data: Partial<TimeAdjustmentData>): Promise<T
 export function remove(id: string): Promise<TimeAdjustment> {
   return database().timeAdjustment.delete({ where: { id } })
 }
+
+export async function removeForTask(taskId: string): Promise<void> {
+  await database().timeAdjustment.deleteMany({ where: { taskId } })
+}

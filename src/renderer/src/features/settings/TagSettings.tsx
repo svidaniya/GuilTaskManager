@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { useEffect, useState } from 'react'
 import { CirclePlus, Trash2 } from 'lucide-react'
 import type { Tag, TagInput } from '../../../../shared/task'
@@ -11,14 +12,14 @@ export function TagSettings(): React.JSX.Element {
   const [color, setColor] = useState('#5a9ee8')
   const [error, setError] = useState('')
   useEffect(() => {
-    window.api.tags
+    apiData.tags
       .list()
       .then(setTags)
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar tags.'))
   }, [])
   async function save(input: TagInput, id?: string): Promise<void> {
     try {
-      setTags(await window.api.tags.save(input, id))
+      setTags(await apiData.tags.save(input, id))
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível salvar a tag.')
@@ -26,7 +27,7 @@ export function TagSettings(): React.JSX.Element {
   }
   async function remove(tag: Tag): Promise<void> {
     try {
-      setTags(await window.api.tags.delete(tag.id))
+      setTags(await apiData.tags.delete(tag.id))
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível excluir a tag.')

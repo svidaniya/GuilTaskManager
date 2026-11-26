@@ -7,6 +7,7 @@ export const API_HOST = '127.0.0.1'
 export const API_CONNECT_SOURCE = `http://${API_HOST}:*`
 
 export interface ApiConfig {
+  userDataPath: string
   host: typeof API_HOST
   port: number
   databasePath: string
@@ -36,7 +37,8 @@ export function readApiConfig({
     throw new Error('GUIL_API_PORT deve ser um inteiro entre 0 e 65535.')
   }
   if (isPackaged && !userDataPath) throw new Error('Diretório de dados do aplicativo ausente.')
-  const databasePath = join(userDataPath ?? cliUserDataPath(), 'api', 'guil.sqlite')
+  const dataDirectory = userDataPath ?? cliUserDataPath()
+  const databasePath = join(dataDirectory, 'api', 'guil.sqlite')
   const schemaRoot = isPackaged ? join(dirname(appPath), 'prisma') : join(appPath, 'src', 'prisma')
   const migrationEnvironment: Record<string, string> = {
     GUIL_PRISMA_SCHEMA_PATH: join(schemaRoot, 'schema.prisma'),
@@ -57,6 +59,7 @@ export function readApiConfig({
     if (engine) migrationEnvironment.PRISMA_SCHEMA_ENGINE_BINARY = join(engines, engine)
   }
   return {
+    userDataPath: dataDirectory,
     migrationCli: join(appPath, 'node_modules', 'prisma', 'build', 'index.js'),
     migrationConfig: isPackaged
       ? join(schemaRoot, 'prisma-runtime.config.cjs')
@@ -86,4 +89,19 @@ function cliUserDataPath(): string {
         : process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
   if (!appDataPath) throw new Error('Não foi possível localizar o diretório de dados do usuário.')
   return join(appDataPath, 'guil')
+}
+
+export function profileRegistryPath(config: ApiConfig): string {
+  return join(config.userDataPath, 'api', 'profiles.json')
+}
+export function profileDatabasePath(config: ApiConfig, id: string): string {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+    throw new Error('Perfil inválido.')
+  return join(config.userDataPath, 'api', 'profiles', `${id}.sqlite`)
+}
+export const API_JSON_LIMIT = '4mb'
+export const ROUTINE_POLL_INTERVAL = 60_000
+
+export function selectedProfilePath(config: ApiConfig): string {
+  return join(config.userDataPath, 'api', 'selected-profile.json')
 }

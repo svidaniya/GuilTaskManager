@@ -73,8 +73,12 @@ export function update(id: string, data: Partial<TaskInput>): Promise<Task> {
       completedAt: status.isCompleted ? (current.completedAt ?? new Date()) : null
     })
     if (status.isCompleted || status.isCancelled) await sessions.stopForTask(id, new Date())
-    await syncParent(result.parentTaskId)
-    if (result.completeWhenSubtasksComplete) await syncParent(id)
+    if (
+      data.statusName !== undefined &&
+      data.statusName !== current.statusName &&
+      status.isCompleted
+    )
+      await syncParent(result.parentTaskId)
     return findById(id)
   })
 }
@@ -95,9 +99,7 @@ export function markAsPending(id: string): Promise<Task> {
 }
 export function remove(id: string): Promise<Task> {
   return atomic(async () => {
-    const current = await findById(id)
-    const result = await model.remove(id)
-    await syncParent(current.parentTaskId)
-    return result
+    await findById(id)
+    return model.remove(id)
   })
 }

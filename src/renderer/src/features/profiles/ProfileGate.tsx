@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import type { Profile } from '../../../../shared/profile'
@@ -11,7 +12,6 @@ import { ProfileAvatar } from './ProfileAvatar'
 import { defaultAvatars } from './defaultAvatars'
 
 export function ProfileGate(): React.JSX.Element {
-  const activeProfileStorageKey = 'guil.active-profile-id'
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [active, setActive] = useState<Profile | null>(null)
   const [initializing, setInitializing] = useState(true)
@@ -30,7 +30,7 @@ export function ProfileGate(): React.JSX.Element {
   const [deletedTasksMessage, setDeletedTasksMessage] = useState('')
   async function load(): Promise<void> {
     try {
-      setProfiles(await window.api.profiles.list())
+      setProfiles(await apiData.profiles.list())
       setLoaded(true)
       setError('')
     } catch (cause) {
@@ -59,21 +59,18 @@ export function ProfileGate(): React.JSX.Element {
   }, [])
   useEffect(() => {
     let cancelled = false
-    window.api.profiles
+    apiData.profiles
       .list()
       .then(async (items) => {
         if (!cancelled) {
           setProfiles(items)
           setLoaded(true)
         }
-        const savedProfileId = localStorage.getItem(activeProfileStorageKey)
-        const savedProfile = savedProfileId
-          ? items.find((profile) => profile.id === savedProfileId)
-          : undefined
+        const savedProfile = await apiData.profiles.selected()
         if (savedProfile && !cancelled) {
           setSelectingProfile(true)
           try {
-            const activatedProfile = await window.api.profiles.activate(savedProfile.id)
+            const activatedProfile = await apiData.profiles.activate(savedProfile.id)
             if (!cancelled) {
               transitionScreen(() => {
                 setActive(activatedProfile)
@@ -88,8 +85,6 @@ export function ProfileGate(): React.JSX.Element {
             }
             throw cause
           }
-        } else if (!savedProfile && savedProfileId) {
-          localStorage.removeItem(activeProfileStorageKey)
         }
         if (!savedProfile && !cancelled) setInitializing(false)
       })
@@ -109,7 +104,7 @@ export function ProfileGate(): React.JSX.Element {
       return
     }
     let cancelled = false
-    window.api.profiles.databasePath(editing.id).then((path) => {
+    apiData.profiles.databasePath(editing.id).then((path) => {
       if (!cancelled) setProfileDatabasePath(path)
     }).catch(() => {
       if (!cancelled) setProfileDatabasePath(null)
@@ -155,7 +150,7 @@ export function ProfileGate(): React.JSX.Element {
               {
                 setSelectingProfile(false)
                 void run(async () => {
-                  await window.api.profiles.leave()
+                  await apiData.profiles.leave()
                   transitionScreen(() => {
                     setActive(null)
                     void load()
@@ -211,9 +206,9 @@ export function ProfileGate(): React.JSX.Element {
                           setSelectingProfile(true)
                           const activationResult: { profile: Profile | null } = { profile: null }
                           await run(async () => {
-                            const activated = await window.api.profiles.activate(profile.id)
+                            const activated = await apiData.profiles.activate(profile.id)
                             activationResult.profile = activated
-                            localStorage.setItem(activeProfileStorageKey, activated.id)
+
                           })
                           if (activationResult.profile) {
                             transitionScreen(() => {
@@ -313,9 +308,8 @@ export function ProfileGate(): React.JSX.Element {
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
-                      await window.api.profiles.delete(editing.id)
-                      if (localStorage.getItem(activeProfileStorageKey) === editing.id)
-                        localStorage.removeItem(activeProfileStorageKey)
+                      await apiData.profiles.delete(editing.id)
+
                       setEditing(null)
                       setConfirmDelete(false)
                       setManage(false)
@@ -333,7 +327,7 @@ export function ProfileGate(): React.JSX.Element {
               onSubmit={(e) => {
                 e.preventDefault()
                 void run(async () => {
-                  await window.api.profiles.save(
+                  await apiData.profiles.save(
                     { name, avatar },
                     editing === 'new' ? undefined : editing.id
                   )
@@ -444,7 +438,7 @@ export function ProfileGate(): React.JSX.Element {
                             data-sound="delete"
                             disabled={busy}
                             onClick={() => void run(async () => {
-                              const count = await window.api.profiles.deleteAllTasks(editing.id)
+                              const count = await apiData.profiles.deleteAllTasks(editing.id)
                               setConfirmDeleteTasks(false)
                               setDeletedTasksMessage(`${count} tarefa(s) excluída(s), incluindo subtarefas.`)
                             })}

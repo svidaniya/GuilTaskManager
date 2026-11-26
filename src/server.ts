@@ -1,3 +1,9 @@
+import { processDue, setNotifier, type RoutineNotice } from './services/taskRoutine.service'
+import { exclusive } from './services/profileSession'
+import { shutdown } from './services/profile.service'
+import { ROUTINE_POLL_INTERVAL } from './config/api'
+import { configure as configureProfiles } from './services/profile.service'
+import { API_JSON_LIMIT } from './config/api'
 import { deployMigrations } from './models/migrations'
 import express from 'express'
 import { handleError } from './controllers/errors'
@@ -22,7 +28,12 @@ function closeServer(server: Server): Promise<void> {
   })
 }
 
-export async function startServer(config: ApiConfig): Promise<LocalApi> {
+export async function startServer(
+  config: ApiConfig,
+  onRoutines?: (notices: RoutineNotice[]) => void
+): Promise<LocalApi> {
+  configureProfiles(config)
+  setNotifier(onRoutines)
   const api = express()
   api.use((request, response, next) => {
     const origin = request.headers.origin
@@ -35,7 +46,7 @@ export async function startServer(config: ApiConfig): Promise<LocalApi> {
       response.setHeader('Access-Control-Allow-Origin', origin)
       response.vary('Origin')
       response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-      response.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+      response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Profile-Id')
     }
     if (request.method === 'OPTIONS') {
       response.sendStatus(204)
@@ -43,7 +54,7 @@ export async function startServer(config: ApiConfig): Promise<LocalApi> {
     }
     next()
   })
-  api.use(express.json())
+  api.use(express.json({ limit: API_JSON_LIMIT }))
   api.use(routes)
   api.use((_request, _response, next) => {
     next(new ApiError(404, 'NOT_FOUND', 'Rota não encontrada.'))
@@ -65,11 +76,19 @@ export async function startServer(config: ApiConfig): Promise<LocalApi> {
     })
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Endereço da API inválido.')
+    const timer = setInterval(() => {
+      void exclusive(() => processDue()).catch((error) =>
+        console.error('Falha ao executar rotina:', error)
+      )
+    }, ROUTINE_POLL_INTERVAL)
+    timer.unref()
     let closing: Promise<void> | undefined
     return {
       baseUrl: `http://${config.host}:${address.port}`,
       close: () => {
-        closing ??= closeServer(server).finally(disconnectDatabase)
+        clearInterval(timer)
+        setNotifier()
+        closing ??= closeServer(server).finally(() => exclusive(shutdown))
         return closing
       }
     }

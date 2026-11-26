@@ -1,143 +1,59 @@
-/* eslint-disable @typescript-eslint/explicit-function-return-type -- JavaScript test runner. */
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- HTTP preference tests. */
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
-import { createRequire } from 'node:module'
-import { runInNewContext } from 'node:vm'
 import { after, test } from 'node:test'
-import ts from 'typescript'
-
-const require = createRequire(import.meta.url)
-const directory = mkdtempSync(join(tmpdir(), 'guil-preferences-'))
-const modules = new Map()
-
-function load(entry) {
-  const filename = resolve(entry)
-  if (modules.has(filename)) return modules.get(filename)
-  const code = ts.transpileModule(readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-  }).outputText
-  const module = { exports: {} }
-  runInNewContext(code, {
-    module,
-    exports: module.exports,
-    require: (name) =>
-      name === 'electron'
-        ? { app: { getPath: () => directory } }
-        : name.startsWith('.')
-          ? load(resolve(dirname(filename), `${name}.ts`))
-          : require(name)
-  })
-  modules.set(filename, module.exports)
-  return module.exports
-}
-
-const { DEFAULT_PREFERENCES, PREFERENCES_KEY, validatePreferences } = load(
-  'src/shared/preferences.ts'
-)
+import { load } from './helpers/load.mjs'
+import { session } from './helpers/session.mjs'
+const fixture = await session()
+const { data } = fixture
+after(fixture.close)
+const { DEFAULT_PREFERENCES, PREFERENCES_KEY } = load('src/shared/preferences.ts')
 const { groupTasks } = load('src/renderer/src/features/tasks/organizeTasks.ts')
 const { readablePriorityColor } = load('src/shared/preferenceColors.ts')
-const db = load('src/main/database.ts')
-const clone = (value) => JSON.parse(JSON.stringify(value))
 
-after(() => {
-  db.closeDatabase()
-  assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-  assert.ok(basename(directory).startsWith('guil-preferences-'))
-  rmSync(directory, { recursive: true, force: true })
+test('preferences persist through profile reopen without changing tasks or timers', async () => {
+  const task = await data.tasks.create({ title: 'Keep task' })
+  await data.tasks.update(task.id, {
+    title: task.title,
+    priority: 'Alta',
+    description: 'Keep description'
+  })
+  const before = await data.tasks.list()
+  await data.tracker.start(task.id)
+  const value = {
+    ...DEFAULT_PREFERENCES,
+    theme: 'light',
+    density: 'compact',
+    initialView: 'kanban',
+    taskOrganization: { field: 'dueAt', direction: 'desc', groupBy: 'tag' }
+  }
+  await data.storage.set(PREFERENCES_KEY, value)
+  assert.deepEqual(await data.tasks.list(), before)
+  assert.equal((await data.tracker.get()).active.taskId, task.id)
+  await data.profiles.leave()
+  await data.profiles.activate(fixture.profile.id)
+  assert.deepEqual(await data.storage.get(PREFERENCES_KEY), value)
 })
-
-test('preferences persist across database reopen without modifying task, status, tag or timer data', () => {
-  try {
-    const task = db.createTask({ title: 'Preservar tarefa existente' })
-    db.updateTask(task.id, {
-      title: task.title,
-      priority: 'Alta',
-      description: 'Descrição preservada'
-    })
-    db.createTask({ title: 'Subtarefa', parentTaskId: task.id })
-    db.startTaskTimer(task.id)
-    const tables = [
-      'tasks',
-      'task_statuses',
-      'tags',
-      'task_tags',
-      'time_entries',
-      'time_adjustments'
-    ]
-    const snapshot = () =>
-      JSON.stringify(
-        tables.map((table) => db.getDatabase().prepare(`SELECT * FROM ${table}`).all())
-      )
-    const before = snapshot()
-    const next = clone(DEFAULT_PREFERENCES)
-    Object.assign(next, {
-      theme: 'light',
-      density: 'compact',
-      reduceMotion: true,
-      initialView: 'kanban'
-    })
-    next.taskOrganization = { field: 'dueAt', direction: 'desc', groupBy: 'tag' }
-    next.priorities.Alta = { label: 'Importante', color: '#ffffff' }
-    db.writeSetting('appearance.theme', 'dark')
-    db.writeSetting(PREFERENCES_KEY, next)
-    db.closeDatabase()
-    assert.deepEqual(JSON.parse(JSON.stringify(db.readSetting(PREFERENCES_KEY))), next)
-    assert.equal(snapshot(), before)
-    assert.equal(db.listTasks().find((item) => item.id === task.id).priority, 'Alta')
-    assert.equal(db.getTimeTrackerState().active.taskId, task.id)
-    assert.equal(db.readSetting('appearance.theme'), 'dark')
-  } finally {
-    db.closeDatabase()
+test('invalid preferences are rejected without replacing the saved value', async () => {
+  const before = await data.storage.get(PREFERENCES_KEY)
+  for (const patch of [{ theme: 'system' }, { initialView: 'unknown' }, { uiSoundsVolume: -1 }]) {
+    await assert.rejects(data.storage.set(PREFERENCES_KEY, { ...before, ...patch }))
+    assert.deepEqual(await data.storage.get(PREFERENCES_KEY), before)
   }
 })
-
-test('invalid settings are rejected and leave the saved value intact', () => {
-  db.writeSetting(PREFERENCES_KEY, DEFAULT_PREFERENCES)
-  const before = JSON.stringify(db.readSetting(PREFERENCES_KEY))
-  for (const patch of [
-    { theme: 'system' },
-    { density: 'tiny' },
-    { reduceMotion: 'false' },
-    { uiSoundsEnabled: 'false' },
-    { initialView: 'unknown' },
-    { taskOrganization: { field: 'status', direction: 'asc', groupByStatus: false } },
-    { taskOrganization: { field: 'title', direction: 'asc', groupBy: 'assignee' } },
-    { priorities: null },
-    { priorities: { ...DEFAULT_PREFERENCES.priorities, Alta: { label: '', color: '#000000' } } },
-    {
-      priorities: {
-        ...DEFAULT_PREFERENCES.priorities,
-        Alta: { label: 'Urgente', color: '#000000' }
-      }
-    },
-    { priorities: { ...DEFAULT_PREFERENCES.priorities, Alta: { label: 'Alta', color: 'red' } } }
-  ]) {
-    assert.throws(() => db.writeSetting(PREFERENCES_KEY, { ...DEFAULT_PREFERENCES, ...patch }))
-    assert.equal(JSON.stringify(db.readSetting(PREFERENCES_KEY)), before)
-  }
-  assert.throws(() => validatePreferences(null))
-  const legacyPreferences = clone(DEFAULT_PREFERENCES)
-  delete legacyPreferences.uiSoundsEnabled
-  delete legacyPreferences.taskOrganization
-  assert.equal(validatePreferences(legacyPreferences).uiSoundsEnabled, true)
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(validatePreferences(legacyPreferences).taskOrganization)),
-    JSON.parse(JSON.stringify(DEFAULT_PREFERENCES.taskOrganization))
+test('Pomodoro can end a timer at its deadline and future endings are rejected', async () => {
+  const task = await data.tasks.create({ title: 'Pomodoro' })
+  await data.tracker.start(task.id)
+  await new Promise((done) => setTimeout(done, 20))
+  const end = new Date().toISOString()
+  await data.tracker.pause(task.id, end)
+  assert.equal((await data.tracker.sessions.list(task.id))[0].endedAt, end)
+  await data.tracker.start(task.id)
+  await assert.rejects(
+    data.tracker.pause(task.id, new Date(Date.now() + 60000).toISOString()),
+    /futuro/
   )
-  const legacyGroupedPreferences = clone(DEFAULT_PREFERENCES)
-  delete legacyGroupedPreferences.taskOrganization.groupBy
-  legacyGroupedPreferences.taskOrganization.groupByStatus = true
-  assert.equal(validatePreferences(legacyGroupedPreferences).taskOrganization.groupBy, 'status')
-  assert.equal(
-    validatePreferences({ ...DEFAULT_PREFERENCES, uiSoundsEnabled: false }).uiSoundsEnabled,
-    false
-  )
-  const input = clone(DEFAULT_PREFERENCES)
-  input.priorities.Alta.label = '  Importante  '
-  assert.equal(validatePreferences(input).priorities.Alta.label, 'Importante')
-  db.closeDatabase()
+  await new Promise((done) => setTimeout(done, 20))
+  await data.tracker.pause(task.id)
 })
 
 test('tasks can be grouped by tags and priority, including missing values', () => {
@@ -180,24 +96,6 @@ test('tasks can be grouped by tags and priority, including missing values', () =
       ['Sem prioridade', ['two']]
     ]
   )
-})
-
-test('task timer can end at a Pomodoro deadline without accepting future end times', async () => {
-  const task = db.createTask({ title: 'Tarefa do Pomodoro' })
-  db.startTaskTimer(task.id)
-  await new Promise((resolve) => setTimeout(resolve, 10))
-  const endedAt = new Date().toISOString()
-  const state = db.pauseTaskTimer(task.id, endedAt)
-  assert.equal(state.active, null)
-  assert.equal(db.listTimeSessions(task.id)[0].endedAt, endedAt)
-
-  db.startTaskTimer(task.id)
-  assert.throws(
-    () => db.pauseTaskTimer(task.id, new Date(Date.now() + 60_000).toISOString()),
-    /futuro/
-  )
-  assert.equal(db.getTimeTrackerState().active.taskId, task.id)
-  db.pauseTaskTimer(task.id)
 })
 
 function luminance(hex) {

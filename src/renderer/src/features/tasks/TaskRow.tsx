@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useRef, useState } from 'react'
 import {
@@ -57,7 +58,7 @@ export function TaskRow({
   )
 
   function changeStatus(status: TaskStatus): void {
-    void onUpdate(() => window.api.tasks.setStatus(task.id, status))
+    void onUpdate(() => apiData.tasks.setStatus(task.id, status))
   }
 
   return (
@@ -154,7 +155,7 @@ export function TaskRow({
               aria-checked={isCompleted ? true : undefined}
               aria-label={`Reabrir ${task.title}`}
               title="Reabrir tarefa"
-              onClick={() => void onUpdate(() => window.api.tasks.reopen(task.id))}
+              onClick={() => void onUpdate(() => apiData.tasks.reopen(task.id))}
             >
               <RotateCcw size={15} />
             </button>
@@ -167,7 +168,7 @@ export function TaskRow({
                 aria-checked={false}
                 aria-label={`Concluir ${task.title}`}
                 title="Concluir tarefa"
-                onClick={() => void onUpdate(() => window.api.tasks.complete(task.id))}
+                onClick={() => void onUpdate(() => apiData.tasks.complete(task.id))}
               >
                 <CheckCircle2 size={16} />
               </button>

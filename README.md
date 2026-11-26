@@ -11,7 +11,7 @@ npm run dev
 
 O Electron-Vite inicia os processos Main, Preload e Renderer. Alterações no Renderer são atualizadas pelo Vite durante o desenvolvimento.
 
-## API local (demandas 02 e 03 da versão 1.3.0)
+## API local (demandas 02 a 04 da versão 1.3.0)
 
 O Electron inicia o Express no processo principal, antes da janela. O terminal
 mostra `API local: http://127.0.0.1:<porta>`; `GET /health` responde
@@ -33,9 +33,13 @@ explícito em `src/prisma/generated/` e `moduleFormat = "cjs"`. O código gerado
 é ignorado pelo Git e compilado pelo Vite. `src/prisma/client.ts` é o único
 arquivo que instancia o client e seu adapter; os models reutilizam essa instância.
 
-`src/config/api.ts` monta o caminho `app.getPath('userData')/api/guil.sqlite`,
-em dev e produção. O banco nasce do zero; a migration inicial cria as dez entidades
-de negócio e o app inicializa os status padrão quando não há nenhum.
+`src/config/api.ts` monta os caminhos dentro de `app.getPath('userData')/api`,
+em dev e produção. Cada perfil usa `profiles/<id>.sqlite`; `profiles.json` guarda
+seu cadastro e `selected-profile.json` guarda a seleção. `guil.sqlite` é o banco
+de inicialização, sem dados dos perfis. Cada banco nasce do zero: a migration
+inicial cria as dez entidades e o app inicializa os status padrão.
+A troca de perfil encerra o cronômetro, desconecta o client e abre o próximo
+banco. Há somente um Prisma Client ativo, criado pelo mesmo arquivo único.
 `prisma.config.ts` configura schema, diretório de migrations e datasource da CLI.
 Em dev, a CLI usa o diretório de configuração do usuário com o nome `guil`.
 Para um userData personalizado, indique `GUIL_API_USER_DATA_PATH` absoluto no
@@ -69,7 +73,7 @@ $env:ELECTRON_RUN_AS_NODE = $null
 
 `npm test` e `npm run test:api` usam o Electron em modo Node para corresponder ao
 ABI do módulo recompilado. O teste de integração usa userData temporário e valida
-`$connect()`, criação de `api/guil.sqlite`, `/health`, CSP/CORS e liberação da
+`$connect()`, criação dos bancos, CRUD e isolamento dos perfis, `/health`, CSP/CORS e liberação da
 porta ao sair. O argumento `--packaged` carrega os arquivos do pacote em modo de
 produção. Para verificar o executável, abra `dist/windows/win-unpacked/guil.exe`,
 consulte `/health` no endereço anunciado pelo terminal e confirme o arquivo
@@ -144,8 +148,8 @@ uma sessão ativa, mesmo com pedidos concorrentes. Ajustes de tempo precisam de
 `seconds` diferente de zero. Datas devem ser ISO com fuso; datas invertidas,
 identificadores inválidos, campos desconhecidos e referências ausentes são rejeitados.
 `models/database.ts` mantém as operações de vários models na mesma transação, sem
-passar Prisma aos services. A geração automática de tarefas pelas rotinas e a troca
-das telas para HTTP permanecem na demanda 04; os CRUDs aqui persistem as entidades.
+passar Prisma aos services. A demanda 04 também leva a geração automática das rotinas e as operações das
+telas para esses services, usando as mesmas transações e models.
 
 Para validar as dez entidades contra um banco temporário novo, execute
 `npm run test:api`. O roteiro de Electron acima também verifica criação, consulta,
@@ -153,8 +157,62 @@ conclusão e exclusão de uma tarefa pelo client HTTP, em dev ou no pacote indic
 
 Validação da demanda 03: migration inicial, CRUD das dez entidades, concorrência
 de sessões e testes de Electron com `app.asar` aprovados; build, TypeScript e lint
-da API também aprovados. A suíte geral mantém quatro falhas anteriores em
-notificações e migração de templates, fora da nova API.
+da API também aprovados. Os testes legados de persistência foram substituídos por fluxos HTTP na demanda 04.
+A suíte geral ainda apresenta três falhas anteriores no carregador dos testes de
+notificações (`require is not defined`), fora da persistência.
+
+## Migração dos fluxos para HTTP (demanda 04)
+
+`src/renderer/src/api/data.ts` reúne os métodos usados pelas telas e utiliza o
+único transporte HTTP, `api/client.ts`. As telas não acessam dados por IPC nem
+por localStorage. O preload mantém somente URL da API, versão e integrações
+nativas de janela, arquivos, inicialização e notificações.
+
+O renderer envia `X-Profile-Id` nas operações de dados. A API rejeita com 409
+(`PROFILE_CHANGED`) pedidos de um perfil que já foi trocado. Controllers,
+trocas de banco e processamento periódico compartilham a mesma fila; uma
+requisição iniciada antes da troca termina no banco correto.
+
+Além dos CRUDs, as operações das telas usam:
+
+| Operação | Rotas |
+| --- | --- |
+| Cadastro e seleção de perfis | `/profiles`, `/profiles/selected`, `/profiles/:id/activate`, `/profiles/leave` |
+| Tarefas com tags, subtarefas e progresso | `/workspace/tasks` |
+| Cronômetro e totais | `/tracker`, `/tracker/:id/start`, `/tracker/:id/pause`, `/tracker/:id` |
+| Preferências | `PUT /settings/:id/value` |
+| Restaurar status | `POST /task-statuses/reset` |
+| Duplicar template / gerar tarefa | `POST /task-templates/:id/duplicate`, `POST /task-templates/instantiate` |
+| Salvar / pausar rotina | `POST /task-routines/save`, `PATCH /task-routines/:id/paused` |
+
+O processamento das rotinas fica nos services: executa ao salvar e ativar o
+perfil, e a cada minuto enquanto ele estiver ativo. Criação da tarefa e registro
+da ocorrência são transacionais; ocorrências concluídas não são repetidas e
+falhas podem ser tentadas novamente. O main recebe apenas os resultados para
+mostrar as notificações nativas. Sair do perfil pausa suas sessões de tempo.
+
+`src/main/database.ts`, `src/main/profiles.ts` e seus canais IPC de dados foram
+removidos. O driver antigo era `node:sqlite`, embutido no Node; nenhuma dependência
+precisou ser removida ou adicionada. O schema e as migrations não mudaram.
+
+`npm test` inclui `tests/migration-flows.test.mjs`, que exercita os métodos HTTP
+reais do renderer, módulo por módulo, com bancos temporários novos: perfis,
+preferências/Pomodoro, status/tags, tarefas/subtarefas, cronômetro, templates e
+rotinas. Os testes Electron descritos acima verificam a interface e o pacote.
+
+Validação da demanda 04: build e TypeScript aprovados; fluxos HTTP aprovados;
+interface real do Electron aprovada; pacote Windows gerado em
+`dist/demanda04-check/win-unpacked/` e testado com `/health`, CRUD, isolamento de
+perfis e liberação da porta. A suíte geral ficou com 43 testes aprovados e as
+três falhas anteriores de notificações descritas acima. O lint das camadas da
+API, client HTTP, preload e testes da migração passou.
+
+Para repetir o teste do pacote gerado nesta validação:
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE = $null
+.\node_modules\electron\dist\electron.exe tests/local-api.electron.cjs --packaged=dist/demanda04-check/win-unpacked/resources/app.asar
+```
 
 ## Como criar uma nova entidade
 
@@ -172,10 +230,11 @@ Depois siga as quatro camadas, usando o mesmo nome base:
    query e corpo com os helpers de `controllers/validation.ts`, chame o service e
    devolva `{ data }`. Use `ApiError` para erros previstos.
 4. **Routes:** crie `routes/exemplo.routes.ts`, mapeie verbos/caminhos aos controllers
-   e registre o router em `routes/index.ts`, já montado pelo servidor.
+   e registre o router em `routes/index.ts`, já montado pelo servidor. Envolva os
+   handlers com `serialize()` para validar o perfil e serializar acesso ao banco.
 
 Inclua testes HTTP para CRUD, validações, relações e regras da entidade em um banco
-novo. O SQL legado e o frontend permanecem independentes até a demanda 04.
+novo, usando um perfil ativo e o cabeçalho `X-Profile-Id`.
 
 ## Compilar para Windows
 
@@ -236,15 +295,15 @@ npm run build
 O Renderer recebe somente métodos explicitamente expostos pela Preload. O acesso a Node.js fica desativado, com isolamento de contexto e sandbox habilitados.
 
 O projeto utiliza componentes compartilhados e ícones Lucide. Dados e preferências
-permanecem no SQLite local, acessível pelo Renderer somente por IPC.
+permanecem no SQLite local, acessível pelo Renderer somente pela API HTTP.
 
 ## Preferências da interface
 
 Em Configurações, é possível escolher o tema claro ou escuro, a densidade das tarefas,
 a visualização inicial e a redução de animações. A preferência de movimento reduzido
 do sistema operacional também é respeitada. As mudanças são salvas automaticamente
-no SQLite local, usando a ponte IPC existente. O tema salvo em versões anteriores
-é preservado na primeira leitura.
+no SQLite do perfil, usando a API local. Não há leitura nem conversão de
+preferências ou bancos de versões anteriores.
 
 Os nomes e as cores dos quatro níveis de prioridade podem ser editados. Use
 **Salvar prioridades** para aplicar; **Restaurar padrões** carrega os valores
@@ -256,9 +315,9 @@ permanecem disponíveis na mesma página.
 `npm test` valida a persistência após reabrir o banco, a preservação de tarefas e
 sessões de tempo, a rejeição de preferências inválidas e o contraste das cores.
 Os testes usam um banco temporário isolado e exigem Node.js 22.13 ou superior
-com `node:sqlite` disponível.
+e o rebuild de `better-sqlite3` para o Electron concluído.
 
-O roteiro automatizado `tests/preferences.electron.cjs` exercita a interface e o IPC
+O roteiro automatizado `tests/preferences.electron.cjs` exercita a interface e a API HTTP
 reais com outro perfil temporário e gera capturas em `tests/artifacts/` (ignorado
 pelo Git). Execute após `npm run build`. Em PowerShell:
 
@@ -287,15 +346,14 @@ Ao abrir o GuiL, selecione um perfil ou use **Adicionar perfil**. Cada perfil po
 nome e foto opcional (PNG, JPEG ou WebP de até 2 MB), sem login. **Gerenciar perfis**
 permite alterar nome e foto. O botão no rodapé da barra lateral retorna à seleção
 e pausa o cronômetro em execução. Tarefas, status, tags, tempo e preferências ficam
-em bancos SQLite separados; o primeiro perfil conserva o banco das versões anteriores.
+em bancos SQLite separados, criados pelo Prisma, sem aproveitar bancos antigos.
 
 A criação e a edição oferecem seis avatares locais em
 `src/renderer/src/assets/imagens/`. Novos arquivos PNG nessa pasta passam a aparecer
 nas escolhas ao recompilar o app. Também é possível importar uma foto pessoal.
 Em **Gerenciar perfis → Editar perfil → Excluir perfil**, confirme a remoção do
-cadastro, banco e cópias de recuperação daquele perfil. Os demais perfis e arquivos
-de backup exportados são preservados. É possível excluir o último perfil e começar
+cadastro e banco daquele perfil. Os demais perfis são preservados. É possível excluir o último perfil e começar
 novamente pela opção **Adicionar perfil**.
 
-Os testes de `profiles.test.mjs` cobrem migração do banco existente, isolamento
-entre perfis, pausa do cronômetro, edição e exclusão de perfis.
+Os testes de `profiles.test.mjs` cobrem bancos novos, isolamento entre perfis,
+pausa do cronômetro, reabertura, edição e exclusão de perfis.

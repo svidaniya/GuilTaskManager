@@ -34,11 +34,19 @@ async function prepare(data: TaskStatusData, previous?: TaskStatus): Promise<voi
     }
   }
 }
+async function reorder(name?: string, position = 0): Promise<void> {
+  const all = (await model.findAll()).filter((status) => status.name !== name)
+  if (name) all.splice(Math.min(position, all.length), 0, await findById(name))
+  for (const [index, status] of all.entries())
+    if (status.position !== index) await model.update(status.name, { position: index })
+}
 export function create(data: TaskStatusData): Promise<TaskStatus> {
   return atomic(async () => {
     const input = { ...data, position: data.position ?? (await model.findAll()).length }
     await prepare(input)
-    return model.create(input)
+    const created = await model.create(input)
+    await reorder(created.name, input.position)
+    return findById(created.name)
   })
 }
 export function update(id: string, data: Partial<TaskStatusData>): Promise<TaskStatus> {
@@ -49,7 +57,8 @@ export function update(id: string, data: Partial<TaskStatusData>): Promise<TaskS
     const result = await model.update(id, data)
     if (result.isCompleted !== current.isCompleted)
       await tasks.replaceStatus(result.name, result.name, result.isCompleted)
-    return result
+    await reorder(result.name, input.position)
+    return findById(result.name)
   })
 }
 export function remove(id: string, replacement?: string): Promise<TaskStatus> {
@@ -65,6 +74,15 @@ export function remove(id: string, replacement?: string): Promise<TaskStatus> {
       const next = await findById(replacement)
       await tasks.replaceStatus(id, next.name, next.isCompleted)
     }
-    return model.remove(id)
+    const removed = await model.remove(id)
+    await reorder()
+    return removed
+  })
+}
+
+export function reset(): Promise<TaskStatus[]> {
+  return atomic(async () => {
+    await model.resetDefaults()
+    return model.findAll()
   })
 }

@@ -4,10 +4,11 @@ import type { TaskRoutineData } from '../shared/api'
 export type { TaskRoutine } from '../prisma/generated/client'
 import { jsonInput } from './json'
 
-export function create(data: TaskRoutineData): Promise<TaskRoutine> {
+export function create(data: TaskRoutineData, id?: string): Promise<TaskRoutine> {
   const { items, pausedItemStates, ...rest } = data
   return database().taskRoutine.create({
     data: {
+      id,
       ...rest,
       items: jsonInput(items ?? []),
       pausedItemStates: jsonInput(pausedItemStates ?? {})

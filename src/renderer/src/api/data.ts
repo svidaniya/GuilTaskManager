@@ -1,0 +1,211 @@
+import { request, HttpError, setProfileContext, profileContext } from './client'
+import type { Profile } from '../../../shared/profile'
+import type {
+  Task,
+  CreateTaskInput,
+  UpdateTaskInput,
+  TaskStatusDefinition,
+  TaskStatusInput,
+  Tag,
+  TagInput,
+  TaskTemplate,
+  TaskTemplateContent,
+  SaveTaskTemplateInput,
+  TaskRoutine,
+  TimeTrackerState,
+  TimeSession,
+  TimeSessionInput
+} from '../../../shared/task'
+
+const key = encodeURIComponent
+async function value<T>(path: string, options?: RequestInit): Promise<T> {
+  return (await request<{ data: T }>(path, options)).data
+}
+function send(method: string, body?: unknown): RequestInit {
+  return { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }
+}
+async function remove(path: string): Promise<boolean> {
+  try {
+    await value(path, send('DELETE'))
+    return true
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return false
+    throw error
+  }
+}
+
+export const data = {
+  profiles: {
+    selected: (): Promise<Profile | null> => value('/profiles/selected'),
+    list: (): Promise<Profile[]> => value('/profiles'),
+    save: (input: { name: string; avatar: string | null }, id?: string): Promise<Profile> =>
+      value(id ? `/profiles/${key(id)}` : '/profiles', send(id ? 'PUT' : 'POST', input)),
+    activate: async (id: string): Promise<Profile> => {
+      const profile = await value<Profile>(`/profiles/${key(id)}/activate`, send('POST'))
+      setProfileContext(profile.id)
+      return profile
+    },
+    leave: async (): Promise<void> => {
+      await value('/profiles/leave', send('POST'))
+      setProfileContext(null)
+    },
+    delete: async (id: string): Promise<void> => {
+      await value(`/profiles/${key(id)}`, send('DELETE'))
+      if (profileContext() === id) setProfileContext(null)
+    },
+    databasePath: (id: string): Promise<string | null> =>
+      value(`/profiles/${key(id)}/database-path`),
+    deleteAllTasks: (id: string): Promise<number> =>
+      value(`/profiles/${key(id)}/tasks`, send('DELETE'))
+  },
+  storage: {
+    get: async (id: string): Promise<unknown | null> => {
+      try {
+        return (await value<{ value: unknown }>(`/settings/${key(id)}`)).value
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) return null
+        throw error
+      }
+    },
+    set: async (id: string, input: unknown): Promise<void> => {
+      await value(`/settings/${key(id)}/value`, send('PUT', { value: input }))
+    },
+    remove: (id: string): Promise<boolean> => remove(`/settings/${key(id)}`)
+  },
+  tasks: {
+    list: (): Promise<Task[]> => value('/workspace/tasks'),
+    create: (input: CreateTaskInput): Promise<Task> =>
+      value('/workspace/tasks', send('POST', input)),
+    update: (id: string, input: UpdateTaskInput): Promise<Task> => {
+      const { status, ...fields } = input
+      return value(
+        `/workspace/tasks/${key(id)}`,
+        send('PUT', { ...fields, ...(status === undefined ? {} : { statusName: status }) })
+      )
+    },
+    setStatus: (id: string, statusName: string): Promise<Task> =>
+      value(`/workspace/tasks/${key(id)}`, send('PUT', { statusName })),
+    complete: (id: string): Promise<Task> =>
+      value(`/workspace/tasks/${key(id)}/done`, send('PATCH')),
+    reopen: (id: string): Promise<Task> =>
+      value(`/workspace/tasks/${key(id)}/pending`, send('PATCH')),
+    cancel: async (id: string): Promise<Task> => {
+      const status = (await data.statuses.list()).find((item) => item.isCancelled)
+      if (!status) throw new Error('O status de cancelamento não foi encontrado.')
+      return data.tasks.setStatus(id, status.name)
+    },
+    delete: (id: string): Promise<boolean> => remove(`/tasks/${key(id)}`)
+  },
+  tags: {
+    list: (): Promise<Tag[]> => value('/tags'),
+    save: async (input: TagInput, id?: string): Promise<Tag[]> => {
+      await value(id ? `/tags/${key(id)}` : '/tags', send(id ? 'PUT' : 'POST', input))
+      return data.tags.list()
+    },
+    delete: async (id: string): Promise<Tag[]> => {
+      await remove(`/tags/${key(id)}`)
+      return data.tags.list()
+    }
+  },
+  statuses: {
+    list: (): Promise<TaskStatusDefinition[]> => value('/task-statuses'),
+    save: async (input: TaskStatusInput, previous?: string): Promise<TaskStatusDefinition[]> => {
+      await value(
+        previous ? `/task-statuses/${key(previous)}` : '/task-statuses',
+        send(previous ? 'PUT' : 'POST', input)
+      )
+      return data.statuses.list()
+    },
+    delete: async (name: string, replacement: string): Promise<TaskStatusDefinition[]> => {
+      await value(`/task-statuses/${key(name)}?replacement=${key(replacement)}`, send('DELETE'))
+      return data.statuses.list()
+    },
+    reset: (): Promise<TaskStatusDefinition[]> => value('/task-statuses/reset', send('POST'))
+  },
+  tracker: {
+    get: (): Promise<TimeTrackerState> => value('/tracker'),
+    start: (id: string): Promise<TimeTrackerState> =>
+      value(`/tracker/${key(id)}/start`, send('POST')),
+    pause: (id: string, endedAt?: string): Promise<TimeTrackerState> =>
+      value(`/tracker/${key(id)}/pause`, send('POST', endedAt ? { endedAt } : {})),
+    reset: (id: string): Promise<TimeTrackerState> => value(`/tracker/${key(id)}`, send('DELETE')),
+    sessions: {
+      list: async (id: string): Promise<TimeSession[]> =>
+        (
+          await value<{ id: string; taskId: string; startedAt: string; endedAt: string | null }[]>(
+            `/time-entries?taskId=${key(id)}`
+          )
+        )
+          .filter((item) => item.endedAt !== null)
+          .map((item) => ({
+            ...item,
+            endedAt: item.endedAt!,
+            durationSeconds: Math.round(
+              (Date.parse(item.endedAt!) - Date.parse(item.startedAt)) / 1000
+            )
+          })),
+      create: async (id: string, input: TimeSessionInput): Promise<TimeTrackerState> => {
+        await value('/time-entries', send('POST', { taskId: id, ...input }))
+        return data.tracker.get()
+      },
+      update: async (id: string, input: TimeSessionInput): Promise<TimeTrackerState> => {
+        await value(`/time-entries/${key(id)}`, send('PUT', input))
+        return data.tracker.get()
+      },
+      delete: async (id: string): Promise<TimeTrackerState> => {
+        await value(`/time-entries/${key(id)}`, send('DELETE'))
+        return data.tracker.get()
+      }
+    }
+  },
+  templates: {
+    list: (): Promise<TaskTemplate[]> => value('/task-templates'),
+    save: (input: SaveTaskTemplateInput, id?: string): Promise<TaskTemplate> =>
+      value(
+        id ? `/task-templates/${key(id)}` : '/task-templates',
+        send(id ? 'PUT' : 'POST', { name: input.name, ...input.content })
+      ),
+    duplicate: (id: string): Promise<TaskTemplate> =>
+      value(`/task-templates/${key(id)}/duplicate`, send('POST')),
+    delete: (id: string): Promise<boolean> => remove(`/task-templates/${key(id)}`),
+    createTask: (content: TaskTemplateContent): Promise<Task> =>
+      value('/task-templates/instantiate', send('POST', content))
+  },
+  routines: {
+    list: (): Promise<TaskRoutine[]> => value('/task-routines'),
+    save: (routine: TaskRoutine): Promise<TaskRoutine> => {
+      const {
+        id,
+        name,
+        icon,
+        description,
+        startsAt,
+        endsAt,
+        runImmediately,
+        status,
+        items,
+        pausedItemStates,
+        setupPending
+      } = routine
+      return value(
+        '/task-routines/save',
+        send('POST', {
+          id,
+          name,
+          icon,
+          description,
+          startsAt,
+          endsAt,
+          runImmediately,
+          status,
+          items,
+          pausedItemStates,
+          setupPending
+        })
+      )
+    },
+    delete: (id: string): Promise<boolean> => remove(`/task-routines/${key(id)}`),
+    setPaused: (id: string, paused: boolean, itemId?: string): Promise<TaskRoutine> =>
+      value(`/task-routines/${key(id)}/paused`, send('PATCH', { paused, itemId }))
+  }
+}

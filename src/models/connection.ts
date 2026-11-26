@@ -1,6 +1,6 @@
 import { atomic } from './database'
 import { initializeDefaults } from './taskStatus.model'
-import { getPrismaClient } from '../prisma/client'
+import { getPrismaClient, releasePrismaClient } from '../prisma/client'
 
 export async function connectDatabase(databaseUrl: string): Promise<void> {
   await getPrismaClient(databaseUrl).$connect()
@@ -11,7 +11,7 @@ export async function checkDatabaseConnection(): Promise<void> {
 }
 
 export async function disconnectDatabase(): Promise<void> {
-  await getPrismaClient().$disconnect()
+  await releasePrismaClient()
 }
 
 export async function initializeDatabase(): Promise<void> {

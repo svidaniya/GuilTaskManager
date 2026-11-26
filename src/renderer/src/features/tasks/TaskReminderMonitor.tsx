@@ -1,3 +1,4 @@
+import { data as apiData } from '../../api/data'
 import { useEffect, useRef } from 'react'
 import { getDueTaskReminders } from '../../../../shared/taskReminders'
 import { notify } from '../../services/notifications'
@@ -18,8 +19,8 @@ export function TaskReminderMonitor(): null {
       const fromTime = lastCheckedAt.current ?? checkedAt
       try {
         const [tasks, statuses] = await Promise.all([
-          window.api.tasks.list(),
-          window.api.statuses.list()
+          apiData.tasks.list(),
+          apiData.statuses.list()
         ])
         if (cancelled) return
         const reminders = getDueTaskReminders(

@@ -57,3 +57,7 @@ export async function replaceStatus(
     data: { statusName: next, completedAt: completed ? new Date() : null }
   })
 }
+
+export async function removeAll(): Promise<number> {
+  return (await database().task.deleteMany()).count
+}
