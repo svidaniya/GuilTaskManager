@@ -8,6 +8,8 @@ declare global {
       getApiBaseUrl: () => Promise<string>
       getAppVersion: () => Promise<string>
       app: {
+        copyText: (text: string) => Promise<void>
+        pasteText: () => Promise<string>
         onRoutineTasksCreated: (callback: () => void) => () => void
         importWorkspaceBackgroundImage: (
           dataUrl: string,

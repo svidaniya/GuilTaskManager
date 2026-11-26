@@ -182,6 +182,20 @@ export function Button({
   )
 }
 
+export function StatusPill({
+  tone = 'neutral',
+  children
+}: {
+  tone?: 'neutral' | 'success' | 'danger'
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <span className={`ui-status-pill ui-status-pill-${tone}`} role="status">
+      {children}
+    </span>
+  )
+}
+
 export function IconPicker({
   label,
   value,

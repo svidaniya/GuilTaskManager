@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- Electron integration runner. */
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS Electron main entry. */
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, clipboard } = require('electron')
 const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -133,6 +133,87 @@ app.whenReady().then(async () => {
       `!![...document.querySelectorAll('[role="status"]')].find((item) => item.textContent.includes('Prioridades salvas.'))`
     )
     await screenshot('settings-light')
+    assert.equal(await evaluate(`document.body.textContent.includes('Sincronização')`), true)
+    await waitFor(`(() => {
+      const button = [...document.querySelectorAll('button')].find(item => item.textContent.trim() === 'Cadastrar token');
+      return Boolean(button && !button.disabled);
+    })()`)
+    await waitFor(
+      `document.querySelector('.ui-status-pill')?.textContent.trim() === 'Não sincronizado'`
+    )
+    for (const label of ['Estado', 'Token de acesso', 'Servidor Sync']) {
+      assert.equal(
+        await evaluate(`document.body.textContent.includes(${JSON.stringify(label)})`),
+        true
+      )
+    }
+    await waitFor(
+      `Boolean(document.querySelector('button[aria-label="Atualizar status"]:not(:disabled)'))`
+    )
+    await evaluate(`document.querySelector('button[aria-label="Editar Servidor Sync"]').click()`)
+    await waitFor(`!!document.querySelector('#sync-api-url')`)
+    assert.equal(await evaluate(`document.querySelector('#sync-api-url').type`), 'url')
+    assert.equal(
+      await evaluate(`document.querySelector('#sync-api-url').value`),
+      'http://127.0.0.1:8000'
+    )
+    await clickText('Cancelar')
+    await waitFor(`!document.querySelector('[role="dialog"]')`)
+    // Keep the clipboard integration real while supplying a disposable sync token.
+    const previousClipboard = await clipboard.readText()
+    try {
+      await evaluate(`(() => {
+        window.__syncOriginalFetch = window.fetch;
+        window.fetch = async (...args) => {
+          const url = new URL(args[0] instanceof Request ? args[0].url : args[0], location.href);
+          if (url.pathname.endsWith('/sync/status')) {
+            const response = await window.__syncOriginalFetch(...args);
+            const body = await response.json();
+            body.data.hasToken = true;
+            return new Response(JSON.stringify(body), { status: response.status });
+          }
+          if (url.pathname.endsWith('/sync/token') && (!args[1]?.method || args[1].method === 'GET')) {
+            return new Response(JSON.stringify({ data: { token: 'guil-test-clipboard-token' } }));
+          }
+          return window.__syncOriginalFetch(...args);
+        };
+        document.querySelector('button[aria-label="Atualizar status"]').click();
+      })()`)
+      await waitFor(`!!document.querySelector('button[aria-label="Copiar token"]:not(:disabled)')`)
+      for (const revealed of [false, true]) {
+        if (revealed) {
+          await evaluate(`document.querySelector('button[aria-label="Mostrar token"]').click()`)
+          await waitFor(
+            `!!document.querySelector('button[aria-label="Ocultar token"]:not(:disabled)')`
+          )
+        }
+        await clipboard.writeText('before-copy')
+        await evaluate(`document.querySelector('button[aria-label="Copiar token"]').click()`)
+        await waitFor(
+          `[...document.querySelectorAll('[role="status"]')].some(item => item.textContent === 'Token copiado.')`
+        )
+        assert.equal(await clipboard.readText(), 'guil-test-clipboard-token')
+        assert.equal(
+          await evaluate(`document.querySelector('input[aria-label="Token de acesso"]').value`),
+          revealed ? 'guil-test-clipboard-token' : '•'.repeat(28)
+        )
+      }
+    } finally {
+      await clipboard.writeText(previousClipboard)
+      await evaluate(`window.fetch = window.__syncOriginalFetch; delete window.__syncOriginalFetch`)
+    }
+    await evaluate(`document.querySelector('button[aria-label="Atualizar status"]').click()`)
+    await waitFor(`!document.querySelector('button[aria-label="Copiar token"]')`)
+    await clickText('Acoplar token')
+    await waitFor(`!!document.querySelector('#sync-attach-token')`)
+    assert.equal(await evaluate(`document.querySelector('#sync-attach-token').type`), 'password')
+    await clickText('Cancelar')
+    await waitFor(`!document.querySelector('[role="dialog"]')`)
+    await evaluate(
+      `document.querySelector('.sync-state-block')?.scrollIntoView({ block: 'start' })`
+    )
+    await delay(300)
+    await screenshot('settings-sync')
     const tasksBefore = await evaluate('window.__testData.tasks.list()')
     assert.equal(await evaluate("'backup' in window.api || 'ai' in window.api"), false)
     for (const label of ['Exportar backup', 'Importar backup']) {

@@ -6,6 +6,7 @@ import * as model from '../models/profile.model'
 import * as connection from '../models/connection'
 import * as sessions from '../models/timeEntry.model'
 import * as tasks from '../models/task.model'
+import * as syncTokens from './syncToken.service'
 import { deployMigrations } from '../models/migrations'
 import { activeProfileId, selectProfile } from './profileSession'
 import { ApiError, requireRecord } from '../shared/apiError'
@@ -77,6 +78,7 @@ export async function activate(id: string): Promise<Profile> {
 export async function remove(id: string): Promise<void> {
   findById(id)
   if (activeProfileId() === id) await leave()
+  await syncTokens.remove(id)
   model.remove(id)
 }
 export async function deleteAllTasks(id: string): Promise<number> {

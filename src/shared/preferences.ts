@@ -3,6 +3,7 @@ import {
   WORKSPACE_BACKGROUND_URL_PATTERN,
   WORKSPACE_BACKGROUND_DATA_URL_PATTERN
 } from './media'
+import { DEFAULT_SYNC_API_URL, normalizeSyncApiUrl } from './sync'
 import { taskPriorities, type TaskPriority } from './task'
 
 export interface WorkspaceMusicEffects {
@@ -83,6 +84,8 @@ export interface Preferences {
   taskOrganization: TaskOrganization
   taskReminders: TaskReminderPreferences
   priorities: Record<TaskPriority, { label: string; color: string }>
+  syncApiUrl: string
+  syncEnabled: boolean
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -113,7 +116,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
     Alta: { label: 'Alta', color: '#e1b86b' },
     Normal: { label: 'Normal', color: '#82a9ff' },
     Baixa: { label: 'Baixa', color: '#9698a2' }
-  }
+  },
+  syncApiUrl: DEFAULT_SYNC_API_URL,
+  syncEnabled: false
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -405,6 +410,10 @@ export function validatePreferences(value: unknown): Preferences {
       throw new Error('A cor deve usar o formato HEX com seis dígitos.')
     priorities[id] = { label, color: item.color.toLowerCase() }
   }
+  const syncApiUrl = normalizeSyncApiUrl(value.syncApiUrl ?? DEFAULT_SYNC_API_URL)
+  const syncEnabled = value.syncEnabled === undefined ? false : value.syncEnabled
+  if (typeof syncEnabled !== 'boolean')
+    throw new Error('A preferência de sincronização é inválida.')
   return {
     theme: value.theme,
     workspaceMusicEffects,
@@ -428,6 +437,8 @@ export function validatePreferences(value: unknown): Preferences {
     initialView: (value.initialView === 'home' ? 'list' : value.initialView) as InitialView,
     taskOrganization,
     taskReminders,
-    priorities
+    priorities,
+    syncApiUrl,
+    syncEnabled
   }
 }

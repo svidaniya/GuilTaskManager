@@ -4,6 +4,7 @@ import { shutdown } from './services/profile.service'
 import { ROUTINE_POLL_INTERVAL } from './config/api'
 import { configure as configureProfiles } from './services/profile.service'
 import { configure as configureProfileSync } from './services/profileSync.service'
+import { configure as configureSyncTokens } from './services/syncToken.service'
 import { API_JSON_LIMIT } from './config/api'
 import { deployMigrations } from './models/migrations'
 import express from 'express'
@@ -35,6 +36,7 @@ export async function startServer(
 ): Promise<LocalApi> {
   configureProfiles(config)
   configureProfileSync(config)
+  configureSyncTokens(config)
   setNotifier(onRoutines)
   const api = express()
   api.use((request, response, next) => {

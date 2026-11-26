@@ -20,6 +20,8 @@ import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
 import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
+import { AppToast } from './components/AppToast'
+import { SyncConnectionIndicator } from './components/SyncConnectionIndicator'
 import { usePreferences } from './features/settings/preferencesContext'
 import { TaskReminderMonitor } from './features/tasks/TaskReminderMonitor'
 import { RoutinesPage } from './pages/RoutinesPage'
@@ -216,7 +218,7 @@ function AppContent({
               <span className="profile-name">{profile.name}</span>
               <span className="profile-caption">Trocar perfil</span>
             </span>
-            <span className="online-indicator" aria-label="Disponível" />
+            <SyncConnectionIndicator key={profile.id} profileId={profile.id} dotOnly />
           </button>
         </div>
       </aside>
@@ -230,9 +232,7 @@ function AppContent({
           </div>
           <div className="topbar-actions">
             {version && <span className="version-badge topbar-version">v{version}</span>}
-            <span className="offline-indicator">
-              <span /> Armazenamento local
-            </span>
+            <SyncConnectionIndicator key={profile.id} profileId={profile.id} />
             <button
               disabled={saving}
               className="icon-button theme-quick-toggle"
@@ -260,7 +260,12 @@ function AppContent({
 
         <div className="page-content" ref={pageContentRef}>
           {pomodoroToast && (
-            <aside className="pomodoro-toast" role="alert">
+            <AppToast
+              key={pomodoroToast}
+              className="pomodoro-toast"
+              role="alert"
+              onClose={() => setPomodoroToast('')}
+            >
               <span className="pomodoro-toast-icon" aria-hidden="true">
                 <Timer size={17} />
               </span>
@@ -281,7 +286,7 @@ function AppContent({
               >
                 <X size={15} />
               </Button>
-            </aside>
+            </AppToast>
           )}
           {error && section !== 'appearance' && (
             <p className="setting-feedback error" role="alert">

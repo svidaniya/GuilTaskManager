@@ -1,0 +1,280 @@
+import * as settingsModel from '../models/appSetting.model'
+import { ApiError } from '../shared/apiError'
+import type { JsonValue } from '../shared/api'
+import { DEFAULT_PREFERENCES, PREFERENCES_KEY, validatePreferences } from '../shared/preferences'
+import {
+  SYNC_STATE_KEY,
+  type SyncCommitResult,
+  type SyncPullResult,
+  type SyncState,
+  type SyncStatus,
+  type SyncApiProbe,
+  normalizeSyncApiUrl,
+  normalizeSyncToken
+} from '../shared/sync'
+import * as cryptoService from './crypto.service'
+import * as profileSync from './profileSync.service'
+import * as settingsService from './appSetting.service'
+import { activeProfileId } from './profileSession'
+import * as syncApi from './syncApi.service'
+import * as syncTokens from './syncToken.service'
+
+function currentProfile(): string {
+  const id = activeProfileId()
+  if (!id)
+    throw new ApiError(409, 'PROFILE_CHANGED', 'Selecione o perfil novamente para continuar.')
+  return id
+}
+
+async function apiUrl(): Promise<string> {
+  const record = await settingsModel.findById(PREFERENCES_KEY)
+  if (!record) return DEFAULT_PREFERENCES.syncApiUrl
+  try {
+    return validatePreferences(record.value).syncApiUrl
+  } catch (error) {
+    throw new ApiError(
+      500,
+      'PREFERENCES_INVALID',
+      error instanceof Error ? error.message : 'As preferências do perfil estão inválidas.'
+    )
+  }
+}
+
+function readState(value: unknown): SyncState {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return { lastCommitAt: null, lastPullAt: null }
+  const record = value as Record<string, unknown>
+  return {
+    lastCommitAt: typeof record.lastCommitAt === 'string' ? record.lastCommitAt : null,
+    lastPullAt: typeof record.lastPullAt === 'string' ? record.lastPullAt : null
+  }
+}
+
+async function currentState(): Promise<SyncState> {
+  return readState((await settingsModel.findById(SYNC_STATE_KEY))?.value)
+}
+
+async function updateState(patch: Partial<SyncState>): Promise<SyncState> {
+  const next: SyncState = { ...(await currentState()), ...patch }
+  await settingsService.setValue(SYNC_STATE_KEY, next as unknown as JsonValue)
+  return next
+}
+
+async function resetState(): Promise<void> {
+  await updateState({ lastCommitAt: null, lastPullAt: null })
+}
+
+function tokenError(error: unknown): never {
+  throw new ApiError(
+    400,
+    'VALIDATION_ERROR',
+    error instanceof Error ? error.message : 'O token é inválido.'
+  )
+}
+
+async function requireToken(): Promise<{ profileId: string; token: string }> {
+  const profileId = currentProfile()
+  if (!syncTokens.isAvailable())
+    throw new ApiError(
+      503,
+      'SAFE_STORAGE_UNAVAILABLE',
+      'O armazenamento seguro do sistema não está disponível para guardar o token.'
+    )
+  const token = await syncTokens.read(profileId)
+  if (!token)
+    throw new ApiError(409, 'SYNC_TOKEN_MISSING', 'Nenhum token de sincronização está acoplado.')
+  return { profileId, token }
+}
+
+function incomingProfileName(value: unknown): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const profile = (value as Record<string, unknown>).profile
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return null
+  const name = (profile as Record<string, unknown>).name
+  return typeof name === 'string' ? name : null
+}
+
+export async function status(): Promise<SyncStatus> {
+  const profileId = currentProfile()
+  const url = await apiUrl()
+  const state = await currentState()
+  const storageAvailable = syncTokens.isAvailable()
+  const hasToken = syncTokens.exists(profileId)
+  let token: string | null = null
+  let storageError: string | null = null
+  if (!storageAvailable) {
+    storageError = 'O armazenamento seguro do sistema não está disponível para o token.'
+  } else {
+    try {
+      token = await syncTokens.read(profileId)
+    } catch (error) {
+      storageError = error instanceof Error ? error.message : 'Não foi possível ler o token salvo.'
+    }
+  }
+  const [healthResult, helpResult, lastCommitResult] = await Promise.allSettled([
+    syncApi.health(url),
+    syncApi.help(url),
+    token ? syncApi.lastCommit(url, token) : Promise.resolve(null)
+  ])
+  return {
+    hasToken,
+    tokenStorageAvailable: storageAvailable,
+    tokenStorageError: storageError,
+    apiUrl: url,
+    online: healthResult.status === 'fulfilled' && healthResult.value,
+    help: helpResult.status === 'fulfilled' ? helpResult.value : null,
+    serverLastCommitAt: lastCommitResult.status === 'fulfilled' ? lastCommitResult.value : null,
+    lastCommitAt: state.lastCommitAt,
+    lastPullAt: state.lastPullAt
+  }
+}
+
+export async function testApi(value: string): Promise<SyncApiProbe> {
+  let url: string
+  try {
+    url = normalizeSyncApiUrl(value)
+  } catch (error) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      error instanceof Error ? error.message : 'Rota inválida.'
+    )
+  }
+  // Read only public endpoints; never send the current token to another server.
+  try {
+    const online = await syncApi.health(url)
+    const help = online
+      ? await syncApi.help(url).catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 429) throw error
+          return null
+        })
+      : null
+    return {
+      apiUrl: url,
+      online,
+      help,
+      message: online ? 'API online. Conexão verificada.' : 'A API não confirmou que está online.'
+    }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) throw error
+    return {
+      apiUrl: url,
+      online: false,
+      help: null,
+      message: error instanceof Error ? error.message : 'Não foi possível conectar à API.'
+    }
+  }
+}
+
+export async function createToken(): Promise<{ token: string }> {
+  const profileId = currentProfile()
+  if (!syncTokens.isAvailable())
+    throw new ApiError(
+      503,
+      'SAFE_STORAGE_UNAVAILABLE',
+      'O armazenamento seguro do sistema não está disponível para guardar o token.'
+    )
+  if (syncTokens.exists(profileId))
+    throw new ApiError(
+      409,
+      'SYNC_TOKEN_EXISTS',
+      'Já existe um token acoplado. Desacople antes de criar outro.'
+    )
+  const url = await apiUrl()
+  const token = await syncApi.createToken(url)
+  try {
+    await syncTokens.write(profileId, token)
+  } catch (error) {
+    await syncApi.deleteToken(url, token).catch(() => undefined)
+    throw error
+  }
+  await resetState().catch(() => undefined)
+  return { token }
+}
+
+export async function attachToken(value: unknown): Promise<{ ok: true }> {
+  const profileId = currentProfile()
+  if (!syncTokens.isAvailable())
+    throw new ApiError(
+      503,
+      'SAFE_STORAGE_UNAVAILABLE',
+      'O armazenamento seguro do sistema não está disponível para guardar o token.'
+    )
+  if (syncTokens.exists(profileId))
+    throw new ApiError(
+      409,
+      'SYNC_TOKEN_EXISTS',
+      'Já existe um token acoplado. Desacople antes de acoplar outro.'
+    )
+  let token: string
+  try {
+    token = normalizeSyncToken(value)
+  } catch (error) {
+    return tokenError(error)
+  }
+  const url = await apiUrl()
+  await syncApi.lastCommit(url, token)
+  await syncTokens.write(profileId, token)
+  await resetState().catch(() => undefined)
+  return { ok: true }
+}
+
+export async function detachToken(): Promise<{ ok: true }> {
+  const profileId = currentProfile()
+  await syncTokens.remove(profileId)
+  await resetState().catch(() => undefined)
+  return { ok: true }
+}
+
+export async function deleteRemoteToken(): Promise<{ ok: true }> {
+  const { profileId, token } = await requireToken()
+  const url = await apiUrl()
+  await syncApi.deleteToken(url, token)
+  await syncTokens.remove(profileId)
+  await resetState().catch(() => undefined)
+  return { ok: true }
+}
+
+export async function revealToken(): Promise<{ token: string }> {
+  const { token } = await requireToken()
+  return { token }
+}
+
+export async function commit(): Promise<SyncCommitResult> {
+  const { token } = await requireToken()
+  const url = await apiUrl()
+  const json = await profileSync.buildProfileJson()
+  const packageText = cryptoService.encrypt(JSON.stringify(json), token)
+  const serverUpdatedAt = await syncApi.commit(url, token, packageText)
+  const lastCommitAt = new Date().toISOString()
+  await updateState({ lastCommitAt }).catch(() => undefined)
+  return { lastCommitAt, serverUpdatedAt }
+}
+
+export async function pull(): Promise<SyncPullResult> {
+  const { token } = await requireToken()
+  const url = await apiUrl()
+  const remote = await syncApi.pull(url, token)
+  if (remote.data === null)
+    return { applied: false, summary: null, profileName: null, serverUpdatedAt: remote.updatedAt }
+  const clear = cryptoService.decrypt(remote.data, token)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(clear) as unknown
+  } catch {
+    throw new ApiError(
+      400,
+      'SYNC_INVALID_PACKAGE',
+      'O JSON recebido da sincronização é inválido. Nenhum dado foi alterado.'
+    )
+  }
+  const summary = await profileSync.applyProfileJson(parsed)
+  const lastPullAt = new Date().toISOString()
+  await updateState({ lastPullAt }).catch(() => undefined)
+  return {
+    applied: true,
+    summary,
+    profileName: incomingProfileName(parsed),
+    serverUpdatedAt: remote.updatedAt
+  }
+}

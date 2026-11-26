@@ -12,12 +12,14 @@ import {
 import { readApiConfig } from '../config/api'
 import { startServer, type LocalApi } from '../server'
 import { notify, setNotificationSender } from '../services/notifications'
+import { setSafeStorage } from '../services/syncToken.service'
 import { validateNotificationOptions, type NotificationOptions } from '../shared/notifications'
 import {
   app,
   shell,
   BrowserWindow,
   ipcMain,
+  clipboard,
   dialog,
   session,
   Notification,
@@ -25,6 +27,7 @@ import {
   Tray,
   Menu,
   protocol,
+  safeStorage,
   type OpenDialogOptions
 } from 'electron'
 import AutoLaunch from 'auto-launch'
@@ -37,7 +40,13 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'guil-music',
-    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
   },
   {
     scheme: 'guil-background',
@@ -119,17 +128,14 @@ function registerNotificationHandlers(): void {
   ipcMain.handle('notifications:is-minimized', () =>
     Boolean(
       mainWindow &&
-        !mainWindow.isDestroyed() &&
-        (mainWindow.isMinimized() || !mainWindow.isVisible())
+      !mainWindow.isDestroyed() &&
+      (mainWindow.isMinimized() || !mainWindow.isVisible())
     )
   )
-  ipcMain.handle(
-    'notifications:show',
-    (_event, options: NotificationOptions): Promise<void> => {
-      validateNotificationOptions(options)
-      return showNativeNotification(options)
-    }
-  )
+  ipcMain.handle('notifications:show', (_event, options: NotificationOptions): Promise<void> => {
+    validateNotificationOptions(options)
+    return showNativeNotification(options)
+  })
 }
 
 function showNativeNotification({
@@ -149,7 +155,7 @@ function showNativeNotification({
       silent: true,
       icon: customIcon?.startsWith('data:image/')
         ? nativeImage.createFromDataURL(customIcon)
-        : customIcon ?? icon
+        : (customIcon ?? icon)
     })
     activeNotifications.add(notification)
     notification.once('close', () => activeNotifications.delete(notification))
@@ -182,32 +188,34 @@ function showNativeNotification({
   })
 }
 
-function notifyRoutineExecutions(executions: import('../services/taskRoutine.service').RoutineNotice[]): void {
-    if (
-      executions.some((execution) => execution.taskTitles.length > 0) &&
-      mainWindow &&
-      !mainWindow.isDestroyed()
-    ) {
-      mainWindow.webContents.send('app:routine-tasks-created')
+function notifyRoutineExecutions(
+  executions: import('../services/taskRoutine.service').RoutineNotice[]
+): void {
+  if (
+    executions.some((execution) => execution.taskTitles.length > 0) &&
+    mainWindow &&
+    !mainWindow.isDestroyed()
+  ) {
+    mainWindow.webContents.send('app:routine-tasks-created')
+  }
+  for (const execution of executions) {
+    if (!execution.taskTitles.length) continue
+    const visibleTitles = execution.taskTitles.slice(0, 3).map((title) => `• ${title}`)
+    const remainingCount = execution.taskTitles.length - visibleTitles.length
+    if (remainingCount > 0) {
+      visibleTitles.push(
+        `+ ${remainingCount} ${remainingCount === 1 ? 'outra tarefa' : 'outras tarefas'}`
+      )
     }
-    for (const execution of executions) {
-      if (!execution.taskTitles.length) continue
-      const visibleTitles = execution.taskTitles.slice(0, 3).map((title) => `• ${title}`)
-      const remainingCount = execution.taskTitles.length - visibleTitles.length
-      if (remainingCount > 0) {
-        visibleTitles.push(
-          `+ ${remainingCount} ${remainingCount === 1 ? 'outra tarefa' : 'outras tarefas'}`
-        )
-      }
-      const title =
-        execution.taskTitles.length === 1
-          ? 'Nova tarefa criada pela rotina'
-          : 'Novas tarefas criadas pela rotina'
-      const body = [`Rotina: ${execution.routineName}`, ...visibleTitles].join('\n')
-      void notify({ title, description: body }).catch((error: unknown) => {
-        console.error('Falha ao encaminhar notificação da rotina:', error)
-      })
-    }
+    const title =
+      execution.taskTitles.length === 1
+        ? 'Nova tarefa criada pela rotina'
+        : 'Novas tarefas criadas pela rotina'
+    const body = [`Rotina: ${execution.routineName}`, ...visibleTitles].join('\n')
+    void notify({ title, description: body }).catch((error: unknown) => {
+      console.error('Falha ao encaminhar notificação da rotina:', error)
+    })
+  }
 }
 
 function registerMediaProtocols(): void {
@@ -400,7 +408,7 @@ function createWindow(): void {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      devTools: !app.isPackaged, 
+      devTools: !app.isPackaged,
       backgroundThrottling: process.platform !== 'win32'
     }
   })
@@ -485,91 +493,111 @@ function createTray(): void {
 let localApi: LocalApi | undefined
 let apiClosed = false
 
-app.whenReady().then(async () => {
-  if (!hasSingleInstanceLock) return
+app
+  .whenReady()
+  .then(async () => {
+    if (!hasSingleInstanceLock) return
 
-  const apiConfig = readApiConfig({
-    isPackaged: app.isPackaged,
-    userDataPath: app.getPath('userData'),
-    appPath: app.getAppPath(),
-    rendererUrl: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
-  })
-  localApi = await startServer(apiConfig, notifyRoutineExecutions)
-  console.log(`API local: ${localApi.baseUrl} (${apiConfig.environment})`)
-  ipcMain.handle('api:base-url', () => localApi!.baseUrl)
+    setSafeStorage({
+      isAvailable: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (text) => safeStorage.encryptString(text),
+      decrypt: (encrypted) => safeStorage.decryptString(encrypted)
+    })
 
-  registerMediaProtocols()
+    const apiConfig = readApiConfig({
+      isPackaged: app.isPackaged,
+      userDataPath: app.getPath('userData'),
+      appPath: app.getAppPath(),
+      rendererUrl: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
+    })
+    localApi = await startServer(apiConfig, notifyRoutineExecutions)
+    console.log(`API local: ${localApi.baseUrl} (${apiConfig.environment})`)
+    ipcMain.handle('api:base-url', () => localApi!.baseUrl)
 
-  // Development notifications use Electron's executable identity on Windows.
-  electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
-  session.defaultSession.setPermissionRequestHandler(
-    (webContents, permission, callback, details) => {
-      const requestingUrl = (() => {
-        try {
-          return new URL(details.requestingUrl)
-        } catch {
-          return null
+    registerMediaProtocols()
+
+    // Development notifications use Electron's executable identity on Windows.
+    electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
+    session.defaultSession.setPermissionRequestHandler(
+      (webContents, permission, callback, details) => {
+        const requestingUrl = (() => {
+          try {
+            return new URL(details.requestingUrl)
+          } catch {
+            return null
+          }
+        })()
+        if (!requestingUrl) {
+          callback(false)
+          return
         }
-      })()
-      if (!requestingUrl) {
-        callback(false)
-        return
+        const trustedRenderer =
+          requestingUrl.protocol === 'file:' ||
+          (is.dev &&
+            requestingUrl.protocol === 'http:' &&
+            ['localhost', '127.0.0.1'].includes(requestingUrl.hostname))
+        const audioOnly =
+          'mediaTypes' in details &&
+          details.mediaTypes?.includes('audio') === true &&
+          !details.mediaTypes.includes('video')
+        callback(
+          webContents === BrowserWindow.getAllWindows()[0]?.webContents &&
+            details.isMainFrame &&
+            trustedRenderer &&
+            permission === 'media' &&
+            audioOnly
+        )
       }
-      const trustedRenderer =
-        requestingUrl.protocol === 'file:' ||
-        (is.dev &&
-          requestingUrl.protocol === 'http:' &&
-          ['localhost', '127.0.0.1'].includes(requestingUrl.hostname))
-      const audioOnly =
-        'mediaTypes' in details &&
-        details.mediaTypes?.includes('audio') === true &&
-        !details.mediaTypes.includes('video')
-      callback(
-        webContents === BrowserWindow.getAllWindows()[0]?.webContents &&
-          details.isMainFrame &&
-          trustedRenderer &&
-          permission === 'media' &&
-          audioOnly
-      )
-    }
-  )
+    )
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
+    // Default open or close DevTools by F12 in development
+    // and ignore CommandOrControl + R in production.
+    // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+    app.on('browser-window-created', (_, window) => {
+      optimizer.watchWindowShortcuts(window)
+    })
 
-  ipcMain.handle('app:get-version', () => app.getVersion())
-  registerMediaHandlers()
-  ipcMain.handle(
-    'app:window-is-visible',
-    () =>
+    ipcMain.handle('app:get-version', () => app.getVersion())
+    ipcMain.handle('app:clipboard:write-text', (event, text: unknown) => {
+      if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
+        throw new Error('Origem inválida para copiar texto.')
+      if (typeof text !== 'string') throw new Error('Texto inválido para copiar.')
+      return clipboard.writeText(text)
+    })
+    ipcMain.handle('app:clipboard:read-text', (event) => {
+      if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
+        throw new Error('Origem inválida para colar texto.')
+      return clipboard.readText()
+    })
+    registerMediaHandlers()
+    ipcMain.handle('app:window-is-visible', () =>
       Boolean(
         mainWindow &&
-          !mainWindow.isDestroyed() &&
-          mainWindow.isVisible() &&
-          !mainWindow.isMinimized() &&
-          mainWindow.isFocused()
+        !mainWindow.isDestroyed() &&
+        mainWindow.isVisible() &&
+        !mainWindow.isMinimized() &&
+        mainWindow.isFocused()
       )
-  )
-  registerStartupHandlers()
-  registerNotificationHandlers()
+    )
+    registerStartupHandlers()
+    registerNotificationHandlers()
 
+    createTray()
+    createWindow()
 
-  createTray()
-  createWindow()
-
-  app.on('activate', function () {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-    else showMainWindow()
+    app.on('activate', function () {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      else showMainWindow()
+    })
   })
-}).catch((error) => {
-  console.error('Falha ao iniciar a aplicação:', error)
-  dialog.showErrorBox('Não foi possível iniciar o GuiL', error instanceof Error ? error.message : String(error))
-  app.quit()
-})
+  .catch((error) => {
+    console.error('Falha ao iniciar a aplicação:', error)
+    dialog.showErrorBox(
+      'Não foi possível iniciar o GuiL',
+      error instanceof Error ? error.message : String(error)
+    )
+    app.quit()
+  })
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
@@ -584,12 +612,15 @@ app.on('before-quit', (event) => {
   isQuitting = true
   if (!localApi || apiClosed) return
   event.preventDefault()
-  void localApi.close().catch((error) => {
-    console.error('Falha ao encerrar a API local:', error)
-  }).finally(() => {
-    apiClosed = true
-    app.quit()
-  })
+  void localApi
+    .close()
+    .catch((error) => {
+      console.error('Falha ao encerrar a API local:', error)
+    })
+    .finally(() => {
+      apiClosed = true
+      app.quit()
+    })
 })
 
 // In this file you can include the rest of your app's specific main process

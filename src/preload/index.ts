@@ -14,6 +14,8 @@ const api = {
   getApiBaseUrl: (): Promise<string> => ipcRenderer.invoke('api:base-url'),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
   app: {
+    copyText: (text: string): Promise<void> => ipcRenderer.invoke('app:clipboard:write-text', text),
+    pasteText: (): Promise<string> => ipcRenderer.invoke('app:clipboard:read-text'),
     onRoutineTasksCreated: (callback: () => void): (() => void) => {
       const listener = (): void => callback()
       ipcRenderer.on('app:routine-tasks-created', listener)

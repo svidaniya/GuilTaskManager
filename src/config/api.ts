@@ -126,3 +126,9 @@ export function selectedProfilePath(config: ApiConfig): string {
 export function profileExportPath(config: ApiConfig): string {
   return join(config.userDataPath, 'api', 'profile-export.json')
 }
+
+export function syncTokenPath(config: ApiConfig, id: string): string {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+    throw new Error('Perfil inválido.')
+  return join(config.userDataPath, 'api', 'profiles', `${id}.sync-token`)
+}

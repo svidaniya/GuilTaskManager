@@ -2,6 +2,14 @@ import { request, HttpError, setProfileContext, profileContext } from './client'
 import type { Profile } from '../../../shared/profile'
 import type { ProfileImportResult, ProfileJson } from '../../../shared/profileSync'
 import type {
+  SyncActionResult,
+  SyncCommitResult,
+  SyncPullResult,
+  SyncStatus,
+  SyncApiProbe,
+  SyncTokenResponse
+} from '../../../shared/sync'
+import type {
   Task,
   CreateTaskInput,
   UpdateTaskInput,
@@ -19,6 +27,24 @@ import type {
 } from '../../../shared/task'
 
 const key = encodeURIComponent
+type SyncStatusListener = (profileId: string | null, status: SyncStatus) => void
+const syncStatusListeners = new Set<SyncStatusListener>()
+let pendingSyncStatus: { profileId: string | null; promise: Promise<SyncStatus> } | null = null
+
+function syncStatus(): Promise<SyncStatus> {
+  const profileId = profileContext()
+  if (pendingSyncStatus?.profileId === profileId) return pendingSyncStatus.promise
+  const promise = value<SyncStatus>('/sync/status')
+    .then((status) => {
+      for (const listener of syncStatusListeners) listener(profileId, status)
+      return status
+    })
+    .finally(() => {
+      if (pendingSyncStatus?.promise === promise) pendingSyncStatus = null
+    })
+  pendingSyncStatus = { profileId, promise }
+  return promise
+}
 async function value<T>(path: string, options?: RequestInit): Promise<T> {
   return (await request<{ data: T }>(path, options)).data
 }
@@ -63,6 +89,25 @@ export const data = {
     exportJson: (): Promise<ProfileJson> => value('/profile/export'),
     importJson: (content: string): Promise<ProfileImportResult> =>
       value('/profile/import', { method: 'POST', body: content })
+  },
+  sync: {
+    testApi: (apiUrl: string): Promise<SyncApiProbe> =>
+      value('/sync/test-api', send('POST', { apiUrl })),
+    status: syncStatus,
+    onStatusChange: (listener: SyncStatusListener): (() => void) => {
+      syncStatusListeners.add(listener)
+      return () => {
+        syncStatusListeners.delete(listener)
+      }
+    },
+    createToken: (): Promise<SyncTokenResponse> => value('/sync/token', send('POST')),
+    attachToken: (token: string): Promise<SyncActionResult> =>
+      value('/sync/token', send('PUT', { token })),
+    detachToken: (): Promise<SyncActionResult> => value('/sync/token', send('DELETE')),
+    deleteRemoteToken: (): Promise<SyncActionResult> => value('/sync/token/remote', send('DELETE')),
+    revealToken: (): Promise<SyncTokenResponse> => value('/sync/token'),
+    commit: (): Promise<SyncCommitResult> => value('/sync/commit', send('POST')),
+    pull: (): Promise<SyncPullResult> => value('/sync/pull', send('POST'))
   },
   storage: {
     get: async (id: string): Promise<unknown | null> => {

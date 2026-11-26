@@ -26,7 +26,8 @@ import {
   MAX_TEMPLATE_SUBTASKS
 } from '../shared/config'
 import { ApiError, requireRecord } from '../shared/apiError'
-import { PREFERENCES_KEY, validatePreferences } from '../shared/preferences'
+import { PREFERENCES_KEY, validatePreferences, DEFAULT_PREFERENCES } from '../shared/preferences'
+import { SYNC_STATE_KEY } from '../shared/sync'
 import {
   PROFILE_JSON_FORMAT_VERSION,
   type ProfileImportResult,
@@ -107,12 +108,17 @@ export async function buildProfileJson(): Promise<ProfileJson> {
 function settingsForExport(settings: AppSetting[]): Record<string, JsonValue> {
   const result: Record<string, JsonValue> = {}
   for (const setting of settings) {
+    // Local synchronization metadata does not belong to the profile JSON.
+    if (setting.key === SYNC_STATE_KEY) continue
     if (setting.key === PREFERENCES_KEY && isRecord(setting.value)) {
       const preferences = { ...setting.value }
       delete preferences.workspaceMusicCustomUrl
       delete preferences.workspaceMusicCustomName
       delete preferences.workspaceBackgroundImages
       delete preferences.workspaceBackgroundImageIndex
+      // The API route is installation-specific and must remain local.
+      delete preferences.syncApiUrl
+      delete preferences.syncEnabled
       result[setting.key] = preferences as JsonValue
     } else {
       result[setting.key] = setting.value as JsonValue
@@ -153,16 +159,26 @@ async function mergedSettings(
 ): Promise<Record<string, JsonValue>> {
   const result: Record<string, JsonValue> = {}
   let localPreferences: unknown
+  let localSyncState: JsonValue | undefined
   for (const setting of await settingsModel.findAll()) {
     result[setting.key] = setting.value as JsonValue
     if (setting.key === PREFERENCES_KEY) localPreferences = setting.value
+    if (setting.key === SYNC_STATE_KEY) localSyncState = setting.value as JsonValue
   }
   Object.assign(result, incoming)
+  // Synchronization timestamps and the API route are local; never import them.
+  if (localSyncState === undefined) delete result[SYNC_STATE_KEY]
+  else result[SYNC_STATE_KEY] = localSyncState
   // File-dependent preferences do not travel in the JSON; keep the local ones on import.
   if (PREFERENCES_KEY in incoming) {
+    const local = isRecord(localPreferences) ? localPreferences : {}
     const merged = {
-      ...(isRecord(localPreferences) ? localPreferences : {}),
-      ...(isRecord(incoming[PREFERENCES_KEY]) ? incoming[PREFERENCES_KEY] : {})
+      ...local,
+      ...(isRecord(incoming[PREFERENCES_KEY]) ? incoming[PREFERENCES_KEY] : {}),
+      syncApiUrl:
+        typeof local.syncApiUrl === 'string' ? local.syncApiUrl : DEFAULT_PREFERENCES.syncApiUrl,
+      syncEnabled:
+        typeof local.syncEnabled === 'boolean' ? local.syncEnabled : DEFAULT_PREFERENCES.syncEnabled
     }
     try {
       result[PREFERENCES_KEY] = validatePreferences(merged) as unknown as JsonValue

@@ -10,6 +10,7 @@ export function Modal({
   children,
   onClose,
   busy = false,
+  className = '',
   descriptionId,
   attention = false
 }: {
@@ -17,6 +18,7 @@ export function Modal({
   children: React.ReactNode
   onClose: () => void
   busy?: boolean
+  className?: string
   descriptionId?: string
   attention?: boolean
 }): React.JSX.Element {
@@ -49,7 +51,7 @@ export function Modal({
     >
       <div
         ref={ref}
-        className="profile-modal"
+        className={`profile-modal ${className}`}
         data-attention={attention ? 'true' : undefined}
         role="dialog"
         aria-modal="true"
@@ -91,7 +93,8 @@ export function Modal({
       >
         <div className="profile-modal-heading">
           <h2 id={id}>{title}</h2>
-          <Button data-sound="back"
+          <Button
+            data-sound="back"
             type="button"
             variant="ghost"
             iconOnly
