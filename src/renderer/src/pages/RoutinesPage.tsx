@@ -61,18 +61,12 @@ import {
   TimePicker,
   Textarea
 } from '../components/ui'
-import { usePreferences } from '../features/settings/preferencesContext'
+import { usePreferences, usePriorityLabel } from '../features/settings/preferencesContext'
+import { PRIORITIES } from '../../../shared/preferences'
 import { MarkdownDescription } from '../features/tasks/MarkdownDescription'
 import { TemplateDateFields } from '../features/tasks/TemplateDateFields'
 import { formatDateTime, formatEstimate, parseDuration } from '../features/tasks/taskUtils'
 
-const priorityOptions = [
-  { value: '', label: 'Sem prioridade' },
-  { value: 'Urgente', label: 'Urgente' },
-  { value: 'Alta', label: 'Alta' },
-  { value: 'Normal', label: 'Normal' },
-  { value: 'Baixa', label: 'Baixa' }
-]
 const unitOptions = [
   { value: 'minutes', label: 'Minutos' },
   { value: 'hours', label: 'Horas' },
@@ -1238,6 +1232,11 @@ function RoutineItemEditor({
   onSave: (item: RoutineItem) => Promise<void>
 }): React.JSX.Element {
   const [templateId, setTemplateId] = useState('')
+  const priorityLabel = usePriorityLabel()
+  const priorityOptions = [
+    { value: '', label: priorityLabel(null) },
+    ...PRIORITIES.map((value) => ({ value, label: priorityLabel(value) }))
+  ]
   const [content, setContent] = useState<TaskTemplateContent>(() =>
     item ? item.content : emptyContent()
   )

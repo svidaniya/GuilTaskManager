@@ -1,4 +1,6 @@
 import { data as apiData } from '../../api/data'
+import { PRIORITIES } from '../../../../shared/preferences'
+import { usePriorityLabel } from '../settings/preferencesContext'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -36,14 +38,6 @@ import { formatEstimate, parseDuration } from './taskUtils'
 
 type Mode = 'list' | 'edit' | 'review'
 
-const priorities = [
-  { value: '', label: 'Sem prioridade' },
-  { value: 'Urgente', label: 'Urgente' },
-  { value: 'Alta', label: 'Alta' },
-  { value: 'Normal', label: 'Normal' },
-  { value: 'Baixa', label: 'Baixa' }
-]
-
 const emptySubtask = (): TaskTemplateSubtask => ({ title: '' })
 
 function describeDateSchedule(
@@ -74,6 +68,11 @@ export function TaskTemplatesDialog({
   onClose: () => void
   onCreated: (task: Task) => void
 }): React.JSX.Element {
+  const priorityLabel = usePriorityLabel()
+  const priorities = [
+    { value: '', label: priorityLabel(null) },
+    ...PRIORITIES.map((value) => ({ value, label: priorityLabel(value) }))
+  ]
   const [templates, setTemplates] = useState<TaskTemplate[]>([])
   const [mode, setMode] = useState<Mode>('list')
   const [target, setTarget] = useState<TaskTemplate | null>(null)
