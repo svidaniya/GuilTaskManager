@@ -11,6 +11,42 @@ npm run dev
 
 O Electron-Vite inicia os processos Main, Preload e Renderer. Alterações no Renderer são atualizadas pelo Vite durante o desenvolvimento.
 
+## Notificações
+
+Importe `notify` de `src/services/notifications.ts` no backend ou de
+`src/renderer/src/services/notifications.ts` no front, usando o caminho relativo
+ao arquivo chamador. A chamada é igual nos dois lados:
+
+```ts
+await notify({
+  title: 'Tarefa disponível',
+  description: 'Clique para abrir os detalhes.',
+  sound: 'generic',
+  volume: 60,
+  icon: 'C:/meus-icones/tarefa.png',
+  target: { section: 'home', taskId: tarefa.id },
+  onlyWhenMinimized: true
+})
+```
+
+Somente `title` e `description` são obrigatórios. As opções adicionais são:
+
+| Opção | Comportamento |
+| --- | --- |
+| `sound` | `generic` (padrão), `pomodoro`, `attention` ou `none`. |
+| `volume` | De 0 a 100. Se omitido, usa o volume configurado no app. |
+| `icon` | Caminho absoluto de um arquivo local ou URL `data:image/...`. Se omitido, usa o ícone do app. |
+| `target` | Abre uma tela ao clicar: `home`, `routines`, `pomodoro`, `appearance` ou `ai`. Em `home`, pode incluir `taskId` para abrir os detalhes. |
+| `soundOnly` | `true` toca apenas o som, sem notificação visual. O padrão é `false`. |
+| `onlyWhenMinimized` | `true` emite som e notificação somente com a janela minimizada ou oculta na bandeja. O padrão é `false`. |
+
+Exemplo de áudio sem aviso visual: `await notify({ title: '', description: '', soundOnly: true })`.
+No backend, o envio depende da janela do Electron e a Promise confirma o
+encaminhamento ao front. No front, ela aguarda a exibição e o início do áudio.
+Trate rejeições com `try/catch` ou `.catch()`. O clique funciona enquanto o app está em execução.
+O suporte visual a ícones depende do sistema operacional, conforme a
+[documentação do Electron](https://www.electronjs.org/docs/latest/api/notification).
+
 ## API local (demandas 02 a 04 da versão 1.3.0)
 
 O Electron inicia o Express no processo principal, antes da janela. O terminal

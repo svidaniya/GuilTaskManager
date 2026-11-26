@@ -10,8 +10,18 @@ import { PreferencesProvider } from '../settings/PreferencesProvider'
 import App from '../../App'
 import { ProfileAvatar } from './ProfileAvatar'
 import { defaultAvatars } from './defaultAvatars'
+import { notify } from '../../services/notifications'
 
 export function ProfileGate(): React.JSX.Element {
+  useEffect(
+    () =>
+      window.api.notifications.onRequested((options) => {
+        void notify(options).catch((error: unknown) => {
+          console.error('Falha ao emitir notificação da rotina:', error)
+        })
+      }),
+    []
+  )
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [active, setActive] = useState<Profile | null>(null)
   const [initializing, setInitializing] = useState(true)

@@ -1,5 +1,7 @@
 import { readApiConfig } from '../config/api'
 import { startServer, type LocalApi } from '../server'
+import { notify, setNotificationSender } from '../services/notifications'
+import { validateNotificationOptions, type NotificationOptions } from '../shared/notifications'
 import {
   app,
   shell,
@@ -8,6 +10,7 @@ import {
   dialog,
   session,
   Notification,
+  nativeImage,
   Tray,
   Menu,
   protocol,
@@ -32,11 +35,19 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let mainWindow: BrowserWindow | null = null
+const activeNotifications = new Set<Notification>()
 let tray: Tray | null = null
 let isQuitting = false
 let linuxAutoLauncher: AutoLaunch | null = null
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 const icon = join(__dirname, '../../resources/icon.ico')
+
+setNotificationSender((options) => {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw new Error('A janela da aplicação não está disponível para notificações.')
+  }
+  mainWindow.webContents.send('notifications:requested', options)
+})
 
 if (!hasSingleInstanceLock) {
   app.quit()
@@ -94,23 +105,49 @@ function registerStartupHandlers(): void {
 }
 
 function registerNotificationHandlers(): void {
+  ipcMain.handle('notifications:is-minimized', () =>
+    Boolean(
+      mainWindow &&
+        !mainWindow.isDestroyed() &&
+        (mainWindow.isMinimized() || !mainWindow.isVisible())
+    )
+  )
   ipcMain.handle(
     'notifications:show',
-    (_event, title: unknown, description: unknown): Promise<void> => {
-      if (typeof title !== 'string' || typeof description !== 'string')
-        throw new Error('Conteúdo da notificação inválido.')
-      return showNativeNotification(title, description)
+    (_event, options: NotificationOptions): Promise<void> => {
+      validateNotificationOptions(options)
+      return showNativeNotification(options)
     }
   )
 }
 
-function showNativeNotification(title: string, description: string): Promise<void> {
+function showNativeNotification({
+  title,
+  description,
+  icon: customIcon,
+  target
+}: NotificationOptions): Promise<void> {
   if (!Notification.isSupported())
     return Promise.reject(
       new Error('Notificações da área de trabalho não são suportadas neste sistema.')
     )
   return new Promise((resolve, reject) => {
-    const notification = new Notification({ title, body: description, silent: true })
+    const notification = new Notification({
+      title,
+      body: description,
+      silent: true,
+      icon: customIcon?.startsWith('data:image/')
+        ? nativeImage.createFromDataURL(customIcon)
+        : customIcon ?? icon
+    })
+    activeNotifications.add(notification)
+    notification.once('close', () => activeNotifications.delete(notification))
+    notification.once('click', () => {
+      showMainWindow()
+      if (target && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('notifications:navigate', target)
+      }
+    })
     const timeout = setTimeout(
       () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
       5000
@@ -120,12 +157,14 @@ function showNativeNotification(title: string, description: string): Promise<voi
       resolve()
     })
     notification.once('failed', (_event, error) => {
+      activeNotifications.delete(notification)
       clearTimeout(timeout)
       reject(new Error(error))
     })
     try {
       notification.show()
     } catch (error) {
+      activeNotifications.delete(notification)
       clearTimeout(timeout)
       reject(error)
     }
@@ -133,6 +172,13 @@ function showNativeNotification(title: string, description: string): Promise<voi
 }
 
 function notifyRoutineExecutions(executions: import('../services/taskRoutine.service').RoutineNotice[]): void {
+    if (
+      executions.some((execution) => execution.taskTitles.length > 0) &&
+      mainWindow &&
+      !mainWindow.isDestroyed()
+    ) {
+      mainWindow.webContents.send('app:routine-tasks-created')
+    }
     for (const execution of executions) {
       if (!execution.taskTitles.length) continue
       const visibleTitles = execution.taskTitles.slice(0, 3).map((title) => `• ${title}`)
@@ -147,8 +193,8 @@ function notifyRoutineExecutions(executions: import('../services/taskRoutine.ser
           ? 'Nova tarefa criada pela rotina'
           : 'Novas tarefas criadas pela rotina'
       const body = [`Rotina: ${execution.routineName}`, ...visibleTitles].join('\n')
-      void showNativeNotification(title, body).catch(() => {
-        // A indisponibilidade do sistema de notificações não afeta a execução da rotina.
+      void notify({ title, description: body }).catch((error: unknown) => {
+        console.error('Falha ao encaminhar notificação da rotina:', error)
       })
     }
 }

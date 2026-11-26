@@ -3,11 +3,15 @@ import { TasksHero } from '../features/tasks/TasksHero'
 import type { Profile } from '../../../shared/profile'
 
 export function HomePage({
+  notificationTaskId,
+  onNotificationTaskOpened,
   profile,
   onOpenAppearance,
   taskView,
   onTaskViewChange
 }: {
+  notificationTaskId?: string | null
+  onNotificationTaskOpened?: () => void
   profile: Profile
   onOpenAppearance: () => void
   taskView: 'list' | 'table' | 'kanban' | 'gantt'
@@ -16,6 +20,8 @@ export function HomePage({
   return (
     <section className="page-section" aria-label="Tarefas">
       <TaskWorkspace
+        notificationTaskId={notificationTaskId}
+        onNotificationTaskOpened={onNotificationTaskOpened}
         onOpenAppearance={onOpenAppearance}
         view={taskView}
         onViewChange={onTaskViewChange}

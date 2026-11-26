@@ -1,4 +1,5 @@
 import type { WorkspaceBackgroundImage } from '../shared/preferences'
+import type { NotificationOptions, NotificationTarget } from '../shared/notifications'
 export {}
 
 declare global {
@@ -7,6 +8,7 @@ declare global {
       getApiBaseUrl: () => Promise<string>
       getAppVersion: () => Promise<string>
       app: {
+        onRoutineTasksCreated: (callback: () => void) => () => void
         importWorkspaceBackgroundImage: (
           dataUrl: string,
           name: string
@@ -20,7 +22,10 @@ declare global {
         onWindowVisibilityChange: (callback: (visible: boolean) => void) => () => void
       }
       notifications: {
-        show: (title: string, description: string) => Promise<void>
+        isMinimized: () => Promise<boolean>
+        onNavigate: (callback: (target: NotificationTarget) => void) => () => void
+        onRequested: (callback: (options: NotificationOptions) => void) => () => void
+        show: (options: NotificationOptions) => Promise<void>
       }
     }
   }

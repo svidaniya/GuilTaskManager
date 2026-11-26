@@ -60,12 +60,8 @@ export const data = {
   },
   storage: {
     get: async (id: string): Promise<unknown | null> => {
-      try {
-        return (await value<{ value: unknown }>(`/settings/${key(id)}`)).value
-      } catch (error) {
-        if (error instanceof HttpError && error.status === 404) return null
-        throw error
-      }
+      const settings = await value<{ value: unknown }[]>(`/settings?key=${key(id)}`)
+      return settings[0]?.value ?? null
     },
     set: async (id: string, input: unknown): Promise<void> => {
       await value(`/settings/${key(id)}/value`, send('PUT', { value: input }))

@@ -2,7 +2,7 @@ import type { Profile } from '../../shared/profile'
 import type { WorkspaceMusicEffects } from '../../shared/preferences'
 import { createMusicEffects, MUSIC_EFFECTS_PREVIEW_EVENT } from './components/workspaceMusicEffects'
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Check,
   ListTodo,
@@ -82,6 +82,16 @@ function AppContent({
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>('home')
+  const [notificationTaskId, setNotificationTaskId] = useState<string | null>(null)
+  const handleNotificationTaskOpened = useCallback(() => setNotificationTaskId(null), [])
+  useEffect(
+    () =>
+      window.api.notifications.onNavigate((target) => {
+        setSection(target.section)
+        setNotificationTaskId(target.section === 'home' ? target.taskId ?? null : null)
+      }),
+    []
+  )
   const [version, setVersion] = useState('')
   const [pomodoroToast, setPomodoroToast] = useState('')
   const [switchProfilePending, setSwitchProfilePending] = useState(false)
@@ -258,6 +268,8 @@ function AppContent({
           )}
           {section === 'home' ? (
             <HomePage
+              notificationTaskId={notificationTaskId}
+              onNotificationTaskOpened={handleNotificationTaskOpened}
               profile={profile}
               onOpenAppearance={() => setSection('appearance')}
               taskView={preferences.initialView}

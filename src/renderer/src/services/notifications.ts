@@ -1,12 +1,7 @@
 import { getUiSoundsVolume } from '../components/uiSounds'
-
-export type NotificationSound = 'none' | 'generic' | 'pomodoro' | 'attention'
-
-export type NotificationOptions = {
-  title: string
-  description: string
-  sound?: NotificationSound
-}
+import type { NotificationOptions, NotificationSound } from '../../../shared/notifications'
+import { validateNotificationOptions } from '../../../shared/notifications'
+export type { NotificationOptions, NotificationSound } from '../../../shared/notifications'
 
 const soundPaths: Record<Exclude<NotificationSound, 'none'>, string> = {
   generic: 'sounds/notifications/GENERIC-NOTIFICATION.wav',
@@ -14,21 +9,18 @@ const soundPaths: Record<Exclude<NotificationSound, 'none'>, string> = {
   attention: 'sounds/ui/ATENTION-SOUND.mp3'
 }
 
-export async function notify({
-  title,
-  description,
-  sound = 'generic'
-}: NotificationOptions): Promise<void> {
-  if (sound !== 'none' && sound !== 'generic' && sound !== 'pomodoro' && sound !== 'attention')
-    throw new Error('Som de notificação inválido.')
+export async function notify(options: NotificationOptions): Promise<void> {
+  validateNotificationOptions(options)
+  const { sound = 'generic', volume, soundOnly, onlyWhenMinimized } = options
+  if (onlyWhenMinimized && !(await window.api.notifications.isMinimized())) return
 
-  const operations: { label: string; promise: Promise<void> }[] = [
-    { label: 'notificação', promise: window.api.notifications.show(title, description) }
-  ]
+  const operations: { label: string; promise: Promise<void> }[] = []
+  if (!soundOnly)
+    operations.push({ label: 'notificação', promise: window.api.notifications.show(options) })
   if (sound !== 'none') {
     const soundPath = soundPaths[sound]
     const audio = new Audio(new URL(soundPath, document.baseURI).toString())
-    audio.volume = getUiSoundsVolume()
+    audio.volume = volume === undefined ? getUiSoundsVolume() : volume / 100
     operations.push({
       label: `som em ${soundPath}`,
       promise: audio.play()

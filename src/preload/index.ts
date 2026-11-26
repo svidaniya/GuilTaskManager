@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { WorkspaceBackgroundImage } from '../shared/preferences'
+import type { NotificationOptions, NotificationTarget } from '../shared/notifications'
 
 type NativeResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -13,6 +14,11 @@ const api = {
   getApiBaseUrl: (): Promise<string> => ipcRenderer.invoke('api:base-url'),
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
   app: {
+    onRoutineTasksCreated: (callback: () => void): (() => void) => {
+      const listener = (): void => callback()
+      ipcRenderer.on('app:routine-tasks-created', listener)
+      return () => ipcRenderer.removeListener('app:routine-tasks-created', listener)
+    },
     importWorkspaceBackgroundImage: (
       dataUrl: string,
       name: string
@@ -35,8 +41,21 @@ const api = {
     }
   },
   notifications: {
-    show: (title: string, description: string): Promise<void> =>
-      ipcRenderer.invoke('notifications:show', title, description)
+    isMinimized: (): Promise<boolean> => ipcRenderer.invoke('notifications:is-minimized'),
+    onNavigate: (callback: (target: NotificationTarget) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, target: NotificationTarget): void =>
+        callback(target)
+      ipcRenderer.on('notifications:navigate', listener)
+      return () => ipcRenderer.removeListener('notifications:navigate', listener)
+    },
+    onRequested: (callback: (options: NotificationOptions) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, options: NotificationOptions): void =>
+        callback(options)
+      ipcRenderer.on('notifications:requested', listener)
+      return () => ipcRenderer.removeListener('notifications:requested', listener)
+    },
+    show: (options: NotificationOptions): Promise<void> =>
+      ipcRenderer.invoke('notifications:show', options)
   }
 }
 

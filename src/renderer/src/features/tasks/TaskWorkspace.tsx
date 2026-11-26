@@ -1,5 +1,5 @@
 import { data as apiData } from '../../api/data'
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
@@ -45,11 +45,15 @@ type PendingTaskDeletion =
   { kind: 'task'; task: Task } | { kind: 'group'; groupName: string; tasks: Task[] }
 
 export function TaskWorkspace({
+  notificationTaskId,
+  onNotificationTaskOpened,
   onOpenAppearance,
   view,
   onViewChange,
   renderHeader
 }: {
+  notificationTaskId?: string | null
+  onNotificationTaskOpened?: () => void
   onOpenAppearance: () => void
   view: 'list' | 'table' | 'kanban' | 'gantt'
   onViewChange?: (view: 'list' | 'table' | 'kanban' | 'gantt') => void
@@ -63,6 +67,10 @@ export function TaskWorkspace({
   const { preferences, save } = usePreferences()
   const priorityLabel = usePriorityLabel()
   const [tasks, setTasks] = useState<Task[]>([])
+  const tasksRef = useRef(tasks)
+  useEffect(() => {
+    tasksRef.current = tasks
+  }, [tasks])
   const [enteringTaskIds, setEnteringTaskIds] = useState<Set<string>>(() => new Set())
   const [exitingTaskIds, setExitingTaskIds] = useState<Set<string>>(() => new Set())
   const [localView, setLocalView] = useState(view)
@@ -71,6 +79,28 @@ export function TaskWorkspace({
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  useEffect(() => {
+    if (!notificationTaskId || isLoading) return
+    let cancelled = false
+    void apiData.tasks
+      .list()
+      .then((loadedTasks) => {
+        if (cancelled) return
+        const task = loadedTasks.find((item) => item.id === notificationTaskId)
+        if (task) setSelectedTask(task)
+        else setError('A tarefa desta notificação não foi encontrada.')
+        onNotificationTaskOpened?.()
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : 'Não foi possível abrir a tarefa.')
+          onNotificationTaskOpened?.()
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [notificationTaskId, onNotificationTaskOpened, isLoading])
   const [showTemplates, setShowTemplates] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<PendingTaskDeletion | null>(null)
   const [currentTime, setCurrentTime] = useState(Date.now)
@@ -218,25 +248,43 @@ export function TaskWorkspace({
 
   useEffect(() => {
     let ignore = false
-    apiData.tasks
-      .list()
-      .then((loadedTasks) => {
-        if (ignore) return
-        setTasks(loadedTasks)
-        setCurrentTime(Date.now())
-        setError('')
-      })
-      .catch((loadError: unknown) => {
-        if (ignore) return
-        setError(
-          loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tarefas.'
-        )
-      })
-      .finally(() => {
-        if (!ignore) setIsLoading(false)
-      })
+    let version = 0
+    function refreshTasks(announceNewTasks = false): void {
+      const requestVersion = ++version
+      void apiData.tasks
+        .list()
+        .then((loadedTasks) => {
+          if (ignore || requestVersion !== version) return
+          if (announceNewTasks) {
+            const existingIds = new Set(tasksRef.current.map((task) => task.id))
+            const addedIds = loadedTasks
+              .filter((task) => !existingIds.has(task.id))
+              .map((task) => task.id)
+            if (addedIds.length) {
+              markTasksEntering(addedIds)
+              playUiSound('newTask')
+            }
+          }
+          tasksRef.current = loadedTasks
+          setTasks(loadedTasks)
+          setCurrentTime(Date.now())
+          setError('')
+        })
+        .catch((loadError: unknown) => {
+          if (ignore || requestVersion !== version) return
+          setError(
+            loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tarefas.'
+          )
+        })
+        .finally(() => {
+          if (!ignore && requestVersion === version) setIsLoading(false)
+        })
+    }
+    const unsubscribe = window.api.app.onRoutineTasksCreated(() => refreshTasks(true))
+    refreshTasks()
     return () => {
       ignore = true
+      unsubscribe()
     }
   }, [])
 
