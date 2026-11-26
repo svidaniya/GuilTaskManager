@@ -80,6 +80,31 @@ export function TaskWorkspace({
   const [exitingTaskIds, setExitingTaskIds] = useState<Set<string>>(() => new Set())
   const [localView, setLocalView] = useState(view)
   const activeView = onViewChange ? view : localView
+  const taskListRef = useRef<HTMLDivElement>(null)
+  const previousViewRef = useRef(activeView)
+  useEffect(() => {
+    const changed = previousViewRef.current !== activeView
+    previousViewRef.current = activeView
+    const list = taskListRef.current
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (!changed || !list || preferences.reduceMotion || reducedMotion.matches) return
+
+    const transition = list.animate(
+      [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
+    )
+    const cancelForReducedMotion = (): void => {
+      if (reducedMotion.matches) transition.cancel()
+    }
+    reducedMotion.addEventListener('change', cancelForReducedMotion)
+    return () => {
+      transition.cancel()
+      reducedMotion.removeEventListener('change', cancelForReducedMotion)
+    }
+  }, [activeView, preferences.reduceMotion])
   const [isLoading, setIsLoading] = useState(true)
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
@@ -522,7 +547,7 @@ export function TaskWorkspace({
         </p>
       )}
 
-      <div className="task-list" aria-live="polite">
+      <div className="task-list" aria-live="polite" ref={taskListRef}>
         {isLoading ? (
           <p className="task-list-message">Carregando tarefas...</p>
         ) : tasks.length === 0 && activeView !== 'kanban' && activeView !== 'gantt' ? (

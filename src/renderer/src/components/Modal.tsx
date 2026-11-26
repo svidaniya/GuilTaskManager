@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from './ui'
 import { playUiSound } from './uiSounds'
+import { useModalExitAnimation } from './useModalExitAnimation'
 
 export function Modal({
   title,
@@ -20,6 +21,8 @@ export function Modal({
   attention?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
+  const backdropRef = useRef<HTMLDivElement>(null)
+  useModalExitAnimation(backdropRef)
   const attentionSoundPlayed = useRef(false)
   const id = useId()
   useEffect(() => {
@@ -39,6 +42,7 @@ export function Modal({
   return createPortal(
     <div
       className="profile-modal-backdrop"
+      ref={backdropRef}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose()
       }}

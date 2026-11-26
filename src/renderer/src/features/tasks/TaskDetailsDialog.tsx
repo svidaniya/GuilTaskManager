@@ -18,6 +18,7 @@ import {
   X
 } from 'lucide-react'
 import { Modal } from '../../components/Modal'
+import { useModalExitAnimation } from '../../components/useModalExitAnimation'
 import { playUiSound } from '../../components/uiSounds'
 import type {
   Task,
@@ -90,6 +91,8 @@ export function TaskDetailsDialog({
   onTimeMutation: (operation: () => Promise<TimeTrackerState>) => Promise<void>
 }): React.JSX.Element {
   const { preferences } = usePreferences()
+  const backdropRef = useRef<HTMLDivElement>(null)
+  useModalExitAnimation(backdropRef)
   const priorityLabel = usePriorityLabel()
   const taskStatus = statuses.find((item) => item.name === task.status)
   const isClosed = Boolean(taskStatus?.isCompleted || taskStatus?.isCancelled)
@@ -230,6 +233,7 @@ export function TaskDetailsDialog({
   return createPortal(
     <div
       className="dialog-backdrop"
+      ref={backdropRef}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

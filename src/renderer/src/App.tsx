@@ -10,7 +10,6 @@ import {
   Moon,
   Settings2,
   Sun,
-  Bot,
   Timer,
   X,
   CalendarClock,
@@ -36,7 +35,7 @@ const sections = [
   { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
   { id: 'routines' as const, label: 'Rotinas', icon: CalendarClock },
   { id: 'pomodoro' as const, label: 'Pomodoro', icon: Timer },
-  { id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
+  //{ id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
   { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
 ]
 
@@ -83,6 +82,28 @@ function AppContent({
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>('home')
+  const pageContentRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const page = pageContentRef.current
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (!page || preferences.reduceMotion || reducedMotion.matches) return
+
+    const transition = page.animate(
+      [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'translateY(0)' }
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
+    )
+    const cancelForReducedMotion = (): void => {
+      if (reducedMotion.matches) transition.cancel()
+    }
+    reducedMotion.addEventListener('change', cancelForReducedMotion)
+    return () => {
+      transition.cancel()
+      reducedMotion.removeEventListener('change', cancelForReducedMotion)
+    }
+  }, [section, preferences.reduceMotion])
   const [notificationTaskId, setNotificationTaskId] = useState<string | null>(null)
   const handleNotificationTaskOpened = useCallback(() => setNotificationTaskId(null), [])
   useEffect(
@@ -237,7 +258,7 @@ function AppContent({
           </div>
         </header>
 
-        <div className="page-content">
+        <div className="page-content" ref={pageContentRef}>
           {pomodoroToast && (
             <aside className="pomodoro-toast" role="alert">
               <span className="pomodoro-toast-icon" aria-hidden="true">
