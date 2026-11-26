@@ -1,3 +1,8 @@
+import {
+  WORKSPACE_MUSIC_URL_PATTERN,
+  WORKSPACE_BACKGROUND_URL_PATTERN,
+  WORKSPACE_BACKGROUND_DATA_URL_PATTERN
+} from './media'
 import { taskPriorities, type TaskPriority } from './task'
 
 export interface WorkspaceMusicEffects {
@@ -265,9 +270,7 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceMusicCustomUrl !== null &&
     (typeof workspaceMusicCustomUrl !== 'string' ||
       (!workspaceMusicCustomUrl.startsWith('file:') &&
-        !/^guil-music:\/\/workspace\/[0-9a-f-]{36}\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(
-          workspaceMusicCustomUrl
-        )))
+        !WORKSPACE_MUSIC_URL_PATTERN.test(workspaceMusicCustomUrl)))
   )
     throw new Error('O arquivo da música personalizada é inválido.')
   const workspaceMusicCustomName =
@@ -284,8 +287,8 @@ export function validatePreferences(value: unknown): Preferences {
   const isValidWorkspaceBackgroundSource = (source: unknown): source is string =>
     typeof source === 'string' &&
     ((source.length <= MAX_WORKSPACE_BACKGROUND_IMAGE_DATA_LENGTH &&
-      /^data:image\/(png|jpeg|webp);base64,[a-z\d+/]+=*$/i.test(source)) ||
-      /^guil-background:\/\/workspace\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(source))
+      WORKSPACE_BACKGROUND_DATA_URL_PATTERN.test(source)) ||
+      WORKSPACE_BACKGROUND_URL_PATTERN.test(source))
   const legacyBackgroundSource = value.workspaceBackgroundImage ?? null
   const legacyBackgroundName = value.workspaceBackgroundImageName ?? 'Imagem personalizada'
   const rawBackgroundImages =

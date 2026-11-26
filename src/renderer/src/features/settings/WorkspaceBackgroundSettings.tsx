@@ -1,3 +1,4 @@
+import { WORKSPACE_BACKGROUND_IMAGE_TYPES } from '../../../../shared/media'
 import { useEffect, useRef, useState } from 'react'
 import { Image, RotateCcw, Trash2, Upload } from 'lucide-react'
 import {
@@ -24,7 +25,6 @@ const effects = {
 type BackgroundEffect = keyof typeof effects
 const effectNames = Object.keys(effects) as BackgroundEffect[]
 const blurPreviewIntervalMs = 32
-const imageTypes = ['image/png', 'image/jpeg', 'image/webp']
 const fileSizeFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
 function formatImageSize(bytes: number): string {
@@ -155,7 +155,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
 
   async function importImage(file: File): Promise<void> {
     setError('')
-    if (!imageTypes.includes(file.type)) {
+    if (!WORKSPACE_BACKGROUND_IMAGE_TYPES.includes(file.type)) {
       setError('Escolha uma imagem PNG, JPG ou WebP.')
       return
     }
@@ -283,7 +283,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
             <input
               ref={fileInput}
               type="file"
-              accept={imageTypes.join(',')}
+              accept={WORKSPACE_BACKGROUND_IMAGE_TYPES.join(',')}
               hidden
               onChange={({ currentTarget }) => {
                 const file = currentTarget.files?.[0]

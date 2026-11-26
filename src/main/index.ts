@@ -1,3 +1,14 @@
+import { workspaceMusicDirectory, workspaceBackgroundDirectory } from '../config/media'
+import {
+  WORKSPACE_AUDIO_MIME_TYPES,
+  WORKSPACE_BACKGROUND_MIME_TYPES,
+  WORKSPACE_AUDIO_EXTENSIONS,
+  WORKSPACE_MUSIC_FILENAME_PATTERN,
+  WORKSPACE_BACKGROUND_FILENAME_PATTERN,
+  WORKSPACE_BACKGROUND_DATA_URL_PATTERN,
+  MAX_WORKSPACE_AUDIO_SIZE_MB,
+  MAX_WORKSPACE_AUDIO_SIZE_BYTES
+} from '../shared/media'
 import { readApiConfig } from '../config/api'
 import { startServer, type LocalApi } from '../server'
 import { notify, setNotificationSender } from '../services/notifications'
@@ -199,6 +210,181 @@ function notifyRoutineExecutions(executions: import('../services/taskRoutine.ser
     }
 }
 
+function registerMediaProtocols(): void {
+  protocol.handle('guil-music', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (
+        url.hostname !== 'workspace' ||
+        basename(filename) !== filename ||
+        !WORKSPACE_MUSIC_FILENAME_PATTERN.test(filename)
+      )
+        return new Response('Not found', { status: 404 })
+
+      const filePath = join(workspaceMusicDirectory(app.getPath('userData')), filename)
+      const data = await readFile(filePath)
+      const extension = extname(filename).slice(1).toLowerCase()
+      return new Response(new Uint8Array(data), {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Content-Type': WORKSPACE_AUDIO_MIME_TYPES[extension] ?? 'application/octet-stream'
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+
+  protocol.handle('guil-background', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (
+        url.hostname !== 'workspace' ||
+        basename(filename) !== filename ||
+        !WORKSPACE_BACKGROUND_FILENAME_PATTERN.test(filename)
+      )
+        return new Response('Not found', { status: 404 })
+
+      const filePath = join(workspaceBackgroundDirectory(app.getPath('userData')), filename)
+      const data = await readFile(filePath)
+      const extension = extname(filename).slice(1).toLowerCase()
+      const contentType = WORKSPACE_BACKGROUND_MIME_TYPES[extension]
+      return new Response(new Uint8Array(data), {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Content-Type': contentType
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+}
+
+function registerMediaHandlers(): void {
+  ipcMain.handle(
+    'app:workspace-background:import',
+    async (_event, dataUrl: unknown, imageName: unknown) => {
+      try {
+        if (typeof dataUrl !== 'string' || typeof imageName !== 'string')
+          throw new Error('Os dados da imagem são inválidos.')
+        const match = WORKSPACE_BACKGROUND_DATA_URL_PATTERN.exec(dataUrl)
+        if (!match) throw new Error('Formato de imagem não suportado.')
+        const mimeType = match[1].toLowerCase()
+        const base64 = match[2]
+        const extension = Object.keys(WORKSPACE_BACKGROUND_MIME_TYPES).find(
+          (extension) => WORKSPACE_BACKGROUND_MIME_TYPES[extension] === mimeType
+        )!
+        const buffer = Buffer.from(base64, 'base64')
+        if (buffer.byteLength > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024)
+          throw new Error(
+            `A imagem deve ter no máximo ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB.`
+          )
+        const name = basename(imageName.trim()).slice(0, 255)
+        if (!name) throw new Error('O nome da imagem é inválido.')
+
+        const isPng =
+          mimeType === 'image/png' &&
+          buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        const isJpeg =
+          mimeType === 'image/jpeg' &&
+          buffer[0] === 0xff &&
+          buffer[1] === 0xd8 &&
+          buffer[2] === 0xff
+        const isWebp =
+          mimeType === 'image/webp' &&
+          buffer.toString('ascii', 0, 4) === 'RIFF' &&
+          buffer.toString('ascii', 8, 12) === 'WEBP'
+        if (!isPng && !isJpeg && !isWebp)
+          throw new Error('O conteúdo do arquivo não corresponde ao formato da imagem.')
+
+        const directory = workspaceBackgroundDirectory(app.getPath('userData'))
+        await mkdir(directory, { recursive: true })
+        const filename = `${randomUUID()}.${extension}`
+        await writeFile(join(directory, filename), buffer)
+        return {
+          ok: true,
+          value: {
+            source: `guil-background://workspace/${filename}`,
+            name,
+            sizeBytes: buffer.byteLength
+          }
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : 'Não foi possível importar a imagem.'
+        }
+      }
+    }
+  )
+  ipcMain.handle('app:workspace-background:delete', async (_event, imageUrl: unknown) => {
+    try {
+      if (typeof imageUrl !== 'string') throw new Error('O endereço da imagem é inválido.')
+      const url = new URL(imageUrl)
+      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (
+        url.protocol !== 'guil-background:' ||
+        url.hostname !== 'workspace' ||
+        basename(filename) !== filename ||
+        !WORKSPACE_BACKGROUND_FILENAME_PATTERN.test(filename)
+      )
+        throw new Error('O endereço da imagem é inválido.')
+      const filePath = join(workspaceBackgroundDirectory(app.getPath('userData')), filename)
+      await unlink(filePath)
+      return { ok: true, value: true }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
+        return { ok: true, value: false }
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível excluir a imagem.'
+      }
+    }
+  })
+  ipcMain.handle('app:workspace-music:import', async () => {
+    try {
+      const options: OpenDialogOptions = {
+        title: 'Importar música de fundo do workspace',
+        properties: ['openFile'],
+        filters: [{ name: 'Arquivos de áudio', extensions: WORKSPACE_AUDIO_EXTENSIONS }]
+      }
+      const result =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showOpenDialog(mainWindow, options)
+          : await dialog.showOpenDialog(options)
+      if (result.canceled || !result.filePaths[0]) return { ok: true, value: null }
+
+      const sourcePath = result.filePaths[0]
+      const extension = extname(sourcePath).slice(1).toLowerCase()
+      if (!WORKSPACE_AUDIO_EXTENSIONS.includes(extension))
+        throw new Error('Formato de áudio não suportado.')
+      if ((await stat(sourcePath)).size > MAX_WORKSPACE_AUDIO_SIZE_BYTES)
+        throw new Error(`O arquivo de áudio deve ter no máximo ${MAX_WORKSPACE_AUDIO_SIZE_MB} MB.`)
+
+      const musicDirectory = workspaceMusicDirectory(app.getPath('userData'))
+      await mkdir(musicDirectory, { recursive: true })
+      const destinationPath = join(musicDirectory, `${randomUUID()}.${extension}`)
+      await copyFile(sourcePath, destinationPath)
+      return {
+        ok: true,
+        value: {
+          url: `guil-music://workspace/${basename(destinationPath)}`,
+          name: basename(sourcePath)
+        }
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Não foi possível importar a música.'
+      }
+    }
+  })
+}
+
 function createWindow(): void {
   // Create the browser window.
   const window = new BrowserWindow({
@@ -312,66 +498,7 @@ app.whenReady().then(async () => {
   console.log(`API local: ${localApi.baseUrl} (${apiConfig.environment})`)
   ipcMain.handle('api:base-url', () => localApi!.baseUrl)
 
-  protocol.handle('guil-music', async (request) => {
-    try {
-      const url = new URL(request.url)
-      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
-      if (
-        url.hostname !== 'workspace' ||
-        basename(filename) !== filename ||
-        !/^[0-9a-f-]{36}\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(filename)
-      )
-        return new Response('Not found', { status: 404 })
-
-      const filePath = join(app.getPath('userData'), 'data', 'workspace-music', filename)
-      const data = await readFile(filePath)
-      const extension = extname(filename).slice(1).toLowerCase()
-      const contentTypes: Record<string, string> = {
-        mp3: 'audio/mpeg',
-        wav: 'audio/wav',
-        ogg: 'audio/ogg',
-        m4a: 'audio/mp4',
-        aac: 'audio/aac',
-        flac: 'audio/flac'
-      }
-      return new Response(new Uint8Array(data), {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Content-Type': contentTypes[extension] ?? 'application/octet-stream'
-        }
-      })
-    } catch {
-      return new Response('Not found', { status: 404 })
-    }
-  })
-
-  protocol.handle('guil-background', async (request) => {
-    try {
-      const url = new URL(request.url)
-      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
-      if (
-        url.hostname !== 'workspace' ||
-        basename(filename) !== filename ||
-        !/^[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(filename)
-      )
-        return new Response('Not found', { status: 404 })
-
-      const filePath = join(app.getPath('userData'), 'data', 'workspace-backgrounds', filename)
-      const data = await readFile(filePath)
-      const extension = extname(filename).slice(1).toLowerCase()
-      const contentType =
-        extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg'
-      return new Response(new Uint8Array(data), {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, max-age=31536000, immutable',
-          'Content-Type': contentType
-        }
-      })
-    } catch {
-      return new Response('Not found', { status: 404 })
-    }
-  })
+  registerMediaProtocols()
 
   // Development notifications use Electron's executable identity on Windows.
   electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
@@ -415,125 +542,7 @@ app.whenReady().then(async () => {
   })
 
   ipcMain.handle('app:get-version', () => app.getVersion())
-  ipcMain.handle(
-    'app:workspace-background:import',
-    async (_event, dataUrl: unknown, imageName: unknown) => {
-      try {
-        if (
-          typeof dataUrl !== 'string' ||
-          typeof imageName !== 'string'
-        )
-          throw new Error('Os dados da imagem são inválidos.')
-        const match =
-          /^data:(image\/(?:png|jpeg|webp));base64,([a-z\d+/]+=*)$/i.exec(dataUrl)
-        if (!match) throw new Error('Formato de imagem não suportado.')
-        const mimeType = match[1].toLowerCase()
-        const base64 = match[2]
-        const extension =
-          mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg'
-        const buffer = Buffer.from(base64, 'base64')
-        if (buffer.byteLength > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024)
-          throw new Error(
-            `A imagem deve ter no máximo ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB.`
-          )
-        const name = basename(imageName.trim()).slice(0, 255)
-        if (!name) throw new Error('O nome da imagem é inválido.')
-
-        const isPng =
-          mimeType === 'image/png' &&
-          buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-        const isJpeg =
-          mimeType === 'image/jpeg' &&
-          buffer[0] === 0xff &&
-          buffer[1] === 0xd8 &&
-          buffer[2] === 0xff
-        const isWebp =
-          mimeType === 'image/webp' &&
-          buffer.toString('ascii', 0, 4) === 'RIFF' &&
-          buffer.toString('ascii', 8, 12) === 'WEBP'
-        if (!isPng && !isJpeg && !isWebp)
-          throw new Error('O conteúdo do arquivo não corresponde ao formato da imagem.')
-
-        const directory = join(app.getPath('userData'), 'data', 'workspace-backgrounds')
-        await mkdir(directory, { recursive: true })
-        const filename = `${randomUUID()}.${extension}`
-        await writeFile(join(directory, filename), buffer)
-        return {
-          ok: true,
-          value: {
-            source: `guil-background://workspace/${filename}`,
-            name,
-            sizeBytes: buffer.byteLength
-          }
-        }
-      } catch (error) {
-        return {
-          ok: false,
-          error: error instanceof Error ? error.message : 'Não foi possível importar a imagem.'
-        }
-      }
-    }
-  )
-  ipcMain.handle('app:workspace-background:delete', async (_event, imageUrl: unknown) => {
-    try {
-      if (typeof imageUrl !== 'string') throw new Error('O endereço da imagem é inválido.')
-      const url = new URL(imageUrl)
-      const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
-      if (
-        url.protocol !== 'guil-background:' ||
-        url.hostname !== 'workspace' ||
-        basename(filename) !== filename ||
-        !/^[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(filename)
-      )
-        throw new Error('O endereço da imagem é inválido.')
-      const filePath = join(app.getPath('userData'), 'data', 'workspace-backgrounds', filename)
-      await unlink(filePath)
-      return { ok: true, value: true }
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
-        return { ok: true, value: false }
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível excluir a imagem.'
-      }
-    }
-  })
-  ipcMain.handle('app:workspace-music:import', async () => {
-    try {
-      const options: OpenDialogOptions = {
-        title: 'Importar música de fundo do workspace',
-        properties: ['openFile'],
-        filters: [
-          { name: 'Arquivos de áudio', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'] }
-        ]
-      }
-      const result = mainWindow && !mainWindow.isDestroyed()
-        ? await dialog.showOpenDialog(mainWindow, options)
-        : await dialog.showOpenDialog(options)
-      if (result.canceled || !result.filePaths[0]) return { ok: true, value: null }
-
-      const sourcePath = result.filePaths[0]
-      const extension = extname(sourcePath).slice(1).toLowerCase()
-      if (!['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(extension))
-        throw new Error('Formato de áudio não suportado.')
-      if ((await stat(sourcePath)).size > 100 * 1024 * 1024)
-        throw new Error('O arquivo de áudio deve ter no máximo 100 MB.')
-
-      const musicDirectory = join(app.getPath('userData'), 'data', 'workspace-music')
-      await mkdir(musicDirectory, { recursive: true })
-      const destinationPath = join(musicDirectory, `${randomUUID()}.${extension}`)
-      await copyFile(sourcePath, destinationPath)
-      return {
-        ok: true,
-        value: { url: `guil-music://workspace/${basename(destinationPath)}`, name: basename(sourcePath) }
-      }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível importar a música.'
-      }
-    }
-  })
+  registerMediaHandlers()
   ipcMain.handle(
     'app:window-is-visible',
     () =>
