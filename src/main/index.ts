@@ -1,3 +1,5 @@
+import { readApiConfig } from '../config/api'
+import { startServer, type LocalApi } from '../server'
 import {
   app,
   shell,
@@ -450,8 +452,20 @@ function createTray(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
+let localApi: LocalApi | undefined
+let apiClosed = false
+
+app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
+
+  const apiConfig = readApiConfig({
+    isPackaged: app.isPackaged,
+    userDataPath: app.getPath('userData'),
+    rendererUrl: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined
+  })
+  localApi = await startServer(apiConfig)
+  console.log(`API local: ${localApi.baseUrl} (${apiConfig.environment})`)
+  ipcMain.handle('api:base-url', () => localApi!.baseUrl)
 
   protocol.handle('guil-music', async (request) => {
     try {
@@ -758,6 +772,10 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
     else showMainWindow()
   })
+}).catch((error) => {
+  console.error('Falha ao iniciar a aplicação:', error)
+  dialog.showErrorBox('Não foi possível iniciar o GuiL', error instanceof Error ? error.message : String(error))
+  app.quit()
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common
@@ -769,8 +787,16 @@ app.on('window-all-closed', () => {
   }
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   isQuitting = true
+  if (!localApi || apiClosed) return
+  event.preventDefault()
+  void localApi.close().catch((error) => {
+    console.error('Falha ao encerrar a API local:', error)
+  }).finally(() => {
+    apiClosed = true
+    app.quit()
+  })
 })
 app.on('before-quit', closeDatabase)
 

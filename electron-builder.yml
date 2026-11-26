@@ -7,7 +7,11 @@ files:
   - out/**
   - resources/**
   - package.json
+  # @prisma/client has an optional peer on the CLI; keep tooling out of this package.
+  - '!node_modules/prisma/**'
+  - '!node_modules/@prisma/engines/**'
 asarUnpack:
+  - node_modules/better-sqlite3/**
   - resources/**
 win:
   executableName: guil
@@ -51,4 +55,4 @@ linux:
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}
-npmRebuild: false
+npmRebuild: true

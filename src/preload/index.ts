@@ -29,6 +29,7 @@ async function invokeStorage<T>(channel: string, ...args: unknown[]): Promise<T>
 
 // Custom APIs for renderer
 const api = {
+  getApiBaseUrl: (): Promise<string> => ipcRenderer.invoke('api:base-url'),
   profiles: {
     deleteAllTasks: (id: string): Promise<number> => invokeStorage('profiles:delete-all-tasks', id),
     delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),

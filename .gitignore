@@ -5,3 +5,7 @@ out
 .eslintcache
 *.log*
 tests/artifacts/
+
+.env
+.local/
+src/prisma/generated/

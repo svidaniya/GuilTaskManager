@@ -23,6 +23,7 @@ export {}
 declare global {
   interface Window {
     api: {
+      getApiBaseUrl: () => Promise<string>
       profiles: {
         deleteAllTasks: (id: string) => Promise<number>
         delete: (id: string) => Promise<void>
