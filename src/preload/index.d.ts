@@ -16,25 +16,13 @@ import type {
 } from '../shared/task'
 import type { TaskRoutine } from '../shared/task'
 
-import type { Profile, BackupPreview } from '../shared/profile'
-import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
+import type { Profile } from '../shared/profile'
 import type { WorkspaceBackgroundImage } from '../shared/preferences'
 export {}
 
 declare global {
   interface Window {
     api: {
-      ai: {
-        settings: () => Promise<AISettings>
-        save: (input: AISettingsInput) => Promise<AISettings>
-        removeKey: () => Promise<AISettings>
-        deactivate: () => Promise<AISettings>
-        chat: () => Promise<AIChatState>
-        send: (text: string) => Promise<AIChatState>
-        transcribe: (audioBase64: string, mimeType: string) => Promise<string>
-        cancel: () => Promise<void>
-        clear: () => Promise<AIChatState>
-      }
       profiles: {
         deleteAllTasks: (id: string) => Promise<number>
         delete: (id: string) => Promise<void>
@@ -43,11 +31,6 @@ declare global {
         save: (input: { name: string; avatar: string | null }, id?: string) => Promise<Profile>
         activate: (id: string) => Promise<Profile>
         leave: () => Promise<void>
-      }
-      backup: {
-        export: () => Promise<boolean>
-        inspect: () => Promise<BackupPreview | null>
-        restore: (token: string) => Promise<string>
       }
       getAppVersion: () => Promise<string>
       app: {

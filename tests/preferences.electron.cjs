@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- Electron integration runner. */
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS Electron main entry. */
-const { app, BrowserWindow, dialog } = require('electron')
+const { app, BrowserWindow } = require('electron')
 const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -10,9 +10,6 @@ const Module = require('node:module')
 // Exercise the built application and its real IPC/database in an isolated profile.
 const profile = mkdtempSync(join(tmpdir(), 'guil-preferences-ui-'))
 app.setPath('userData', profile)
-const backupFile = join(profile, 'exported-backup.json')
-dialog.showSaveDialog = async () => ({ canceled: false, filePath: backupFile })
-dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backupFile] })
 BrowserWindow.prototype.show = function () {
   /* Keep the test window hidden. */
 }
@@ -127,35 +124,29 @@ app.whenReady().then(async () => {
       `!![...document.querySelectorAll('[role="status"]')].find((item) => item.textContent.includes('Prioridades salvas.'))`
     )
     await screenshot('settings-light')
-    await clickText('Exportar backup')
-    await waitFor(`document.body.textContent.includes('Backup exportado com sucesso.')`)
-    assert.equal(JSON.parse(readFileSync(backupFile, 'utf8')).format, 'guil-backup')
-    await evaluate(`window.api.tasks.create({ title: 'After backup' })`)
-    await clickText('Importar backup')
-    await waitFor(`!!document.querySelector('[role="dialog"]')`)
-    await screenshot('backup-confirmation-light')
-    await clickText('Cancelar')
-    assert.equal(
-      await evaluate(
-        `window.api.tasks.list().then(tasks => tasks.some(t => t.title === 'After backup'))`
-      ),
-      true
+    const tasksBefore = await evaluate('window.api.tasks.list()')
+    assert.equal(await evaluate("'backup' in window.api || 'ai' in window.api"), false)
+    for (const label of ['Exportar backup', 'Importar backup', 'Ativar assistente GuiL']) {
+      await clickText(label)
+      await waitFor(`(() => {
+        const button = [...document.querySelectorAll('button')].find(item => item.textContent.trim() === ${JSON.stringify(label)});
+        return button.closest('section').querySelector('[role=status]')?.textContent === 'Funcionalidade indisponível';
+      })()`)
+      assert.equal(await evaluate("!!document.querySelector('[role=dialog]')"), false)
+    }
+    await clickText('Assistente GuiL')
+    await waitFor(
+      `document.querySelector('main [role=status]')?.textContent === 'Funcionalidade indisponível'`
     )
-    await clickText('Importar backup')
-    await waitFor(`!!document.querySelector('[role="dialog"]')`)
-    await clickText('Substituir e restaurar')
-    await waitFor(`document.body.textContent.includes('Backup restaurado')`)
-    assert.equal(
-      await evaluate(
-        `window.api.tasks.list().then(tasks => tasks.some(t => t.title === 'After backup'))`
-      ),
-      false
-    )
-    await screenshot('backup-restored-light')
-    await clickText('Voltar à seleção de perfis')
-    await waitFor(`!!document.querySelector('.profile-choice')`)
-    await evaluate(`document.querySelector('.profile-choice').click()`)
-    await waitFor(`!!document.querySelector('.primary-nav')`)
+    assert.equal(await evaluate("!!document.querySelector('textarea')"), false)
+    assert.deepEqual(await evaluate('window.api.tasks.list()'), tasksBefore)
+    if (process.argv.includes('--legacy-features-only')) {
+      console.log(
+        'PASS: unavailable feature notices, removed preload APIs and preserved tasks in real Electron.'
+      )
+      app.exit(0)
+      return
+    }
     await clickText('Configurações')
     // Verify visible keyboard focus on a shared control.
     await evaluate(`document.querySelector('button[role="switch"]').focus()`)
@@ -246,7 +237,7 @@ app.whenReady().then(async () => {
     )
     assert.equal(await evaluate(`window.api.profiles.list().then(items => items.length)`), 0)
     console.log(
-      'PASS: real Electron profiles, isolated data, settings, backup export/restore/cancel, all views, themes, focus, small window and reload.'
+      'PASS: real Electron profiles, isolated data, settings, unavailable feature notices, all views, themes, focus, small window and reload.'
     )
     console.log(`Isolated profile: ${profile}`)
     app.exit(0)

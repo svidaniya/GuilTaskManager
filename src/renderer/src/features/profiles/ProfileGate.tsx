@@ -289,7 +289,7 @@ export function ProfileGate(): React.JSX.Element {
                 perfis e os backups exportados serão mantidos.
               </p>
               <p className="setting-description">
-                Se quiser guardar os dados, cancele e exporte um backup em Configurações antes de
+                A exclusão é permanente. Cancele se quiser manter os dados em vez de
                 continuar.
               </p>
               {error && (

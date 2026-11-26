@@ -1,5 +1,4 @@
-import { BackupSettings } from '../features/settings/BackupSettings'
-import { AISettings } from '../features/settings/AISettings'
+import { LegacyFeatureSettings } from '../features/settings/LegacyFeatureSettings'
 import { useEffect, useState } from 'react'
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
@@ -14,16 +13,7 @@ import { AudioSettings } from '../features/settings/AudioSettings'
 import { WorkspaceBackgroundSettings } from '../features/settings/WorkspaceBackgroundSettings'
 import { PrimaryColorSettings } from '../features/settings/PrimaryColorSettings'
 
-export function SettingsPage({
-  focusAI = false,
-  onAIEnabledChange
-}: {
-  focusAI?: boolean
-  onAIEnabledChange?: (enabled: boolean) => void
-}): React.JSX.Element {
-  useEffect(() => {
-    if (focusAI) document.getElementById('ai-settings')?.scrollIntoView({ block: 'start' })
-  }, [focusAI])
+export function SettingsPage(): React.JSX.Element {
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   const [startWithSystem, setStartWithSystem] = useState<{
@@ -255,10 +245,7 @@ export function SettingsPage({
       </p>
       <StatusSettings />
       <TagSettings />
-      <BackupSettings />
-      <div id="ai-settings">
-        <AISettings onEnabledChange={onAIEnabledChange} />
-      </div>
+      <LegacyFeatureSettings />
     </section>
   )
 }

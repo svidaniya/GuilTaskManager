@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Profile, BackupPreview } from '../shared/profile'
-import type { AISettings, AISettingsInput, AIChatState } from '../shared/ai'
+import type { Profile } from '../shared/profile'
 import type { WorkspaceBackgroundImage } from '../shared/preferences'
 import type {
   CreateTaskInput,
@@ -30,25 +29,8 @@ async function invokeStorage<T>(channel: string, ...args: unknown[]): Promise<T>
 
 // Custom APIs for renderer
 const api = {
-  ai: {
-    settings: (): Promise<AISettings> => invokeStorage('ai:settings'),
-    save: (input: AISettingsInput): Promise<AISettings> => invokeStorage('ai:save', input),
-    removeKey: (): Promise<AISettings> => invokeStorage('ai:remove-key'),
-    deactivate: (): Promise<AISettings> => invokeStorage('ai:deactivate'),
-    chat: (): Promise<AIChatState> => invokeStorage('ai:chat'),
-    send: (text: string): Promise<AIChatState> => invokeStorage('ai:send', text),
-    transcribe: async (audioBase64: string, mimeType: string): Promise<string> => {
-      const payload = (await ipcRenderer.invoke('ai:transcribe', audioBase64, mimeType)) as string
-      const result = JSON.parse(payload) as StorageResult<string>
-      if (!result.ok) throw new Error(result.error)
-      return result.value
-    },
-    cancel: (): Promise<void> => invokeStorage('ai:cancel'),
-    clear: (): Promise<AIChatState> => invokeStorage('ai:clear')
-  },
   profiles: {
-    deleteAllTasks: (id: string): Promise<number> =>
-      invokeStorage('profiles:delete-all-tasks', id),
+    deleteAllTasks: (id: string): Promise<number> => invokeStorage('profiles:delete-all-tasks', id),
     delete: (id: string): Promise<void> => invokeStorage('profiles:delete', id),
     list: (): Promise<Profile[]> => invokeStorage('profiles:list'),
     databasePath: (id: string): Promise<string | null> =>
@@ -57,11 +39,6 @@ const api = {
       invokeStorage('profiles:save', input, id),
     activate: (id: string): Promise<Profile> => invokeStorage('profiles:activate', id),
     leave: (): Promise<void> => invokeStorage('profiles:leave')
-  },
-  backup: {
-    export: (): Promise<boolean> => invokeStorage('backup:export'),
-    inspect: (): Promise<BackupPreview | null> => invokeStorage('backup:inspect'),
-    restore: (token: string): Promise<string> => invokeStorage('backup:restore', token)
   },
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
   app: {
@@ -86,7 +63,7 @@ const api = {
         callback(visible)
       ipcRenderer.on('app:window-visibility', listener)
       return () => ipcRenderer.removeListener('app:window-visibility', listener)
-    },
+    }
   },
   notifications: {
     show: (title: string, description: string): Promise<void> =>

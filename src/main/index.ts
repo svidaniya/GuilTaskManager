@@ -23,20 +23,6 @@ import {
   getProfileDatabasePath,
   deleteAllProfileTasks
 } from './profiles'
-import { exportBackup, inspectBackup, restoreBackup } from './backup'
-import {
-  getAISettings,
-  saveAISettings,
-  removeAIKey,
-  deactivateAI,
-  getAIChat,
-  sendAIMessage,
-  cancelAIChat,
-  clearAIChat,
-  transcribeAIMessage,
-  interruptAIChats,
-  forgetAIProfile
-} from './ai'
 import { basename, extname, join, resolve, sep } from 'path'
 import { randomUUID } from 'node:crypto'
 import { MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB } from '../shared/preferences'
@@ -580,7 +566,6 @@ app.whenReady().then(() => {
   ipcMain.handle('profiles:delete', (_event, id) =>
     handleStorageOperation(() => {
       deleteProfile(id)
-      forgetAIProfile(id)
     }, false)
   )
   ipcMain.handle('profiles:save', (_event, input, id) =>
@@ -588,7 +573,6 @@ app.whenReady().then(() => {
   )
   ipcMain.handle('profiles:activate', (_event, id) =>
     handleStorageOperation(() => {
-      interruptAIChats()
       const profile = activateProfile(id)
       runDueTaskRoutines()
       return profile
@@ -596,106 +580,9 @@ app.whenReady().then(() => {
   )
   ipcMain.handle('profiles:leave', () =>
     handleStorageOperation(() => {
-      interruptAIChats()
       leaveProfile()
     })
   )
-  ipcMain.handle('backup:restore', (_event, token) =>
-    handleStorageOperation(() => {
-      interruptAIChats()
-      return restoreBackup(token)
-    })
-  )
-  ipcMain.handle('ai:settings', () => handleStorageOperation(getAISettings))
-  ipcMain.handle('ai:save', async (_event, input) => {
-    try {
-      return { ok: true, value: await saveAISettings(input) }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível ativar o assistente.'
-      }
-    }
-  })
-  ipcMain.handle('ai:deactivate', () => handleStorageOperation(deactivateAI))
-  ipcMain.handle('ai:remove-key', () => handleStorageOperation(removeAIKey))
-  ipcMain.handle('ai:chat', () => handleStorageOperation(getAIChat))
-  ipcMain.handle('ai:transcribe', async (_event, audioBase64: unknown, mimeType: unknown) => {
-    try {
-      const maxBase64Length = Math.ceil((24 * 1024 * 1024) / 3) * 4
-      if (
-        typeof audioBase64 !== 'string' ||
-        audioBase64.length === 0 ||
-        audioBase64.length > maxBase64Length ||
-        audioBase64.length % 4 !== 0 ||
-        !/^[A-Za-z0-9+/]*={0,2}$/.test(audioBase64)
-      )
-        throw new Error('A gravação de áudio está inválida ou excede o limite de 24 MB.')
-      if (typeof mimeType !== 'string') throw new Error('O formato da gravação está inválido.')
-      const audio = Buffer.from(audioBase64, 'base64')
-      if (
-        audio.length === 0 ||
-        audio.length > 24 * 1024 * 1024 ||
-        audio.toString('base64') !== audioBase64
-      )
-        throw new Error('A gravação de áudio está inválida ou excede o limite de 24 MB.')
-      // A primitive response avoids Electron structured-clone failures for
-      // values originating in platform APIs used during fetch/transcription.
-      return JSON.stringify({ ok: true, value: await transcribeAIMessage(audio, mimeType) })
-    } catch (error) {
-      return JSON.stringify({
-        ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível transcrever o áudio.'
-      })
-    }
-  })
-  ipcMain.handle('ai:cancel', () => handleStorageOperation(cancelAIChat))
-  ipcMain.handle('ai:clear', () => handleStorageOperation(clearAIChat))
-  ipcMain.handle('ai:send', async (_event, text) => {
-    try {
-      return { ok: true, value: await sendAIMessage(text) }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível enviar a mensagem.'
-      }
-    }
-  })
-  ipcMain.handle('backup:export', async () => {
-    try {
-      const content = exportBackup()
-      const result = await dialog.showSaveDialog({
-        title: 'Exportar backup do perfil',
-        defaultPath: `GuiL-backup-${new Date().toISOString().slice(0, 10)}.json`,
-        filters: [{ name: 'Backup JSON', extensions: ['json'] }]
-      })
-      if (result.canceled || !result.filePath) return { ok: true, value: false }
-      await writeFile(result.filePath, content, 'utf8')
-      return { ok: true, value: true }
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'Falha ao exportar.' }
-    }
-  })
-  ipcMain.handle('backup:inspect', async () => {
-    try {
-      requireProfile()
-      const result = await dialog.showOpenDialog({
-        title: 'Selecionar backup',
-        properties: ['openFile'],
-        filters: [{ name: 'Backup JSON', extensions: ['json'] }]
-      })
-      if (result.canceled) return { ok: true, value: null }
-      if ((await stat(result.filePaths[0])).size > 50 * 1024 * 1024)
-        throw new Error('O limite do backup é 50 MB.')
-      return { ok: true, value: inspectBackup(await readFile(result.filePaths[0], 'utf8')) }
-    } catch (error) {
-      return {
-        ok: false,
-        error: error instanceof Error ? error.message : 'Falha ao validar backup.'
-      }
-    }
-  })
-
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
   // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
@@ -886,7 +773,6 @@ app.on('before-quit', () => {
   isQuitting = true
 })
 app.on('before-quit', closeDatabase)
-app.on('before-quit', interruptAIChats)
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.

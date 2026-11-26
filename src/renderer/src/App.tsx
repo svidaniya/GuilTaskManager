@@ -15,7 +15,7 @@ import {
   CalendarClock,
   Music2
 } from 'lucide-react'
-import { AIChatPage } from './pages/AIChatPage'
+import { FeatureUnavailable } from './components/FeatureUnavailable'
 import { SettingsPage } from './pages/SettingsPage'
 import { HomePage } from './pages/HomePage'
 import { PomodoroPage } from './pages/PomodoroPage'
@@ -82,9 +82,7 @@ function AppContent({
   const { preferences, saving, error, save } = usePreferences()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>('home')
-  const [focusAISettings, setFocusAISettings] = useState(false)
   const [version, setVersion] = useState('')
-  const [assistantEnabled, setAssistantEnabled] = useState(false)
   const [pomodoroToast, setPomodoroToast] = useState('')
   const [switchProfilePending, setSwitchProfilePending] = useState(false)
   const switchProfileHandledRef = useRef(false)
@@ -95,21 +93,6 @@ function AppContent({
       .then(setVersion)
       .catch(() => setVersion(''))
   }, [])
-  useEffect(() => {
-    let alive = true
-    window.api.ai
-      .settings()
-      .then((value) => {
-        if (alive) setAssistantEnabled(value.enabled)
-      })
-      .catch(() => {
-        if (alive) setAssistantEnabled(false)
-      })
-    return () => {
-      alive = false
-    }
-  }, [])
-
   function selectTheme(nextTheme: 'dark' | 'light'): void {
     void save({ ...preferences, theme: nextTheme })
   }
@@ -158,7 +141,6 @@ function AppContent({
         <div className="sidebar-section-label">ESPAÇO DE TRABALHO</div>
         <nav className="primary-nav">
           {sections
-            .filter(({ id }) => id !== 'ai' || assistantEnabled)
             .map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -168,7 +150,6 @@ function AppContent({
                 title={label}
                 aria-current={section === id ? 'page' : undefined}
                 onClick={() => {
-                  setFocusAISettings(false)
                   setSection(id)
                 }}
               >
@@ -284,17 +265,15 @@ function AppContent({
                 void save({ ...preferences, initialView: taskView })
               }}
             />
-          ) : section === 'ai' && assistantEnabled ? (
-            <AIChatPage
-              onOpenSettings={() => {
-                setFocusAISettings(true)
-                setSection('appearance')
-              }}
-            />
+          ) : section === 'ai' ? (
+            <section className="page-section" aria-labelledby="page-title">
+              <div className="page-heading"><h1 id="page-title">Assistente GuiL</h1></div>
+              <FeatureUnavailable />
+            </section>
           ) : section === 'routines' ? (
             <RoutinesPage />
-          ) : section === 'appearance' || (section === 'ai' && !assistantEnabled) ? (
-            <SettingsPage focusAI={focusAISettings} onAIEnabledChange={setAssistantEnabled} />
+          ) : section === 'appearance' ? (
+            <SettingsPage />
           ) : null}
           <PomodoroPage active={section === 'pomodoro'} onNotify={setPomodoroToast} />
         </div>

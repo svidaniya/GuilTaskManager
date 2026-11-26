@@ -7,10 +7,6 @@ import { deleteAllTasks, getDatabase, selectDatabase } from './database'
 import type { Profile } from '../shared/profile'
 
 let active: Profile | null = null
-let session = 0
-export function getProfileSession(): number {
-  return session
-}
 const root = (): string => join(app.getPath('userData'), 'data')
 export function getProfileDatabasePath(id: string): string {
   const profile = listProfiles().find((item) => item.id === id)
@@ -139,7 +135,6 @@ export function activateProfile(id: string): Profile {
   selectDatabase(getProfileDatabasePath(profile.id))
   getDatabase()
   active = profile
-  session++
   return profile
 }
 export function requireProfile(): Profile {
@@ -148,7 +143,6 @@ export function requireProfile(): Profile {
 }
 export function leaveProfile(): void {
   requireProfile()
-  session++
   getDatabase()
     .prepare(
       "UPDATE time_entries SET ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE ended_at IS NULL"
