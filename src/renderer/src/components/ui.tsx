@@ -1,3 +1,4 @@
+import { DEFAULT_SCHEDULE_TIME } from '../../../shared/config'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -937,7 +938,7 @@ export function DateTimePicker({
   const popoverRef = useRef<HTMLDivElement>(null)
   useDismissPopover(ref, () => setOpen(false), popoverRef)
   const [datePart, timePart] = value ? value.split('T') : ['', '']
-  const [hour, minute] = (timePart || '09:00').split(':').map(Number)
+  const [hour, minute] = (timePart || DEFAULT_SCHEDULE_TIME).split(':').map(Number)
   const selected = datePart ? new Date(`${datePart}T12:00:00`) : null
   const firstWeekday = new Date(month.getFullYear(), month.getMonth(), 1).getDay()
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
@@ -975,7 +976,16 @@ export function DateTimePicker({
           {allowTextEntry && (
             <label className="ui-calendar-datetime-entry">
               <span>Digitar data e hora</span>
-              <input type="datetime-local" aria-label={`${label} (digitar data e hora)`} value={datePart ? `${datePart}T${timePart || '09:00'}` : ''} onChange={(event) => { const next = event.currentTarget.value; if (next) setMonth(new Date(`${next.slice(0, 10)}T12:00:00`)); onChange(next) }} />
+              <input
+                type="datetime-local"
+                aria-label={`${label} (digitar data e hora)`}
+                value={datePart ? `${datePart}T${timePart || DEFAULT_SCHEDULE_TIME}` : ''}
+                onChange={(event) => {
+                  const next = event.currentTarget.value
+                  if (next) setMonth(new Date(`${next.slice(0, 10)}T12:00:00`))
+                  onChange(next)
+                }}
+              />
             </label>
           )}
           <div className="ui-calendar-grid">

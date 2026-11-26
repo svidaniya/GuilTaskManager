@@ -1,4 +1,4 @@
-import type { TaskPriority } from './task'
+import { taskPriorities, type TaskPriority } from './task'
 
 export interface WorkspaceMusicEffects {
   lowpassEnabled: boolean
@@ -14,7 +14,7 @@ export const MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB = 20
 export const MAX_WORKSPACE_BACKGROUND_DIMENSION = 2560
 const MAX_WORKSPACE_BACKGROUND_IMAGE_DATA_LENGTH =
   Math.ceil((MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024 * 4) / 3) + 64
-export const PRIORITIES: TaskPriority[] = ['Urgente', 'Alta', 'Normal', 'Baixa']
+export const PRIORITIES = taskPriorities
 export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
 export type TaskSortField =
   'title' | 'priority' | 'startAt' | 'dueAt' | 'estimatedSeconds' | 'tracked' | 'createdAt'

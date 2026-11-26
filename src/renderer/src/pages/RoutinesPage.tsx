@@ -1,3 +1,9 @@
+import {
+  MAX_ROUTINE_NAME_LENGTH,
+  MAX_ROUTINE_DESCRIPTION_LENGTH,
+  MAX_TASK_TITLE_LENGTH,
+  DEFAULT_SCHEDULE_TIME
+} from '../../../shared/config'
 import { data as apiData } from '../api/data'
 ﻿import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -505,7 +511,7 @@ export function RoutinesPage(): React.JSX.Element {
       await apiData.routines.save({
         ...routine,
         id: crypto.randomUUID(),
-        name: `${routine.name.slice(0, 200 - suffix.length)}${suffix}`,
+        name: `${routine.name.slice(0, MAX_ROUTINE_NAME_LENGTH - suffix.length)}${suffix}`,
         startsAt: nowIso,
         endsAt,
         runImmediately: false,
@@ -623,7 +629,7 @@ export function RoutinesPage(): React.JSX.Element {
                   <span>Nome da rotina</span>
                   <Input
                     required
-                    maxLength={200}
+                    maxLength={MAX_ROUTINE_NAME_LENGTH}
                     value={routineName}
                     onChange={(event) => setRoutineName(event.target.value)}
                     placeholder="Ex.: Reuniões"
@@ -635,7 +641,7 @@ export function RoutinesPage(): React.JSX.Element {
                   </span>
                   <Textarea
                     rows={4}
-                    maxLength={2000}
+                    maxLength={MAX_ROUTINE_DESCRIPTION_LENGTH}
                     value={routineDescription}
                     onChange={(event) => setRoutineDescription(event.target.value)}
                     placeholder="Explique o objetivo deste grupo de tarefas."
@@ -1249,7 +1255,7 @@ function RoutineItemEditor({
   const [interval, setInterval] = useState(item?.interval ?? 1)
   const [unit, setUnit] = useState<RoutineFrequencyUnit>(item?.unit ?? 'days')
   const [weekdays, setWeekdays] = useState<number[]>(item?.weekdays ?? [])
-  const [dailyTime, setDailyTime] = useState(item?.dailyTime ?? '09:00')
+  const [dailyTime, setDailyTime] = useState(item?.dailyTime ?? DEFAULT_SCHEDULE_TIME)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -1342,7 +1348,7 @@ function RoutineItemEditor({
             <span>Título</span>
             <Input
               required
-              maxLength={500}
+              maxLength={MAX_TASK_TITLE_LENGTH}
               value={content.title}
               onChange={(event) => updateContent({ title: event.target.value })}
             />

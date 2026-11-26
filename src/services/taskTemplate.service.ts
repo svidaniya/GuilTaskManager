@@ -1,3 +1,5 @@
+import { MAX_TEMPLATE_NAME_LENGTH, DEFAULT_SCHEDULE_TIME } from '../shared/config'
+import { scheduleMinutes } from '../shared/schedule'
 import type { TaskTemplateContent, Task as WorkspaceTask } from '../shared/task'
 import * as taskService from './task.service'
 import * as taskLinks from './taskTag.service'
@@ -20,12 +22,12 @@ export async function findById(id: string): Promise<TaskTemplate> {
 export async function checkContent(data: Partial<TaskTemplateData>): Promise<void> {
   await existingTags(data.tagIds ?? [])
   const minutes = (prefix: 'start' | 'due'): number | null => {
-    const mode = data[`${prefix}ScheduleMode`]
-    const day = data[`${prefix}DayOffset`]
-    if (!mode || day == null) return null
-    if (mode === 'after') return day * 1440 + (data[`${prefix}ElapsedMinutes`] ?? 0)
-    const [hour, minute] = (data[`${prefix}FixedTime`] ?? '09:00').split(':').map(Number)
-    return day * 1440 + hour * 60 + minute
+    return scheduleMinutes(
+      data[`${prefix}ScheduleMode`],
+      data[`${prefix}DayOffset`],
+      data[`${prefix}FixedTime`],
+      data[`${prefix}ElapsedMinutes`]
+    )
   }
   const start = minutes('start'),
     due = minutes('due')
@@ -63,12 +65,12 @@ export function duplicate(id: string): Promise<TaskTemplate> {
   return atomic(async () => {
     const original = await findById(id)
     const names = new Set((await findAll()).map((item) => item.name.toLocaleLowerCase('pt-BR')))
-    const base = `${original.name} (cópia)`.slice(0, 200)
+    const base = `${original.name} (cópia)`.slice(0, MAX_TEMPLATE_NAME_LENGTH)
     let name = base,
       suffix = 2
     while (names.has(name.toLocaleLowerCase('pt-BR'))) {
       const ending = ` ${suffix++}`
-      name = `${base.slice(0, 200 - ending.length)}${ending}`
+      name = `${base.slice(0, MAX_TEMPLATE_NAME_LENGTH - ending.length)}${ending}`
     }
     return create({
       name,
@@ -102,7 +104,7 @@ export function templateDate(
   const date = new Date(usedAt)
   date.setHours(0, 0, 0, 0)
   date.setDate(date.getDate() + dayOffset)
-  const [hours, minutes] = (fixedTime ?? '09:00').split(':').map(Number)
+  const [hours, minutes] = (fixedTime ?? DEFAULT_SCHEDULE_TIME).split(':').map(Number)
   date.setHours(hours, minutes, 0, 0)
   return date
 }

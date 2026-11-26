@@ -1,4 +1,5 @@
-import type { RoutineItem } from '../shared/task'
+import { routineFrequencies, routineFrequencyUnits, type RoutineItem } from '../shared/task'
+import { scheduleMinutes } from '../shared/schedule'
 
 export function normalizeItem(
   item: RoutineItem,
@@ -8,11 +9,11 @@ export function normalizeItem(
   if (!item || typeof item.id !== 'string' || !item.id)
     throw new Error('Identificador de item inválido.')
   const content = item.content
-  if (item.frequency !== 'once' && item.frequency !== 'recurring')
+  if (!routineFrequencies.includes(item.frequency))
     throw new Error('Selecione a frequência do item.')
   if (item.frequency === 'recurring' && (!Number.isSafeInteger(item.interval) || item.interval < 1))
     throw new Error('A frequência recorrente deve ser maior que zero.')
-  if (!['minutes', 'hours', 'days', 'weekdays'].includes(item.unit))
+  if (!routineFrequencyUnits.includes(item.unit))
     throw new Error('Selecione uma unidade de frequência válida.')
   const validateTime = (value: unknown, label: string): string => {
     if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
@@ -28,24 +29,13 @@ export function normalizeItem(
   ) {
     throw new Error('Selecione ao menos um dia da semana para o item.')
   }
-  const scheduleMinute = (
-    mode: 'fixed' | 'after' | null,
-    dayOffset: number | null,
-    fixedTime: string | null,
-    elapsedMinutes: number | null
-  ): number | null => {
-    if (mode === null || dayOffset === null) return null
-    if (mode === 'after') return dayOffset * 1440 + (elapsedMinutes ?? 0)
-    const [hour, minute] = (fixedTime ?? '09:00').split(':').map(Number)
-    return dayOffset * 1440 + hour * 60 + minute
-  }
-  const taskStart = scheduleMinute(
+  const taskStart = scheduleMinutes(
     content.startScheduleMode,
     content.startDayOffset,
     content.startFixedTime,
     content.startElapsedMinutes
   )
-  const taskDue = scheduleMinute(
+  const taskDue = scheduleMinutes(
     content.dueScheduleMode,
     content.dueDayOffset,
     content.dueFixedTime,

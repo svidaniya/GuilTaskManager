@@ -1,3 +1,8 @@
+import {
+  MAX_TASK_TITLE_LENGTH,
+  MAX_TEMPLATE_NAME_LENGTH,
+  DEFAULT_SCHEDULE_TIME
+} from '../../../../shared/config'
 import { data as apiData } from '../../api/data'
 import { PRIORITIES } from '../../../../shared/preferences'
 import { usePriorityLabel } from '../settings/preferencesContext'
@@ -49,7 +54,7 @@ function describeDateSchedule(
   if (mode === null || dayOffset === null) return 'Sem data'
   const dayLabel =
     dayOffset === 0 ? 'mesmo dia' : `após ${dayOffset} ${dayOffset === 1 ? 'dia' : 'dias'}`
-  if (mode === 'fixed') return `${dayLabel}, ${fixedTime ?? '09:00'}`
+  if (mode === 'fixed') return `${dayLabel}, ${fixedTime ?? DEFAULT_SCHEDULE_TIME}`
   const hours = Math.floor((elapsedMinutes ?? 0) / 60)
   const minutes = (elapsedMinutes ?? 0) % 60
   const timeLabel = [hours ? `${hours}h` : '', minutes ? `${minutes}min` : '']
@@ -540,7 +545,7 @@ export function TaskTemplatesDialog({
                   <span>Nome do modelo</span>
                   <Input
                     required
-                    maxLength={200}
+                    maxLength={MAX_TEMPLATE_NAME_LENGTH}
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                   />
@@ -550,7 +555,7 @@ export function TaskTemplatesDialog({
                 <span>Título da tarefa</span>
                 <Input
                   required
-                  maxLength={500}
+                  maxLength={MAX_TASK_TITLE_LENGTH}
                   value={content.title}
                   onChange={(event) => updateContent({ title: event.target.value })}
                 />
@@ -644,7 +649,7 @@ export function TaskTemplatesDialog({
                   <div className="task-template-subtask-row" key={index}>
                     <Input
                       required
-                      maxLength={500}
+                      maxLength={MAX_TASK_TITLE_LENGTH}
                       aria-label={`Título da subtarefa ${index + 1}`}
                       placeholder={`Subtarefa ${index + 1}`}
                       value={item.title}

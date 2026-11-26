@@ -124,14 +124,20 @@ export interface SaveTaskTemplateInput {
   content: TaskTemplateContent
 }
 
-export type RoutineFrequencyUnit = 'minutes' | 'hours' | 'days' | 'weekdays'
-export type RoutineItemStatus = 'active' | 'paused' | 'ended' | 'failed'
-export type RoutineStatus = 'active' | 'waiting' | 'paused' | 'ended' | 'failed'
+export const routineFrequencies = ['once', 'recurring'] as const
+export const routineFrequencyUnits = ['minutes', 'hours', 'days', 'weekdays'] as const
+export const routineItemStatuses = ['active', 'paused', 'ended', 'failed'] as const
+export const routineStatuses = ['active', 'waiting', 'paused', 'ended', 'failed'] as const
+
+export type RoutineFrequency = (typeof routineFrequencies)[number]
+export type RoutineFrequencyUnit = (typeof routineFrequencyUnits)[number]
+export type RoutineItemStatus = (typeof routineItemStatuses)[number]
+export type RoutineStatus = (typeof routineStatuses)[number]
 
 export interface RoutineItem {
   id: string
   content: TaskTemplateContent
-  frequency: 'once' | 'recurring'
+  frequency: RoutineFrequency
   interval: number
   unit: RoutineFrequencyUnit
   weekdays: number[]

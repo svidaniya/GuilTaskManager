@@ -1,3 +1,4 @@
+import { MAX_TASK_TITLE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from '../../../../shared/config'
 import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { createPortal } from 'react-dom'
@@ -415,7 +416,7 @@ export function TaskDetailsDialog({
               <span>Título</span>
               <Input
                 autoFocus
-                maxLength={500}
+                maxLength={MAX_TASK_TITLE_LENGTH}
                 required
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -560,7 +561,7 @@ export function TaskDetailsDialog({
                   <Input
                     aria-label="Nome da subtarefa"
                     defaultValue={subtask.title}
-                    maxLength={500}
+                    maxLength={MAX_TASK_TITLE_LENGTH}
                     onBlur={(event) => {
                       const title = event.target.value.trim()
                       if (title && title !== subtask.title)
@@ -591,7 +592,7 @@ export function TaskDetailsDialog({
               <Input
                 aria-label="Título da nova subtarefa"
                 placeholder="Adicionar subtarefa..."
-                maxLength={500}
+                maxLength={MAX_TASK_TITLE_LENGTH}
                 value={newSubtaskTitle}
                 onChange={(event) => setNewSubtaskTitle(event.target.value)}
                 onKeyDown={(event) => {
@@ -984,7 +985,7 @@ export function TaskDetailsDialog({
                 <Input
                   autoFocus
                   required
-                  maxLength={200}
+                  maxLength={MAX_TEMPLATE_NAME_LENGTH}
                   value={templateName}
                   onChange={(event) => setTemplateName(event.target.value)}
                 />

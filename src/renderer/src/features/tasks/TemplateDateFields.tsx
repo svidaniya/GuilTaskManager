@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SCHEDULE_TIME,
+  MAX_SCHEDULE_DAY_OFFSET,
+  HOURS_PER_DAY,
+  MINUTES_PER_HOUR
+} from '../../../../shared/config'
 import { Checkbox, NumberInput, SelectPicker, TimePicker } from '../../components/ui'
 
 const dayOptions = [
@@ -32,13 +38,18 @@ function TemplateDateField({
 }): React.JSX.Element {
   const enabled = scheduleMode !== null
   const dayValue = (dayOffset ?? 0) === 0 ? '0' : 'after'
-  const hours = Math.floor((elapsedMinutes ?? 0) / 60)
-  const minutes = (elapsedMinutes ?? 0) % 60
+  const hours = Math.floor((elapsedMinutes ?? 0) / MINUTES_PER_HOUR)
+  const minutes = (elapsedMinutes ?? 0) % MINUTES_PER_HOUR
 
   function setEnabled(checked: boolean): void {
     onChange(
       checked
-        ? { scheduleMode: 'fixed', dayOffset: 0, fixedTime: '09:00', elapsedMinutes: null }
+        ? {
+            scheduleMode: 'fixed',
+            dayOffset: 0,
+            fixedTime: DEFAULT_SCHEDULE_TIME,
+            elapsedMinutes: null
+          }
         : { scheduleMode: null, dayOffset: null, fixedTime: null, elapsedMinutes: null }
     )
   }
@@ -47,7 +58,7 @@ function TemplateDateField({
     onChange({
       scheduleMode: scheduleMode ?? 'fixed',
       dayOffset,
-      fixedTime: scheduleMode === 'after' ? null : (fixedTime ?? '09:00'),
+      fixedTime: scheduleMode === 'after' ? null : (fixedTime ?? DEFAULT_SCHEDULE_TIME),
       elapsedMinutes: scheduleMode === 'after' ? (elapsedMinutes ?? 0) : null
     })
   }
@@ -57,15 +68,18 @@ function TemplateDateField({
     onChange({
       scheduleMode: nextMode,
       dayOffset: dayOffset ?? 0,
-      fixedTime: nextMode === 'fixed' ? (fixedTime ?? '09:00') : null,
+      fixedTime: nextMode === 'fixed' ? (fixedTime ?? DEFAULT_SCHEDULE_TIME) : null,
       elapsedMinutes: nextMode === 'after' ? (elapsedMinutes ?? 0) : null
     })
   }
 
   function setElapsedPart(part: 'hours' | 'minutes', value: number): void {
-    const maximum = part === 'hours' ? 23 : 59
+    const maximum = part === 'hours' ? HOURS_PER_DAY - 1 : MINUTES_PER_HOUR - 1
     const nextValue = Number.isFinite(value) ? Math.min(maximum, Math.max(0, Math.floor(value))) : 0
-    const total = part === 'hours' ? nextValue * 60 + minutes : hours * 60 + nextValue
+    const total =
+      part === 'hours'
+        ? nextValue * MINUTES_PER_HOUR + minutes
+        : hours * MINUTES_PER_HOUR + nextValue
     onChange({
       scheduleMode: 'after',
       dayOffset: dayOffset ?? 0,
@@ -99,7 +113,7 @@ function TemplateDateField({
               <NumberInput
                 value={dayOffset ?? 1}
                 min={1}
-                max={36_500}
+                max={MAX_SCHEDULE_DAY_OFFSET}
                 label={`${title}: quantidade de dias`}
                 onChange={setDayOffset}
               />
@@ -118,7 +132,7 @@ function TemplateDateField({
             <label className="form-field">
               <span>Definir horário</span>
               <TimePicker
-                value={fixedTime ?? '09:00'}
+                value={fixedTime ?? DEFAULT_SCHEDULE_TIME}
                 label={`${title}: horário fixo`}
                 onChange={(fixedTime) =>
                   onChange({
@@ -137,7 +151,7 @@ function TemplateDateField({
                 <NumberInput
                   value={hours}
                   min={0}
-                  max={23}
+                  max={HOURS_PER_DAY - 1}
                   label="Horas após a ocorrência"
                   onChange={(value) => setElapsedPart('hours', value)}
                 />
@@ -147,7 +161,7 @@ function TemplateDateField({
                 <NumberInput
                   value={minutes}
                   min={0}
-                  max={59}
+                  max={MINUTES_PER_HOUR - 1}
                   label="Minutos após a ocorrência"
                   onChange={(value) => setElapsedPart('minutes', value)}
                 />

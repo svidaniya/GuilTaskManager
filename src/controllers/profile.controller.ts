@@ -1,3 +1,8 @@
+import {
+  MAX_PROFILE_NAME_LENGTH,
+  MAX_PROFILE_AVATAR_DATA_URL_LENGTH,
+  MAX_PROFILE_AVATAR_SIZE_MB
+} from '../shared/config'
 import type { Request, Response } from 'express'
 import * as service from '../services/profile.service'
 import * as v from './validation'
@@ -6,15 +11,15 @@ function input(value: unknown): { name: string; avatar: string | null } {
   return v.body(
     value,
     {
-      name: v.text(40),
+      name: v.text(MAX_PROFILE_NAME_LENGTH),
       avatar: (avatar) => {
         if (avatar === null) return null
         if (
           typeof avatar !== 'string' ||
-          avatar.length > 3000000 ||
+          avatar.length > MAX_PROFILE_AVATAR_DATA_URL_LENGTH ||
           !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar)
         )
-          v.invalid('Escolha uma foto PNG, JPEG ou WebP de até 2 MB.')
+          v.invalid(`Escolha uma foto PNG, JPEG ou WebP de até ${MAX_PROFILE_AVATAR_SIZE_MB} MB.`)
         return avatar
       }
     },

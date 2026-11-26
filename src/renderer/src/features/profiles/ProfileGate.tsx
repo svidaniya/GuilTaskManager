@@ -1,3 +1,8 @@
+import {
+  MAX_PROFILE_NAME_LENGTH,
+  MAX_PROFILE_AVATAR_SIZE_BYTES,
+  MAX_PROFILE_AVATAR_SIZE_MB
+} from '../../../../shared/config'
 import { data as apiData } from '../../api/data'
 import { useEffect, useRef, useState } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
@@ -366,10 +371,12 @@ export function ProfileGate(): React.JSX.Element {
                             const file = e.target.files?.[0]
                             if (!file) return
                             if (
-                              file.size > 2 * 1024 * 1024 ||
+                              file.size > MAX_PROFILE_AVATAR_SIZE_BYTES ||
                               !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
                             ) {
-                              setError('Escolha uma foto PNG, JPEG ou WebP de até 2 MB.')
+                              setError(
+                                `Escolha uma foto PNG, JPEG ou WebP de até ${MAX_PROFILE_AVATAR_SIZE_MB} MB.`
+                              )
                               return
                             }
                             const reader = new FileReader()
@@ -482,7 +489,7 @@ export function ProfileGate(): React.JSX.Element {
                     id="profile-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    maxLength={40}
+                    maxLength={MAX_PROFILE_NAME_LENGTH}
                     required
                     placeholder="Como podemos chamar você?"
                   />

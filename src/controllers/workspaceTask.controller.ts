@@ -1,3 +1,4 @@
+import { MAX_TASK_TITLE_LENGTH, MAX_TASK_DESCRIPTION_LENGTH } from '../shared/config'
 import type { Request, Response } from 'express'
 import * as service from '../services/workspaceTask.service'
 import * as tasks from '../services/task.service'
@@ -7,9 +8,9 @@ import { tagIds } from './taskTemplate.validation'
 import * as v from './validation'
 
 const fields = {
-  title: v.text(500),
+  title: v.text(MAX_TASK_TITLE_LENGTH),
   statusName: v.text(40),
-  description: v.text(10000, true),
+  description: v.text(MAX_TASK_DESCRIPTION_LENGTH, true),
   position: v.integer(),
   startAt: v.nullable(v.date),
   dueAt: v.nullable(v.date),

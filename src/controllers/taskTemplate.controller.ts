@@ -1,3 +1,4 @@
+import { MAX_TEMPLATE_NAME_LENGTH } from '../shared/config'
 import type { TaskTemplateContent } from '../shared/task'
 import type { Request, Response } from 'express'
 import * as service from '../services/taskTemplate.service'
@@ -5,10 +6,12 @@ import type { TaskTemplateData } from '../shared/api'
 import * as v from './validation'
 import { contentFields } from './taskTemplate.validation'
 
-const fields = { name: v.text(200), ...contentFields }
+const fields = { name: v.text(MAX_TEMPLATE_NAME_LENGTH), ...contentFields }
 
 export async function findAll(request: Request, response: Response): Promise<void> {
-  response.json({ data: await service.findAll(v.query(request, { name: v.text(200) })) })
+  response.json({
+    data: await service.findAll(v.query(request, { name: v.text(MAX_TEMPLATE_NAME_LENGTH) }))
+  })
 }
 
 export async function findById(request: Request, response: Response): Promise<void> {

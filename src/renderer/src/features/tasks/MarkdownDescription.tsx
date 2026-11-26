@@ -1,3 +1,4 @@
+import { MAX_TASK_DESCRIPTION_LENGTH } from '../../../../shared/config'
 import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -52,7 +53,7 @@ export function MarkdownDescription({
       {mode === 'edit' ? (
         <Textarea
           className="markdown-source"
-          maxLength={10000}
+          maxLength={MAX_TASK_DESCRIPTION_LENGTH}
           rows={7}
           placeholder={'Escreva em Markdown...\n\n**negrito**, *itálico* e listas com -'}
           value={value}

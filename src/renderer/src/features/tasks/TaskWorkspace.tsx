@@ -1,3 +1,4 @@
+import { MAX_TASK_TITLE_LENGTH } from '../../../../shared/config'
 import { data as apiData } from '../../api/data'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -492,7 +493,7 @@ export function TaskWorkspace({
         <CirclePlus size={17} aria-hidden="true" />
         <Input
           aria-label="Título da nova tarefa"
-          maxLength={500}
+          maxLength={MAX_TASK_TITLE_LENGTH}
           placeholder="Adicionar uma tarefa..."
           required
           value={newTitle}

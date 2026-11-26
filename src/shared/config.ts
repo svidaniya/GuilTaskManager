@@ -1,5 +1,24 @@
 import type { TaskStatusInput } from './task'
 
+export const MAX_TASK_TITLE_LENGTH = 500
+export const MAX_TASK_DESCRIPTION_LENGTH = 10_000
+export const MAX_ROUTINE_DESCRIPTION_LENGTH = MAX_TASK_DESCRIPTION_LENGTH
+export const MAX_TEMPLATE_NAME_LENGTH = 200
+export const MAX_ROUTINE_NAME_LENGTH = 200
+export const MAX_PROFILE_NAME_LENGTH = 40
+export const MAX_PROFILE_AVATAR_SIZE_MB = 2
+export const MAX_PROFILE_AVATAR_SIZE_BYTES = MAX_PROFILE_AVATAR_SIZE_MB * 1024 * 1024
+// A 2 MB image takes about 2.8 million base64 characters, plus the data URL header.
+// Keep the existing API ceiling, which allows room for that encoding overhead.
+export const MAX_PROFILE_AVATAR_DATA_URL_LENGTH = 3_000_000
+export const MAX_TEMPLATE_SUBTASKS = 500
+export const MAX_SCHEDULE_DAY_OFFSET = 36_500
+export const HOURS_PER_DAY = 24
+export const MINUTES_PER_HOUR = 60
+export const MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR
+export const MAX_SCHEDULE_ELAPSED_MINUTES = MINUTES_PER_DAY - 1
+export const DEFAULT_SCHEDULE_TIME = '09:00'
+
 /** Set a limit to 0 to allow any number of items. */
 export const MAX_TAGS_PER_TASK = 3
 export const MAX_TAGS = 10

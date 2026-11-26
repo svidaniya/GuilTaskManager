@@ -1,3 +1,5 @@
+import { MAX_ROUTINE_NAME_LENGTH, MAX_ROUTINE_DESCRIPTION_LENGTH } from '../shared/config'
+import { routineStatuses } from '../shared/task'
 import type { Request, Response } from 'express'
 import * as service from '../services/taskRoutine.service'
 import type { TaskRoutineData } from '../shared/api'
@@ -5,20 +7,22 @@ import * as v from './validation'
 import { routineItems, pausedItemStates } from './taskTemplate.validation'
 
 const fields = {
-  name: v.text(200),
+  name: v.text(MAX_ROUTINE_NAME_LENGTH),
   icon: v.nullable(v.text(100)),
-  description: v.text(10000, true),
+  description: v.text(MAX_ROUTINE_DESCRIPTION_LENGTH, true),
   startsAt: v.date,
   endsAt: v.nullable(v.date),
   runImmediately: v.boolean,
-  status: v.choice(['active', 'waiting', 'paused', 'ended', 'failed'] as const),
+  status: v.choice(routineStatuses),
   items: routineItems,
   pausedItemStates,
   setupPending: v.boolean
 }
 
 export async function findAll(request: Request, response: Response): Promise<void> {
-  response.json({ data: await service.findAll(v.query(request, { name: v.text(200) })) })
+  response.json({
+    data: await service.findAll(v.query(request, { name: v.text(MAX_ROUTINE_NAME_LENGTH) }))
+  })
 }
 
 export async function findById(request: Request, response: Response): Promise<void> {
