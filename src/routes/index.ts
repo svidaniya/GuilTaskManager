@@ -1,6 +1,7 @@
 import { routes as trackerRoutes } from './tracker.routes'
 import { routes as workspaceRoutes } from './workspaceTask.routes'
 import { routes as profileRoutes } from './profile.routes'
+import { routes as profileSyncRoutes } from './profileSync.routes'
 import { serialize } from '../controllers/serialize'
 import { Router } from 'express'
 import { health } from '../controllers/health'
@@ -30,6 +31,7 @@ routes.use('/task-routines', taskRoutineRoutes)
 routes.use('/routine-executions', routineExecutionRoutes)
 
 routes.use('/profiles', profileRoutes)
+routes.use('/profile', profileSyncRoutes)
 
 routes.use('/tracker', trackerRoutes)
 routes.use('/workspace/tasks', workspaceRoutes)

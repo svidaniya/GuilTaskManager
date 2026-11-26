@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { dirname, isAbsolute, join } from 'node:path'
 import { homedir } from 'node:os'
@@ -14,6 +14,7 @@ export interface ApiConfig {
   databaseUrl: string
   environment: 'development' | 'production'
   rendererOrigin: string
+  appVersion: string
   migrationCli: string
   migrationConfig: string
   migrationEnvironment: Record<string, string>
@@ -70,8 +71,24 @@ export function readApiConfig({
     databasePath,
     databaseUrl: `file:${databasePath.replaceAll('\\', '/')}`,
     environment: isPackaged ? 'production' : 'development',
-    rendererOrigin: rendererUrl ? new URL(rendererUrl).origin : 'null'
+    rendererOrigin: rendererUrl ? new URL(rendererUrl).origin : 'null',
+    appVersion: readAppVersion(appPath)
   }
+}
+
+// The app version shown in the profile JSON comes from the same package.json that is packaged.
+function readAppVersion(appPath: string): string {
+  let manifest: { version?: unknown }
+  try {
+    manifest = JSON.parse(readFileSync(join(appPath, 'package.json'), 'utf8')) as {
+      version?: unknown
+    }
+  } catch {
+    throw new Error('Não foi possível ler a versão do aplicativo em package.json.')
+  }
+  if (typeof manifest.version !== 'string' || !manifest.version.trim())
+    throw new Error('A versão do aplicativo está ausente em package.json.')
+  return manifest.version
 }
 
 // The app always passes app.getPath('userData'). Only the development CLI uses this default.
@@ -104,4 +121,8 @@ export const ROUTINE_POLL_INTERVAL = 60_000
 
 export function selectedProfilePath(config: ApiConfig): string {
   return join(config.userDataPath, 'api', 'selected-profile.json')
+}
+
+export function profileExportPath(config: ApiConfig): string {
+  return join(config.userDataPath, 'api', 'profile-export.json')
 }

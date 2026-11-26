@@ -1,5 +1,6 @@
 import { request, HttpError, setProfileContext, profileContext } from './client'
 import type { Profile } from '../../../shared/profile'
+import type { ProfileImportResult, ProfileJson } from '../../../shared/profileSync'
 import type {
   Task,
   CreateTaskInput,
@@ -57,6 +58,11 @@ export const data = {
       value(`/profiles/${key(id)}/database-path`),
     deleteAllTasks: (id: string): Promise<number> =>
       value(`/profiles/${key(id)}/tasks`, send('DELETE'))
+  },
+  profile: {
+    exportJson: (): Promise<ProfileJson> => value('/profile/export'),
+    importJson: (content: string): Promise<ProfileImportResult> =>
+      value('/profile/import', { method: 'POST', body: content })
   },
   storage: {
     get: async (id: string): Promise<unknown | null> => {

@@ -135,23 +135,58 @@ app.whenReady().then(async () => {
     await screenshot('settings-light')
     const tasksBefore = await evaluate('window.__testData.tasks.list()')
     assert.equal(await evaluate("'backup' in window.api || 'ai' in window.api"), false)
-    for (const label of ['Exportar backup', 'Importar backup', 'Ativar assistente GuiL']) {
-      await clickText(label)
-      await waitFor(`(() => {
-        const button = [...document.querySelectorAll('button')].find(item => item.textContent.trim() === ${JSON.stringify(label)});
-        return button.closest('section').querySelector('[role=status]')?.textContent === 'Funcionalidade indisponível';
-      })()`)
-      assert.equal(await evaluate("!!document.querySelector('[role=dialog]')"), false)
+    for (const label of ['Exportar backup', 'Importar backup']) {
+      assert.equal(
+        await evaluate(`(() => {
+          const button = [...document.querySelectorAll('button')].find(item => item.textContent.trim() === ${JSON.stringify(label)});
+          return Boolean(button && !button.disabled);
+        })()`),
+        true
+      )
     }
-    await clickText('Assistente GuiL')
+    // Run the real export handler without opening the native save dialog.
+    await evaluate(`(() => {
+      window.__downloads = [];
+      HTMLAnchorElement.prototype.click = function () {
+        window.__downloads.push({ name: this.download, href: this.href });
+      };
+    })()`)
+    await clickText('Exportar backup')
+    await waitFor(`window.__downloads.length === 1`)
+    assert.equal(
+      await evaluate(
+        `window.__downloads[0].name.startsWith('guil-perfil-') && window.__downloads[0].name.endsWith('.json')`
+      ),
+      true
+    )
     await waitFor(
-      `document.querySelector('main [role=status]')?.textContent === 'Funcionalidade indisponível'`
+      `[...document.querySelectorAll('[role=status]')].some(item => item.textContent.startsWith('Backup exportado'))`
+    )
+    await evaluate(`delete HTMLAnchorElement.prototype.click`)
+    // Import only opens the confirmation first; cancel keeps the data untouched.
+    await clickText('Importar backup')
+    await waitFor(`!!document.querySelector('[role=dialog]')`)
+    assert.equal(
+      await evaluate(
+        `document.querySelector('[role=dialog]').textContent.includes('Importar backup?')`
+      ),
+      true
+    )
+    await evaluate(`(() => {
+      const button = [...document.querySelector('[role=dialog]').querySelectorAll('button')].find(item => item.textContent.trim() === 'Cancelar');
+      if (!button) throw new Error('Cancel button missing');
+      button.click();
+    })()`)
+    await waitFor(`!document.querySelector('[role=dialog]')`)
+    await clickText('Ativar assistente GuiL')
+    await waitFor(
+      `[...document.querySelectorAll('[role=status]')].some(item => item.textContent === 'Funcionalidade indisponível')`
     )
     assert.equal(await evaluate("!!document.querySelector('textarea')"), false)
     assert.deepEqual(await evaluate('window.__testData.tasks.list()'), tasksBefore)
     if (process.argv.includes('--legacy-features-only')) {
       console.log(
-        'PASS: unavailable feature notices, removed preload APIs and preserved tasks in real Electron.'
+        'PASS: working backup buttons, unavailable assistant, removed preload APIs and preserved tasks in real Electron.'
       )
       app.exit(0)
       return
@@ -250,12 +285,17 @@ app.whenReady().then(async () => {
     )
     assert.equal(await evaluate(`window.__testData.profiles.list().then(items => items.length)`), 0)
     console.log(
-      'PASS: real Electron profiles, isolated data, settings, unavailable feature notices, all views, themes, focus, small window and reload.'
+      'PASS: real Electron profiles, isolated data, settings, backup buttons, assistant notice, all views, themes, focus, small window and reload.'
     )
     console.log(`Isolated profile: ${profile}`)
     app.exit(0)
   } catch (error) {
     console.error(error)
+    mkdirSync(resolve('tests/artifacts'), { recursive: true })
+    writeFileSync(
+      resolve('tests/artifacts/failure.log'),
+      error instanceof Error ? (error.stack ?? error.message) : String(error)
+    )
     if (window) await screenshot('failure')
     app.exit(1)
   }

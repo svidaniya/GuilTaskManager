@@ -1,4 +1,5 @@
 import { LegacyFeatureSettings } from '../features/settings/LegacyFeatureSettings'
+import { ProfileBackupSettings } from '../features/settings/ProfileBackupSettings'
 import { useEffect, useState } from 'react'
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
@@ -245,6 +246,7 @@ export function SettingsPage(): React.JSX.Element {
       </p>
       <StatusSettings />
       <TagSettings />
+      <ProfileBackupSettings />
       <LegacyFeatureSettings />
     </section>
   )
