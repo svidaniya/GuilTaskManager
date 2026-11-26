@@ -52,6 +52,17 @@ Cada perfil tem suas próprias tarefas, preferências e histórico.
 
 ![Seleção de perfis do GuiL com exemplos de trabalho, estudos e projetos pessoais](docs/demo/05-perfis.png)
 
+## Temas personalizados
+
+Deixe o GuiL com a sua cara: escolha entre tema claro ou escuro, ajuste a cor
+primária e use uma imagem de fundo para personalizar seu espaço de trabalho.
+
+![GuiL com tema escuro, destaque violeta e imagem de fundo personalizada](docs/example_1.png)
+
+Personalize também o nome e o avatar de cada perfil.
+
+![Tela de seleção do GuiL com nomes e avatares personalizados](docs/example_2.png)
+
 ## Feito com
  
 Electron, React e TypeScript.
