@@ -12,6 +12,7 @@ const directory = mkdtempSync(join(tmpdir(), 'guil-sync-'))
 const { readApiConfig } = load('src/config/api.ts')
 const { startServer } = load('src/server.ts')
 const { DEFAULT_PREFERENCES } = load('src/shared/preferences.ts')
+const { isSyncOutOfDate } = load('src/shared/sync.ts')
 const tokenStore = load('src/services/syncToken.service.ts')
 const cryptoService = load('src/services/crypto.service.ts')
 
@@ -156,6 +157,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     const afterCommit = await call(api, '/sync/status', 'GET', undefined, source.id)
     assert.ok(afterCommit.lastCommitAt)
     assert.equal(afterCommit.serverLastCommitAt, committed.serverUpdatedAt)
+    assert.equal(isSyncOutOfDate(afterCommit), false)
     const target = await call(api, '/profiles', 'POST', { name: 'Sync B', avatar: null }, null, 201)
     await call(api, `/profiles/${target.id}/activate`, 'POST')
     await call(
@@ -167,6 +169,8 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     )
     const attached = await call(api, '/sync/token', 'PUT', { token }, target.id)
     assert.equal(attached.ok, true)
+    const beforeFirstPull = await call(api, '/sync/status', 'GET', undefined, target.id)
+    assert.equal(isSyncOutOfDate(beforeFirstPull), true)
     const pulled = await call(api, '/sync/pull', 'POST', undefined, target.id)
     assert.equal(pulled.applied, true)
     assert.equal(pulled.profileName, 'Sync A')
@@ -180,6 +184,15 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.ok(afterPull.lastPullAt)
     assert.equal(afterPull.lastCommitAt, null)
     assert.equal(afterPull.apiUrl, externalUrl)
+    assert.equal(isSyncOutOfDate(afterPull), false)
+
+    // Novo commit remoto posterior ao último pull deve marcar o destino como desincronizado.
+    const nextRemoteTimestamp = new Date(Date.now() + 5_000).toISOString()
+    tokens.get(token).updatedAt = nextRemoteTimestamp
+    const withRemoteCommit = await call(api, '/sync/status', 'GET', undefined, target.id)
+    assert.equal(withRemoteCommit.serverLastCommitAt, nextRemoteTimestamp)
+    assert.equal(isSyncOutOfDate(withRemoteCommit), true)
+    tokens.get(token).updatedAt = committed.serverUpdatedAt
 
     tokens.get(token).data = cryptoService.encrypt(
       JSON.stringify({ formatVersion: 1 }),
@@ -236,4 +249,80 @@ test('sync token, commit and pull work end-to-end with an external API', async (
   } finally {
     await api.close()
   }
+})
+
+test('isSyncOutOfDate detects remote commits newer than last pull or commit', () => {
+  const base = {
+    hasToken: true,
+    online: true,
+    tokenStorageError: null,
+    serverLastCommitAt: null,
+    lastCommitAt: null,
+    lastPullAt: null,
+    lastServerCommitAt: null
+  }
+  assert.equal(isSyncOutOfDate(base), false)
+  assert.equal(isSyncOutOfDate({ ...base, serverLastCommitAt: '2026-11-27T12:00:00.000Z' }), true)
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      hasToken: false,
+      serverLastCommitAt: '2026-11-27T12:00:00.000Z'
+    }),
+    false
+  )
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      online: false,
+      serverLastCommitAt: '2026-11-27T12:00:00.000Z'
+    }),
+    false
+  )
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      tokenStorageError: 'erro',
+      serverLastCommitAt: '2026-11-27T12:00:00.000Z'
+    }),
+    false
+  )
+  // Mesmo com clock local adiantado no pull, compara o timestamp do servidor quando disponível.
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      serverLastCommitAt: '2026-11-27T12:05:00.000Z',
+      lastPullAt: '2026-11-27T12:30:00.000Z',
+      lastServerCommitAt: '2026-11-27T12:00:00.000Z'
+    }),
+    true
+  )
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      serverLastCommitAt: '2026-11-27T12:05:00.000Z',
+      lastCommitAt: '2026-11-27T11:50:00.000Z',
+      lastServerCommitAt: '2026-11-27T12:05:00.000Z'
+    }),
+    false
+  )
+  // Fallback para estados antigos sem lastServerCommitAt.
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      serverLastCommitAt: '2026-11-27T12:05:00.000Z',
+      lastPullAt: '2026-11-27T12:00:00.000Z',
+      lastServerCommitAt: null
+    }),
+    true
+  )
+  assert.equal(
+    isSyncOutOfDate({
+      ...base,
+      serverLastCommitAt: '2026-11-27T12:00:00.000Z',
+      lastPullAt: '2026-11-27T12:05:00.000Z',
+      lastServerCommitAt: null
+    }),
+    false
+  )
 })

@@ -3842,6 +3842,11 @@ button:focus-visible {
   color: var(--success);
   background: color-mix(in srgb, var(--success) 9%, transparent);
 }
+.ui-status-pill-warning {
+  border-color: color-mix(in srgb, #c99b3c 35%, transparent);
+  color: #c99b3c;
+  background: color-mix(in srgb, #c99b3c 9%, transparent);
+}
 .ui-status-pill-danger {
   border-color: color-mix(in srgb, var(--danger) 35%, transparent);
   color: var(--danger);

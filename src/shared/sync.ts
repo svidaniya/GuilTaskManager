@@ -8,6 +8,7 @@ export const SYNC_TOKEN_MAX_LENGTH = 512
 export interface SyncState {
   lastCommitAt: string | null
   lastPullAt: string | null
+  lastServerCommitAt?: string | null
 }
 
 export interface SyncStatus {
@@ -20,6 +21,7 @@ export interface SyncStatus {
   serverLastCommitAt: string | null
   lastCommitAt: string | null
   lastPullAt: string | null
+  lastServerCommitAt?: string | null
 }
 
 export interface SyncTokenResponse {
@@ -90,4 +92,44 @@ export function normalizeSyncToken(value: unknown): string {
   const token = value.trim()
   if (!isValidSyncToken(token)) throw new Error('O token é inválido.')
   return token
+}
+
+function parseSyncTimestamp(value: string | null | undefined): number | null {
+  if (!value) return null
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? ms : null
+}
+
+/**
+ * Indica se há um commit no servidor mais recente que a última sincronização conhecida deste perfil.
+ */
+export function isSyncOutOfDate(
+  status: Pick<
+    SyncStatus,
+    | 'hasToken'
+    | 'online'
+    | 'tokenStorageError'
+    | 'serverLastCommitAt'
+    | 'lastCommitAt'
+    | 'lastPullAt'
+    | 'lastServerCommitAt'
+  >
+): boolean {
+  if (!status.hasToken || !status.online || status.tokenStorageError) return false
+  if (!status.serverLastCommitAt) return false
+
+  const serverTime = parseSyncTimestamp(status.serverLastCommitAt)
+  const syncedServerTime = parseSyncTimestamp(status.lastServerCommitAt)
+  if (syncedServerTime !== null) {
+    if (serverTime !== null) return serverTime > syncedServerTime
+    return status.serverLastCommitAt !== status.lastServerCommitAt
+  }
+
+  // Fallback para estados antigos salvos antes de `lastServerCommitAt` existir.
+  const localTimes = [
+    parseSyncTimestamp(status.lastPullAt),
+    parseSyncTimestamp(status.lastCommitAt)
+  ].filter((time): time is number => time !== null)
+  if (localTimes.length === 0 || serverTime === null) return true
+  return serverTime > Math.max(...localTimes)
 }

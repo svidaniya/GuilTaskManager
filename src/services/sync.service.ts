@@ -42,11 +42,13 @@ async function apiUrl(): Promise<string> {
 
 function readState(value: unknown): SyncState {
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    return { lastCommitAt: null, lastPullAt: null }
+    return { lastCommitAt: null, lastPullAt: null, lastServerCommitAt: null }
   const record = value as Record<string, unknown>
   return {
     lastCommitAt: typeof record.lastCommitAt === 'string' ? record.lastCommitAt : null,
-    lastPullAt: typeof record.lastPullAt === 'string' ? record.lastPullAt : null
+    lastPullAt: typeof record.lastPullAt === 'string' ? record.lastPullAt : null,
+    lastServerCommitAt:
+      typeof record.lastServerCommitAt === 'string' ? record.lastServerCommitAt : null
   }
 }
 
@@ -61,7 +63,7 @@ async function updateState(patch: Partial<SyncState>): Promise<SyncState> {
 }
 
 async function resetState(): Promise<void> {
-  await updateState({ lastCommitAt: null, lastPullAt: null })
+  await updateState({ lastCommitAt: null, lastPullAt: null, lastServerCommitAt: null })
 }
 
 function tokenError(error: unknown): never {
@@ -125,7 +127,8 @@ export async function status(): Promise<SyncStatus> {
     help: helpResult.status === 'fulfilled' ? helpResult.value : null,
     serverLastCommitAt: lastCommitResult.status === 'fulfilled' ? lastCommitResult.value : null,
     lastCommitAt: state.lastCommitAt,
-    lastPullAt: state.lastPullAt
+    lastPullAt: state.lastPullAt,
+    lastServerCommitAt: state.lastServerCommitAt ?? null
   }
 }
 
@@ -247,7 +250,7 @@ export async function commit(): Promise<SyncCommitResult> {
   const packageText = cryptoService.encrypt(JSON.stringify(json), token)
   const serverUpdatedAt = await syncApi.commit(url, token, packageText)
   const lastCommitAt = new Date().toISOString()
-  await updateState({ lastCommitAt }).catch(() => undefined)
+  await updateState({ lastCommitAt, lastServerCommitAt: serverUpdatedAt }).catch(() => undefined)
   return { lastCommitAt, serverUpdatedAt }
 }
 
@@ -270,7 +273,7 @@ export async function pull(): Promise<SyncPullResult> {
   }
   const summary = await profileSync.applyProfileJson(parsed)
   const lastPullAt = new Date().toISOString()
-  await updateState({ lastPullAt }).catch(() => undefined)
+  await updateState({ lastPullAt, lastServerCommitAt: remote.updatedAt }).catch(() => undefined)
   return {
     applied: true,
     summary,

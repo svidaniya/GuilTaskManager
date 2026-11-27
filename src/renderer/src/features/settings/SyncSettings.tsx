@@ -29,6 +29,7 @@ import { usePreferences } from './preferencesContext'
 import type { ProfileImportResult } from '../../../../shared/profileSync'
 import {
   DEFAULT_SYNC_API_URL,
+  isSyncOutOfDate,
   normalizeSyncApiUrl,
   normalizeSyncToken,
   type SyncApiProbe,
@@ -154,6 +155,12 @@ export function SyncSettings(): React.JSX.Element {
   useEffect(() => {
     if (!syncEnabled) return
     let cancelled = false
+    const unsubscribe = data.sync.onStatusChange((_profileId, next) => {
+      if (!cancelled) {
+        setStatus(next)
+        setStatusLoading(false)
+      }
+    })
     void data.sync
       .status()
       .then((next) => {
@@ -173,6 +180,7 @@ export function SyncSettings(): React.JSX.Element {
       })
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [syncEnabled])
 
@@ -445,24 +453,24 @@ export function SyncSettings(): React.JSX.Element {
   const hasToken = status?.hasToken === true
   const tokenIsExpanded = tokenExpanded ?? !hasToken
   const storageBlocked = status?.tokenStorageAvailable === false
-  let statusTone: 'neutral' | 'success' | 'danger' = 'neutral'
+  let statusTone: 'neutral' | 'success' | 'warning' | 'danger' = 'neutral'
   let statusLabel: string
   if (!status) {
     statusLabel = statusLoading ? 'Verificando…' : 'Indisponível'
   } else if (!hasToken) {
     statusLabel = 'Local (Isolado)'
-  } else if (status.online && status.serverLastCommitAt === null) {
-    statusTone = 'success'
-    statusLabel = 'Sincronizado'
   } else if (status.tokenStorageError) {
     statusTone = 'danger'
     statusLabel = 'Erro no token'
-  } else if (status.online) {
-    statusTone = 'success'
-    statusLabel = 'Sincronizado'
-  } else {
+  } else if (!status.online) {
     statusTone = 'danger'
     statusLabel = 'Offline'
+  } else if (isSyncOutOfDate(status)) {
+    statusTone = 'warning'
+    statusLabel = 'Desincronizado'
+  } else {
+    statusTone = 'success'
+    statusLabel = 'Sincronizado'
   }
 
   return (

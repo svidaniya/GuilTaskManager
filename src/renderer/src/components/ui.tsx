@@ -186,7 +186,7 @@ export function StatusPill({
   tone = 'neutral',
   children
 }: {
-  tone?: 'neutral' | 'success' | 'danger'
+  tone?: 'neutral' | 'success' | 'warning' | 'danger'
   children: React.ReactNode
 }): React.JSX.Element {
   return (

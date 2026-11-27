@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { data } from '../api/data'
 import { usePreferences } from '../features/settings/preferencesContext'
-import type { SyncStatus } from '../../../shared/sync'
+import { isSyncOutOfDate, type SyncStatus } from '../../../shared/sync'
 
 export function SyncConnectionIndicator({
   profileId,
@@ -41,13 +41,14 @@ export function SyncConnectionIndicator({
 
   const status =
     snapshot?.profileId === profileId && snapshot.apiUrl === syncApiUrl ? snapshot.status : null
-  const state = !syncEnabled || (status !== null && !status.hasToken)
-    ? 'local'
-    : !status?.online
-      ? 'disconnected'
-      : status.serverLastCommitAt === null || (status.hasToken && !status.tokenStorageError)
-        ? 'synced'
-        : 'unsynced'
+  const state =
+    !syncEnabled || (status !== null && !status.hasToken)
+      ? 'local'
+      : !status?.online || Boolean(status.tokenStorageError)
+        ? 'disconnected'
+        : isSyncOutOfDate(status)
+          ? 'unsynced'
+          : 'synced'
   const labels = {
     local: 'Local (Isolado)',
     disconnected: 'Desconectado',
