@@ -1,6 +1,6 @@
 {
   "name": "guil",
-  "version": "1.3.0b",
+  "version": "1.3.1b",
   "description": "Gerenciador pessoal de tarefas",
   "main": "./out/main/index.js",
   "author": "GuiL",
