@@ -130,9 +130,7 @@ export function SyncSettings(): React.JSX.Element {
   const [confirm, setConfirm] = useState<ConfirmKind>(null)
   const [pullApplied, setPullApplied] = useState(false)
   const [tokenExpanded, setTokenExpanded] = useState<boolean | null>(null)
-  const [dangerExpanded, setDangerExpanded] = useState(false)
   const tokenContentId = useId()
-  const dangerContentId = useId()
   const busy = operation !== null
 
   const refreshStatus = useCallback(async (reportError = true): Promise<void> => {
@@ -195,7 +193,6 @@ export function SyncSettings(): React.JSX.Element {
       setServerOpen(false)
       setAttachOpen(false)
       setTokenExpanded(null)
-      setDangerExpanded(false)
       setConfirm(null)
       setPullApplied(false)
     }
@@ -750,65 +747,49 @@ export function SyncSettings(): React.JSX.Element {
                   <p>{TOKEN_WARNING}</p>
                 </div>
               )}
+              {hasToken && (
+                <section className="sync-danger-zone" aria-labelledby="sync-danger-title">
+                  <h4 className="sync-danger-title" id="sync-danger-title">
+                    Zona de perigo
+                  </h4>
+                  <div className="sync-danger-row">
+                    <div>
+                      <span className="preference-label">Desacoplar token</span>
+                      <p className="setting-description">
+                        Remove o token deste app. Os dados no servidor continuam lá.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setConfirm('detach')}
+                    >
+                      <Unplug size={16} />
+                      Desacoplar
+                    </Button>
+                  </div>
+                  <div className="sync-danger-row">
+                    <div>
+                      <span className="preference-label">Apagar token</span>
+                      <p className="setting-description">
+                        Apaga o token e os dados sincronizados no servidor. Não dá para desfazer.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => setConfirm('delete')}
+                    >
+                      <Trash2 size={16} />
+                      Apagar token
+                    </Button>
+                  </div>
+                </section>
+              )}
             </div>
           </section>
-
-          {hasToken && (
-            <section className="settings-subsection" aria-labelledby="sync-danger-title">
-              <button
-                type="button"
-                className="settings-subsection-toggle"
-                aria-expanded={dangerExpanded}
-                aria-controls={dangerContentId}
-                onClick={() => setDangerExpanded((expanded) => !expanded)}
-              >
-                <span className="sync-danger-title" id="sync-danger-title">
-                  Zona de perigo
-                </span>
-                <ChevronDown size={15} aria-hidden="true" />
-              </button>
-              <div
-                className="sync-subsection-content"
-                id={dangerContentId}
-                hidden={!dangerExpanded}
-              >
-                <div className="sync-danger-row">
-                  <div>
-                    <span className="preference-label">Desacoplar token</span>
-                    <p className="setting-description">
-                      Remove o token deste app. Os dados no servidor continuam lá.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => setConfirm('detach')}
-                  >
-                    <Unplug size={16} />
-                    Desacoplar
-                  </Button>
-                </div>
-                <div className="sync-danger-row">
-                  <div>
-                    <span className="preference-label">Apagar token</span>
-                    <p className="setting-description">
-                      Apaga o token e os dados sincronizados no servidor. Não dá para desfazer.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={busy}
-                    onClick={() => setConfirm('delete')}
-                  >
-                    <Trash2 size={16} />
-                    Apagar token
-                  </Button>
-                </div>
-              </div>
-            </section>
-          )}
         </>
       )}
 

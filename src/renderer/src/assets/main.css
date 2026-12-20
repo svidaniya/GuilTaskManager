@@ -7814,6 +7814,12 @@ html[data-screen-transition='reveal']::after {
 .sync-server-status.is-online {
   background: var(--success);
 }
+.sync-danger-zone {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-soft);
+}
 .sync-danger-title {
   margin: 0;
   color: var(--danger);
