@@ -26,7 +26,6 @@ import { playUiSound } from '../../components/uiSounds'
 import { data } from '../../api/data'
 import { HttpError } from '../../api/client'
 import { usePreferences } from './preferencesContext'
-import type { ProfileImportResult } from '../../../../shared/profileSync'
 import {
   DEFAULT_SYNC_API_URL,
   isSyncOutOfDate,
@@ -92,17 +91,6 @@ function formatTimestamp(value: string | null): string {
   return Number.isFinite(date.getTime()) ? date.toLocaleString('pt-BR') : value
 }
 
-function appliedSummary(summary: ProfileImportResult): string {
-  return [
-    `${summary.tasks} tarefa(s)`,
-    `${summary.routines} rotina(s)`,
-    `${summary.tags} tag(s)`,
-    `${summary.taskTemplates} modelo(s)`,
-    `${summary.timeEntries} sessão(ões) de tempo`,
-    `${summary.timeAdjustments} ajuste(s) de tempo`
-  ].join(', ')
-}
-
 export function SyncSettings(): React.JSX.Element {
   const { preferences, save, saving } = usePreferences()
   const syncEnabled = preferences.syncEnabled
@@ -131,6 +119,7 @@ export function SyncSettings(): React.JSX.Element {
   const [pullApplied, setPullApplied] = useState(false)
   const [tokenExpanded, setTokenExpanded] = useState<boolean | null>(null)
   const tokenContentId = useId()
+  const pullRestartMessageId = useId()
   const busy = operation !== null
 
   const refreshStatus = useCallback(async (reportError = true): Promise<void> => {
@@ -433,14 +422,6 @@ export function SyncSettings(): React.JSX.Element {
         })
         setPullApplied(false)
       } else {
-        const summary = result.summary ? appliedSummary(result.summary) : 'dados do perfil'
-        const source = result.profileName
-          ? ` O pacote pertence ao perfil "${result.profileName}".`
-          : ''
-        setFeedback({
-          error: false,
-          message: `Dados importados: ${summary}.${source} O nome deste perfil não foi alterado. Recarregue o aplicativo para ver as mudanças.`
-        })
         setPullApplied(true)
       }
       await refreshStatus(false)
@@ -807,11 +788,27 @@ export function SyncSettings(): React.JSX.Element {
         </p>
       )}
       {pullApplied && (
-        <div className="profile-actions">
-          <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-            Recarregar aplicativo
-          </Button>
-        </div>
+        <Modal
+          title="Reiniciar aplicativo?"
+          descriptionId={pullRestartMessageId}
+          closable={false}
+          onClose={() => undefined}
+        >
+          <div className="confirmation-dialog-body">
+            <span className="confirmation-dialog-icon" aria-hidden="true">
+              <RefreshCw size={17} />
+            </span>
+            <p className="confirmation-dialog-message" id={pullRestartMessageId}>
+              Os dados do servidor foram importados. Reinicie o aplicativo para ver as mudanças.
+            </p>
+          </div>
+          <div className="confirmation-dialog-actions">
+            <Button type="button" variant="primary" onClick={() => window.location.reload()}>
+              <RefreshCw size={16} />
+              Reiniciar
+            </Button>
+          </div>
+        </Modal>
       )}
 
       {serverOpen && status && (

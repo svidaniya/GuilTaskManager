@@ -12,7 +12,8 @@ export function Modal({
   busy = false,
   className = '',
   descriptionId,
-  attention = false
+  attention = false,
+  closable = true
 }: {
   title: string
   children: React.ReactNode
@@ -21,6 +22,7 @@ export function Modal({
   className?: string
   descriptionId?: string
   attention?: boolean
+  closable?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
@@ -46,7 +48,7 @@ export function Modal({
       className="profile-modal-backdrop"
       ref={backdropRef}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose()
+        if (e.target === e.currentTarget && !busy && closable) onClose()
       }}
     >
       <div
@@ -62,7 +64,7 @@ export function Modal({
         onKeyDown={(e) => {
           if (e.key === 'Escape' && !busy) {
             e.stopPropagation()
-            onClose()
+            if (closable) onClose()
           }
           if (e.key !== 'Tab') return
           const items = Array.from(
@@ -93,17 +95,19 @@ export function Modal({
       >
         <div className="profile-modal-heading">
           <h2 id={id}>{title}</h2>
-          <Button
-            data-sound="back"
-            type="button"
-            variant="ghost"
-            iconOnly
-            disabled={busy}
-            aria-label="Fechar"
-            onClick={onClose}
-          >
-            <X size={17} />
-          </Button>
+          {closable && (
+            <Button
+              data-sound="back"
+              type="button"
+              variant="ghost"
+              iconOnly
+              disabled={busy}
+              aria-label="Fechar"
+              onClick={onClose}
+            >
+              <X size={17} />
+            </Button>
+          )}
         </div>
         {children}
       </div>
