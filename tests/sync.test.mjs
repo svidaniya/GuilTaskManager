@@ -1,7 +1,7 @@
 import { load } from './helpers/load.mjs'
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- JavaScript test runner. */
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -13,6 +13,7 @@ const { readApiConfig } = load('src/config/api.ts')
 const { startServer } = load('src/server.ts')
 const { DEFAULT_PREFERENCES } = load('src/shared/preferences.ts')
 const { isSyncOutOfDate } = load('src/shared/sync.ts')
+const { diffProfileJson } = load('src/services/syncDiff.ts')
 const tokenStore = load('src/services/syncToken.service.ts')
 const cryptoService = load('src/services/crypto.service.ts')
 
@@ -169,8 +170,40 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     )
     const attached = await call(api, '/sync/token', 'PUT', { token }, target.id)
     assert.equal(attached.ok, true)
+    await call(api, '/tasks', 'POST', { title: 'Tarefa local' }, target.id, 201)
     const beforeFirstPull = await call(api, '/sync/status', 'GET', undefined, target.id)
     assert.equal(isSyncOutOfDate(beforeFirstPull), true)
+
+    const preview = await call(api, '/sync/pull/preview', 'POST', undefined, target.id)
+    assert.equal(preview.hasRemoteData, true)
+    assert.equal(preview.profileName, 'Sync A')
+    assert.equal(preview.hasChanges, true)
+    assert.equal(preview.totals.added, 2)
+    assert.equal(preview.totals.removed, 1)
+    assert.equal(preview.totals.updated, 0)
+    const previewTasks = preview.groups.find((group) => group.key === 'tasks')
+    assert.deepEqual(
+      previewTasks.added.map((item) => item.label),
+      ['Tarefa sincronizada']
+    )
+    assert.deepEqual(
+      previewTasks.removed.map((item) => item.label),
+      ['Tarefa local']
+    )
+    const previewSettings = preview.groups.find((group) => group.key === 'settings')
+    assert.deepEqual(
+      previewSettings.added.map((item) => item.label),
+      ['sync.custom']
+    )
+    // A prévia não pode alterar dados nem o estado de sincronização.
+    const stillLocal = await call(api, '/tasks', 'GET', undefined, target.id)
+    assert.deepEqual(
+      stillLocal.map((task) => task.title),
+      ['Tarefa local']
+    )
+    const statusAfterPreview = await call(api, '/sync/status', 'GET', undefined, target.id)
+    assert.equal(statusAfterPreview.lastPullAt, null)
+
     const pulled = await call(api, '/sync/pull', 'POST', undefined, target.id)
     assert.equal(pulled.applied, true)
     assert.equal(pulled.profileName, 'Sync A')
@@ -185,6 +218,34 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(afterPull.lastCommitAt, null)
     assert.equal(afterPull.apiUrl, externalUrl)
     assert.equal(isSyncOutOfDate(afterPull), false)
+
+    const unchangedPreview = await call(api, '/sync/pull/preview', 'POST', undefined, target.id)
+    assert.equal(unchangedPreview.hasRemoteData, true)
+    assert.equal(unchangedPreview.hasChanges, false)
+    assert.equal(unchangedPreview.totals.added, 0)
+    assert.equal(unchangedPreview.totals.removed, 0)
+    assert.equal(unchangedPreview.totals.updated, 0)
+
+    const exported = await call(api, '/profile/export', 'GET', undefined, target.id)
+    const changed = JSON.parse(JSON.stringify(exported))
+    changed.tasks[0].title = 'Tarefa atualizada'
+    changed.tags.push({ id: randomUUID(), name: 'Tag nova', color: '#123456' })
+    changed.settings['app.preferences'].theme =
+      exported.settings['app.preferences'].theme === 'dark' ? 'light' : 'dark'
+    const diff = diffProfileJson(exported, changed)
+    const changedTasks = diff.groups.find((group) => group.key === 'tasks')
+    assert.deepEqual(
+      changedTasks.updated.map((item) => item.label),
+      ['Tarefa atualizada']
+    )
+    assert.ok(changedTasks.updated[0].fields.includes('title'))
+    const changedTags = diff.groups.find((group) => group.key === 'tags')
+    assert.deepEqual(
+      changedTags.added.map((item) => item.label),
+      ['Tag nova']
+    )
+    const changedSettings = diff.groups.find((group) => group.key === 'settings')
+    assert.ok(changedSettings.updated[0].fields.includes('theme'))
 
     // Novo commit remoto posterior ao último pull deve marcar o destino como desincronizado.
     const nextRemoteTimestamp = new Date(Date.now() + 5_000).toISOString()

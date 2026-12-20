@@ -36,6 +36,10 @@ export async function commit(_request: Request, response: Response): Promise<voi
   response.json({ data: await service.commit() })
 }
 
+export async function previewPull(_request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.previewPull() })
+}
+
 export async function pull(_request: Request, response: Response): Promise<void> {
   response.json({ data: await service.pull() })
 }

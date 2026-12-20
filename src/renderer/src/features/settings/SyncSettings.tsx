@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import {
   CloudDownload,
   CloudUpload,
@@ -13,6 +13,7 @@ import {
   Pencil,
   Power,
   RefreshCw,
+  Search,
   ShieldAlert,
   Trash2,
   Unplug,
@@ -32,6 +33,8 @@ import {
   normalizeSyncApiUrl,
   normalizeSyncToken,
   type SyncApiProbe,
+  type SyncDiffItem,
+  type SyncPullPreview,
   type SyncPullResult,
   type SyncStatus
 } from '../../../../shared/sync'
@@ -48,9 +51,10 @@ type Operation =
   | 'reveal'
   | 'copy'
   | 'commit'
+  | 'preview-pull'
   | 'pull'
   | null
-type ConfirmKind = 'detach' | 'delete' | 'commit' | 'pull' | null
+type ConfirmKind = 'detach' | 'delete' | 'commit' | null
 
 const TOKEN_DESCRIPTION =
   'É a chave que descriptografa seus dados e dá acesso para ler e apagar o que foi sincronizado.'
@@ -68,6 +72,7 @@ const OPERATION_LABEL: Record<Exclude<Operation, null>, string> = {
   reveal: 'Lendo token',
   copy: 'Copiando token',
   commit: 'Enviando dados',
+  'preview-pull': 'Analisando pull',
   pull: 'Baixando dados'
 }
 
@@ -82,6 +87,7 @@ const COOLDOWN_ACTION: Record<Exclude<Operation, null>, string> = {
   reveal: 'mostrar o token',
   copy: 'copiar o token',
   commit: 'enviar os dados',
+  'preview-pull': 'analisar o pull',
   pull: 'baixar os dados'
 }
 
@@ -89,6 +95,290 @@ function formatTimestamp(value: string | null): string {
   if (!value) return '—'
   const date = new Date(value)
   return Number.isFinite(date.getTime()) ? date.toLocaleString('pt-BR') : value
+}
+
+const DIFF_FIELD_LABELS: Record<string, string> = {
+  title: 'título',
+  statusName: 'status',
+  description: 'descrição',
+  startAt: 'início',
+  dueAt: 'prazo',
+  estimatedSeconds: 'tempo estimado',
+  priority: 'prioridade',
+  completedAt: 'conclusão',
+  completeWhenSubtasksComplete: 'conclusão por subtarefas',
+  parentTaskId: 'tarefa pai',
+  position: 'posição',
+  color: 'cor',
+  name: 'nome',
+  icon: 'ícone',
+  startsAt: 'início',
+  endsAt: 'término',
+  status: 'status',
+  items: 'itens',
+  pausedItemStates: 'pausas',
+  setupPending: 'configuração pendente',
+  runImmediately: 'execução imediata',
+  updatedAt: 'atualização',
+  createdAt: 'criação',
+  taskId: 'tarefa',
+  tagId: 'tag',
+  seconds: 'segundos',
+  startedAt: 'início',
+  endedAt: 'fim',
+  error: 'erro',
+  occurrenceAt: 'ocorrência',
+  frequency: 'frequência',
+  interval: 'intervalo',
+  unit: 'unidade',
+  weekdays: 'dias da semana',
+  dailyTime: 'horário',
+  nextRunAt: 'próxima execução',
+  addedAt: 'inclusão',
+  tagIds: 'tags',
+  subtasks: 'subtarefas',
+  theme: 'tema',
+  primaryColor: 'cor primária',
+  customPrimaryColors: 'cores personalizadas',
+  density: 'densidade',
+  reduceMotion: 'reduzir animações',
+  uiSoundsEnabled: 'sons da interface',
+  uiSoundsVolume: 'volume dos sons',
+  workspaceMusicEnabled: 'música do espaço',
+  workspaceMusicVolume: 'volume da música',
+  workspaceMusicEffects: 'efeitos da música',
+  workspaceBackgroundOpacity: 'opacidade do fundo',
+  workspaceBackgroundBlur: 'desfoque do fundo',
+  workspaceBackgroundScope: 'escopo do fundo',
+  humanDateLabels: 'rótulos de data',
+  humanDateRange: 'intervalo de datas',
+  initialView: 'visualização inicial',
+  taskOrganization: 'organização das tarefas',
+  taskReminders: 'lembretes',
+  priorities: 'prioridades'
+}
+
+function diffFieldLabel(field: string): string {
+  return DIFF_FIELD_LABELS[field] ?? field
+}
+
+type DiffKind = 'added' | 'removed' | 'updated'
+
+const DIFF_SECTIONS: { kind: DiffKind; title: string; statLabel: string }[] = [
+  { kind: 'added', title: 'Vão entrar', statLabel: 'Entram' },
+  { kind: 'removed', title: 'Vão sair', statLabel: 'Saem' },
+  { kind: 'updated', title: 'Vão atualizar', statLabel: 'Atualizam' }
+]
+const DIFF_PAGE_SIZE = 8
+const DIFF_PAGE_INCREMENT = 20
+
+interface FilteredDiffGroup {
+  key: string
+  label: string
+  items: SyncDiffItem[]
+  total: number
+}
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR')
+    .trim()
+}
+
+function PullDiffView({ preview }: { preview: SyncPullPreview }): React.JSX.Element {
+  const [query, setQuery] = useState('')
+  const [collapsed, setCollapsed] = useState<Partial<Record<DiffKind, boolean>>>({})
+  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({})
+  const normalizedQuery = normalizeSearchText(query)
+
+  function updateQuery(next: string): void {
+    setQuery(next)
+    setVisibleCounts({})
+  }
+
+  const byKind = useMemo(() => {
+    const result: Record<DiffKind, FilteredDiffGroup[]> = { added: [], removed: [], updated: [] }
+    for (const { kind } of DIFF_SECTIONS) {
+      result[kind] = preview.groups
+        .map((group) => ({
+          key: group.key,
+          label: group.label,
+          total: group[kind].length,
+          items: group[kind].filter((item) => {
+            if (!normalizedQuery) return true
+            const searchable = normalizeSearchText(
+              `${item.label} ${(item.fields ?? []).map(diffFieldLabel).join(' ')} ${group.label}`
+            )
+            return searchable.includes(normalizedQuery)
+          })
+        }))
+        .filter((group) => group.items.length > 0)
+    }
+    return result
+  }, [preview.groups, normalizedQuery])
+
+  const totalChanges = preview.totals.added + preview.totals.removed + preview.totals.updated
+  const matchedTotal = DIFF_SECTIONS.reduce(
+    (sum, { kind }) =>
+      sum + byKind[kind].reduce((partial, group) => partial + group.items.length, 0),
+    0
+  )
+
+  return (
+    <>
+      <div className="sync-diff-stats" aria-label="Resumo das mudanças">
+        {DIFF_SECTIONS.map(({ kind, statLabel }) => (
+          <div className={`sync-diff-stat is-${kind}`} key={kind}>
+            <span>{statLabel}</span>
+            <strong>{preview.totals[kind]}</strong>
+          </div>
+        ))}
+        {preview.totals.unchanged > 0 && (
+          <div className="sync-diff-stat is-unchanged">
+            <span>Sem alteração</span>
+            <strong>{preview.totals.unchanged}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="sync-diff-toolbar">
+        <label className="sync-diff-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="text"
+            value={query}
+            spellCheck={false}
+            placeholder="Buscar nas mudanças…"
+            aria-label="Buscar nas mudanças do pull"
+            onChange={(event) => updateQuery(event.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="sync-diff-search-clear"
+              aria-label="Limpar busca"
+              onClick={() => updateQuery('')}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </label>
+        {normalizedQuery && (
+          <span className="sync-diff-result-count" role="status">
+            {matchedTotal} de {totalChanges} mudança{totalChanges === 1 ? '' : 's'}
+          </span>
+        )}
+      </div>
+
+      {normalizedQuery && matchedTotal === 0 ? (
+        <p className="sync-diff-empty">Nenhuma mudança encontrada para “{query.trim()}”.</p>
+      ) : (
+        <div className="sync-diff-sections">
+          {DIFF_SECTIONS.map(({ kind, title }) => {
+            const groups = byKind[kind]
+            if (!groups.length) return null
+            const sectionTotal = groups.reduce((sum, group) => sum + group.items.length, 0)
+            const isCollapsed = collapsed[kind] ?? false
+            return (
+              <section className={`sync-diff-section is-${kind}`} key={kind}>
+                <button
+                  type="button"
+                  className="sync-diff-section-toggle"
+                  aria-expanded={!isCollapsed}
+                  onClick={() => setCollapsed((current) => ({ ...current, [kind]: !isCollapsed }))}
+                >
+                  <span className={`sync-diff-marker is-${kind}`} aria-hidden="true">
+                    {kind === 'added' ? '+' : kind === 'removed' ? '−' : '~'}
+                  </span>
+                  <span className="sync-diff-section-title">{title}</span>
+                  <span className="sync-diff-section-count">
+                    {normalizedQuery
+                      ? `${sectionTotal} de ${preview.totals[kind]}`
+                      : preview.totals[kind]}
+                  </span>
+                  <ChevronDown size={15} className="sync-diff-chevron" aria-hidden="true" />
+                </button>
+                {!isCollapsed && (
+                  <div className="sync-diff-section-body">
+                    {groups.map((group) => {
+                      const storageKey = `${kind}:${group.key}`
+                      const limit = visibleCounts[storageKey] ?? DIFF_PAGE_SIZE
+                      const visibleItems = group.items.slice(0, limit)
+                      const remaining = group.items.length - visibleItems.length
+                      return (
+                        <div className="sync-diff-group" key={group.key}>
+                          <div className="sync-diff-group-head">
+                            <span className="sync-diff-group-name">{group.label}</span>
+                            <span className="sync-diff-group-count">
+                              {group.items.length === group.total
+                                ? group.total
+                                : `${group.items.length} de ${group.total}`}
+                            </span>
+                          </div>
+                          <ul className="sync-diff-list">
+                            {visibleItems.map((item) => (
+                              <li key={item.id} className={`is-${kind}`}>
+                                <span className={`sync-diff-marker is-${kind}`} aria-hidden="true">
+                                  {kind === 'added' ? '+' : kind === 'removed' ? '−' : '~'}
+                                </span>
+                                <span className="sync-diff-item-label">{item.label}</span>
+                                {kind === 'updated' && item.fields && item.fields.length > 0 && (
+                                  <span className="sync-diff-fields">
+                                    {item.fields.map((field) => (
+                                      <span className="sync-diff-field" key={field}>
+                                        {diffFieldLabel(field)}
+                                      </span>
+                                    ))}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                          {group.items.length > DIFF_PAGE_SIZE && (
+                            <div className="sync-diff-more">
+                              {remaining > 0 ? (
+                                <button
+                                  type="button"
+                                  className="sync-diff-more-button"
+                                  onClick={() =>
+                                    setVisibleCounts((current) => ({
+                                      ...current,
+                                      [storageKey]: limit + DIFF_PAGE_INCREMENT
+                                    }))
+                                  }
+                                >
+                                  Mostrar mais ({remaining} restante{remaining === 1 ? '' : 's'})
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="sync-diff-more-button"
+                                  onClick={() =>
+                                    setVisibleCounts((current) => ({
+                                      ...current,
+                                      [storageKey]: DIFF_PAGE_SIZE
+                                    }))
+                                  }
+                                >
+                                  Mostrar menos
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
 }
 
 export function SyncSettings(): React.JSX.Element {
@@ -117,8 +407,10 @@ export function SyncSettings(): React.JSX.Element {
   const [operation, setOperation] = useState<Operation>(null)
   const [confirm, setConfirm] = useState<ConfirmKind>(null)
   const [pullApplied, setPullApplied] = useState(false)
+  const [pullPreview, setPullPreview] = useState<SyncPullPreview | null>(null)
   const [tokenExpanded, setTokenExpanded] = useState<boolean | null>(null)
   const tokenContentId = useId()
+  const pullPreviewMessageId = useId()
   const pullRestartMessageId = useId()
   const busy = operation !== null
 
@@ -184,6 +476,7 @@ export function SyncSettings(): React.JSX.Element {
       setTokenExpanded(null)
       setConfirm(null)
       setPullApplied(false)
+      setPullPreview(null)
     }
   }
 
@@ -412,7 +705,24 @@ export function SyncSettings(): React.JSX.Element {
     })
   }
 
+  async function previewPull(): Promise<void> {
+    if (busy) return
+    setPullPreview(null)
+    await run('preview-pull', async () => {
+      const preview: SyncPullPreview = await data.sync.previewPull()
+      if (!preview.hasRemoteData) {
+        setFeedback({
+          error: false,
+          message: 'Ainda não há dados no servidor. Nada foi alterado.'
+        })
+        return
+      }
+      setPullPreview(preview)
+    })
+  }
+
   async function pull(): Promise<void> {
+    setPullPreview(null)
     await run('pull', async () => {
       const result: SyncPullResult = await data.sync.pull()
       if (!result.applied) {
@@ -610,7 +920,7 @@ export function SyncSettings(): React.JSX.Element {
                       type="button"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => setConfirm('pull')}
+                      onClick={() => void previewPull()}
                     >
                       <CloudDownload size={16} />
                       Pull
@@ -787,6 +1097,54 @@ export function SyncSettings(): React.JSX.Element {
           {feedback.message}
         </p>
       )}
+      {pullPreview && (
+        <Modal
+          title="Prévia do pull"
+          className="sync-pull-preview-modal"
+          descriptionId={pullPreviewMessageId}
+          onClose={() => setPullPreview(null)}
+        >
+          <div className="confirmation-dialog-body">
+            <span className="confirmation-dialog-icon" aria-hidden="true">
+              <CloudDownload size={17} />
+            </span>
+            <p className="confirmation-dialog-message" id={pullPreviewMessageId}>
+              {pullPreview.hasChanges
+                ? 'Estas são as mudanças que o pull fará neste perfil em relação aos dados atuais. O nome deste perfil não será alterado.'
+                : 'Os dados locais já estão iguais aos do servidor. Nada será alterado.'}
+            </p>
+          </div>
+          {pullPreview.hasChanges && <PullDiffView preview={pullPreview} />}
+          <div className="confirmation-dialog-actions">
+            {pullPreview.hasChanges ? (
+              <>
+                <Button
+                  data-sound="back"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPullPreview(null)}
+                >
+                  Cancelar
+                </Button>
+                <Button type="button" variant="primary" onClick={() => void pull()}>
+                  <CloudDownload size={16} />
+                  Baixar e substituir
+                </Button>
+              </>
+            ) : (
+              <Button
+                data-sound="back"
+                type="button"
+                variant="primary"
+                onClick={() => setPullPreview(null)}
+              >
+                Fechar
+              </Button>
+            )}
+          </div>
+        </Modal>
+      )}
+
       {pullApplied && (
         <Modal
           title="Reiniciar aplicativo?"
@@ -1040,18 +1398,6 @@ export function SyncSettings(): React.JSX.Element {
           onConfirm={() => {
             setConfirm(null)
             void commit()
-          }}
-        />
-      )}
-      {confirm === 'pull' && (
-        <ConfirmationDialog
-          title="Baixar dados (pull)?"
-          message="Os dados deste perfil serão substituídos pelos do servidor. O nome do perfil e alterações não salvas nas telas podem ser afetados. Se o servidor não tiver a versão mais recente, dados podem ser perdidos."
-          confirmLabel="Baixar e substituir"
-          onCancel={() => setConfirm(null)}
-          onConfirm={() => {
-            setConfirm(null)
-            void pull()
           }}
         />
       )}

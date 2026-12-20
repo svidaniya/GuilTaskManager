@@ -5,6 +5,7 @@ import { DEFAULT_PREFERENCES, PREFERENCES_KEY, validatePreferences } from '../sh
 import {
   SYNC_STATE_KEY,
   type SyncCommitResult,
+  type SyncPullPreview,
   type SyncPullResult,
   type SyncState,
   type SyncStatus,
@@ -16,6 +17,7 @@ import * as cryptoService from './crypto.service'
 import * as profileSync from './profileSync.service'
 import * as settingsService from './appSetting.service'
 import { activeProfileId } from './profileSession'
+import { diffProfileJson } from './syncDiff'
 import * as syncApi from './syncApi.service'
 import * as syncTokens from './syncToken.service'
 
@@ -254,16 +256,16 @@ export async function commit(): Promise<SyncCommitResult> {
   return { lastCommitAt, serverUpdatedAt }
 }
 
-export async function pull(): Promise<SyncPullResult> {
-  const { token } = await requireToken()
-  const url = await apiUrl()
+async function fetchRemoteProfile(
+  url: string,
+  token: string
+): Promise<{ payload: unknown | null; updatedAt: string | null }> {
   const remote = await syncApi.pull(url, token)
-  if (remote.data === null)
-    return { applied: false, summary: null, profileName: null, serverUpdatedAt: remote.updatedAt }
+  if (remote.data === null) return { payload: null, updatedAt: remote.updatedAt }
   const clear = cryptoService.decrypt(remote.data, token)
-  let parsed: unknown
+  let payload: unknown
   try {
-    parsed = JSON.parse(clear) as unknown
+    payload = JSON.parse(clear) as unknown
   } catch {
     throw new ApiError(
       400,
@@ -271,13 +273,49 @@ export async function pull(): Promise<SyncPullResult> {
       'O JSON recebido da sincronização é inválido. Nenhum dado foi alterado.'
     )
   }
-  const summary = await profileSync.applyProfileJson(parsed)
+  return { payload, updatedAt: remote.updatedAt }
+}
+
+export async function previewPull(): Promise<SyncPullPreview> {
+  const { token } = await requireToken()
+  const url = await apiUrl()
+  const remote = await fetchRemoteProfile(url, token)
+  if (remote.payload === null) {
+    return {
+      hasRemoteData: false,
+      profileName: null,
+      serverUpdatedAt: remote.updatedAt,
+      hasChanges: false,
+      groups: [],
+      totals: { added: 0, removed: 0, updated: 0, unchanged: 0 }
+    }
+  }
+  const incoming = await profileSync.previewProfileJson(remote.payload)
+  const current = await profileSync.buildProfileJson()
+  const { groups, totals } = diffProfileJson(current, incoming)
+  return {
+    hasRemoteData: true,
+    profileName: incomingProfileName(remote.payload),
+    serverUpdatedAt: remote.updatedAt,
+    hasChanges: totals.added + totals.removed + totals.updated > 0,
+    groups,
+    totals
+  }
+}
+
+export async function pull(): Promise<SyncPullResult> {
+  const { token } = await requireToken()
+  const url = await apiUrl()
+  const remote = await fetchRemoteProfile(url, token)
+  if (remote.payload === null)
+    return { applied: false, summary: null, profileName: null, serverUpdatedAt: remote.updatedAt }
+  const summary = await profileSync.applyProfileJson(remote.payload)
   const lastPullAt = new Date().toISOString()
   await updateState({ lastPullAt, lastServerCommitAt: remote.updatedAt }).catch(() => undefined)
   return {
     applied: true,
     summary,
-    profileName: incomingProfileName(parsed),
+    profileName: incomingProfileName(remote.payload),
     serverUpdatedAt: remote.updatedAt
   }
 }

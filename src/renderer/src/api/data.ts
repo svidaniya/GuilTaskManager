@@ -4,6 +4,7 @@ import type { ProfileImportResult, ProfileJson } from '../../../shared/profileSy
 import type {
   SyncActionResult,
   SyncCommitResult,
+  SyncPullPreview,
   SyncPullResult,
   SyncStatus,
   SyncApiProbe,
@@ -107,6 +108,7 @@ export const data = {
     deleteRemoteToken: (): Promise<SyncActionResult> => value('/sync/token/remote', send('DELETE')),
     revealToken: (): Promise<SyncTokenResponse> => value('/sync/token'),
     commit: (): Promise<SyncCommitResult> => value('/sync/commit', send('POST')),
+    previewPull: (): Promise<SyncPullPreview> => value('/sync/pull/preview', send('POST')),
     pull: (): Promise<SyncPullResult> => value('/sync/pull', send('POST'))
   },
   storage: {

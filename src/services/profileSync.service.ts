@@ -105,13 +105,13 @@ export async function buildProfileJson(): Promise<ProfileJson> {
   return JSON.parse(JSON.stringify(document)) as ProfileJson
 }
 
-function settingsForExport(settings: AppSetting[]): Record<string, JsonValue> {
+function comparisonSettings(settings: Record<string, JsonValue>): Record<string, JsonValue> {
   const result: Record<string, JsonValue> = {}
-  for (const setting of settings) {
+  for (const [key, value] of Object.entries(settings)) {
     // Local synchronization metadata does not belong to the profile JSON.
-    if (setting.key === SYNC_STATE_KEY) continue
-    if (setting.key === PREFERENCES_KEY && isRecord(setting.value)) {
-      const preferences = { ...setting.value }
+    if (key === SYNC_STATE_KEY) continue
+    if (key === PREFERENCES_KEY && isRecord(value)) {
+      const preferences = { ...value }
       delete preferences.workspaceMusicCustomUrl
       delete preferences.workspaceMusicCustomName
       delete preferences.workspaceBackgroundImages
@@ -119,12 +119,18 @@ function settingsForExport(settings: AppSetting[]): Record<string, JsonValue> {
       // The API route is installation-specific and must remain local.
       delete preferences.syncApiUrl
       delete preferences.syncEnabled
-      result[setting.key] = preferences as JsonValue
+      result[key] = preferences as JsonValue
     } else {
-      result[setting.key] = setting.value as JsonValue
+      result[key] = value
     }
   }
   return result
+}
+
+function settingsForExport(settings: AppSetting[]): Record<string, JsonValue> {
+  const record: Record<string, JsonValue> = {}
+  for (const setting of settings) record[setting.key] = setting.value as JsonValue
+  return comparisonSettings(record)
 }
 
 export async function exportProfile(): Promise<ProfileJson> {
@@ -136,9 +142,22 @@ export async function exportProfile(): Promise<ProfileJson> {
   return json
 }
 
-export async function applyProfileJson(value: unknown): Promise<ProfileImportResult> {
+async function prepareProfileImport(
+  value: unknown
+): Promise<{ json: ProfileJson; settings: Record<string, JsonValue> }> {
   const json = validateProfileJson(value)
   const settings = await mergedSettings(json.settings)
+  return { json, settings }
+}
+
+// Same validation and merge rules as a real import, without writing to the database.
+export async function previewProfileJson(value: unknown): Promise<ProfileJson> {
+  const { json, settings } = await prepareProfileImport(value)
+  return { ...json, settings: comparisonSettings(settings) }
+}
+
+export async function applyProfileJson(value: unknown): Promise<ProfileImportResult> {
+  const { json, settings } = await prepareProfileImport(value)
   await profileSyncModel.replaceAll({ ...json, settings })
   return {
     taskStatuses: json.taskStatuses.length,

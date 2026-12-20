@@ -51,6 +51,49 @@ export interface SyncPullResult {
   serverUpdatedAt: string | null
 }
 
+export type SyncDiffGroupKey =
+  | 'tasks'
+  | 'tags'
+  | 'taskStatuses'
+  | 'taskTemplates'
+  | 'routines'
+  | 'timeEntries'
+  | 'timeAdjustments'
+  | 'taskTags'
+  | 'routineExecutions'
+  | 'settings'
+
+export interface SyncDiffItem {
+  id: string
+  label: string
+  fields?: string[]
+}
+
+export interface SyncDiffGroup {
+  key: SyncDiffGroupKey
+  label: string
+  added: SyncDiffItem[]
+  removed: SyncDiffItem[]
+  updated: SyncDiffItem[]
+  unchanged: number
+}
+
+export interface SyncPullDiffTotals {
+  added: number
+  removed: number
+  updated: number
+  unchanged: number
+}
+
+export interface SyncPullPreview {
+  hasRemoteData: boolean
+  profileName: string | null
+  serverUpdatedAt: string | null
+  hasChanges: boolean
+  groups: SyncDiffGroup[]
+  totals: SyncPullDiffTotals
+}
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 /**
