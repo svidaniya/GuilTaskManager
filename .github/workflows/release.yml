@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Instalador e GitHub Release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Validar tag e versão
+        id: version
+        run: node scripts/validate-release.mjs
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar instalador (NSIS)
+        run: npm run build:win:installer
+
+      - name: Gerar checksums SHA-256
+        run: node scripts/checksums.mjs
+
+      - name: Publicar GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          assets=(dist/windows/*-setup.exe dist/windows/SHA256SUMS.txt)
+
+          for asset in "${assets[@]}"; do
+            if [ ! -f "$asset" ]; then
+              echo "Artefato ausente: $asset" >&2
+              exit 1
+            fi
+          done
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG já existe; reenviando os artefatos."
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            exit 0
+          fi
+
+          args=(release create "$TAG" "${assets[@]}" --verify-tag --title "GuiL $VERSION" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"
