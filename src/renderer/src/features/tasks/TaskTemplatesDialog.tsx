@@ -71,10 +71,12 @@ function describeDateSchedule(
 }
 
 export function TaskTemplatesDialog({
+  workspaceId,
   tags,
   onClose,
   onCreated
 }: {
+  workspaceId: string
   tags: Tag[]
   onClose: () => void
   onCreated: (task: Task) => void
@@ -183,7 +185,7 @@ export function TaskTemplatesDialog({
     try {
       const nextContent = readContent()
       if (mode === 'review') {
-        onCreated(await apiData.templates.createTask(nextContent))
+        onCreated(await apiData.templates.createTask(nextContent, workspaceId))
       } else {
         await apiData.templates.save({ name, content: nextContent }, target?.id)
         await refresh()

@@ -52,6 +52,7 @@ import {
 
 
 export function TaskDetailsDialog({
+  workspaceId,
   task,
   statuses,
   tags,
@@ -71,6 +72,7 @@ export function TaskDetailsDialog({
   trackerRunning,
   onTimeMutation
 }: {
+  workspaceId: string
   task: Task
   statuses: TaskStatusDefinition[]
   tags: Tag[]
@@ -201,7 +203,7 @@ export function TaskDetailsDialog({
     if (!newSubtaskTitle.trim()) return
     setSubtaskBusy(true)
     try {
-      await apiData.tasks.create({ title: newSubtaskTitle, parentTaskId: task.id })
+      await apiData.tasks.create({ title: newSubtaskTitle, parentTaskId: task.id }, workspaceId)
       playUiSound('newTask')
       setNewSubtaskTitle('')
       setSubtaskError('')

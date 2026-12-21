@@ -2,6 +2,13 @@ import { request, HttpError, setProfileContext, profileContext } from './client'
 import type { Profile } from '../../../shared/profile'
 import type { ReminderTask } from '../../../shared/taskReminders'
 import { GENERAL_WORKSPACE_ID } from '../../../shared/workspace'
+import type {
+  WorkspaceDeleteResult,
+  WorkspaceInput,
+  WorkspaceList,
+  WorkspaceSelection,
+  WorkspaceSummary
+} from '../../../shared/workspace'
 import type { ProfileImportResult, ProfileJson } from '../../../shared/profileSync'
 import type {
   SyncActionResult,
@@ -112,6 +119,17 @@ export const data = {
     commit: (): Promise<SyncCommitResult> => value('/sync/commit', send('POST')),
     previewPull: (): Promise<SyncPullPreview> => value('/sync/pull/preview', send('POST')),
     pull: (): Promise<SyncPullResult> => value('/sync/pull', send('POST'))
+  },
+  workspaces: {
+    list: (): Promise<WorkspaceList> => value('/workspaces'),
+    create: (input: WorkspaceInput): Promise<WorkspaceSummary> =>
+      value('/workspaces', send('POST', input)),
+    update: (id: string, input: Partial<WorkspaceInput>): Promise<WorkspaceSummary> =>
+      value(`/workspaces/${key(id)}`, send('PUT', input)),
+    delete: (id: string): Promise<WorkspaceDeleteResult> =>
+      value(`/workspaces/${key(id)}`, send('DELETE')),
+    setActive: (workspaceId: string): Promise<WorkspaceSelection> =>
+      value('/workspaces/active', send('PUT', { workspaceId }))
   },
   storage: {
     get: async (id: string): Promise<unknown | null> => {

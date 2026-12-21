@@ -5,6 +5,7 @@ import { createMusicEffects, MUSIC_EFFECTS_PREVIEW_EVENT } from './components/wo
 import { ProfileAvatar } from './features/profiles/ProfileAvatar'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   Check,
   ListTodo,
   Moon,
@@ -25,6 +26,9 @@ import { SyncConnectionIndicator } from './components/SyncConnectionIndicator'
 import { usePreferences } from './features/settings/preferencesContext'
 import { TaskReminderMonitor } from './features/tasks/TaskReminderMonitor'
 import { RoutinesPage } from './pages/RoutinesPage'
+import { WorkspaceProvider } from './features/workspaces/WorkspaceProvider'
+import { WorkspaceTabs } from './features/workspaces/WorkspaceTabs'
+import { useWorkspaces } from './features/workspaces/workspaceContext'
 import { playUiSound } from './components/uiSounds'
 import {
   WORKSPACE_MUSIC_PREVIEW_EVENT,
@@ -67,11 +71,36 @@ function App({
       </div>
     )
   return (
-    <AppContent
-      profile={profile}
-      onSwitchProfile={onSwitchProfile}
-    />
+    <WorkspaceProvider key={profile.id}>
+      <WorkspaceGate profile={profile} onSwitchProfile={onSwitchProfile} />
+    </WorkspaceProvider>
   )
+}
+
+function WorkspaceGate({
+  profile,
+  onSwitchProfile
+}: {
+  profile: Profile
+  onSwitchProfile: () => void
+}): React.JSX.Element {
+  const { loading, error, refresh } = useWorkspaces()
+  if (loading)
+    return (
+      <div className="preferences-loading" role="status">
+        <p>Carregando workspaces…</p>
+      </div>
+    )
+  if (error)
+    return (
+      <div className="preferences-loading" role="alert">
+        <p>Não foi possível carregar os workspaces. {error}</p>
+        <Button type="button" onClick={() => void refresh()}>
+          Tentar novamente
+        </Button>
+      </div>
+    )
+  return <AppContent profile={profile} onSwitchProfile={onSwitchProfile} />
 }
 
 function AppContent({
@@ -82,6 +111,7 @@ function AppContent({
   onSwitchProfile: () => void
 }): React.JSX.Element {
   const { preferences, saving, error, save } = usePreferences()
+  const { activeWorkspaceId, persistenceError, dismissPersistenceError } = useWorkspaces()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>('home')
   const pageContentRef = useRef<HTMLDivElement>(null)
@@ -258,7 +288,41 @@ function AppContent({
           </div>
         </header>
 
-        <div className="page-content" ref={pageContentRef}>
+        <WorkspaceTabs />
+
+        <div
+          className="page-content"
+          id="workspace-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`workspace-tab-${activeWorkspaceId}`}
+          ref={pageContentRef}
+        >
+          {persistenceError && (
+            <AppToast
+              className="pomodoro-toast workspace-persistence-toast"
+              role="alert"
+              onClose={dismissPersistenceError}
+            >
+              <span className="pomodoro-toast-icon" aria-hidden="true">
+                <AlertTriangle size={17} />
+              </span>
+              <div className="pomodoro-toast-copy">
+                <strong>Não foi possível salvar o workspace</strong>
+                <p>{persistenceError}</p>
+              </div>
+              <Button
+                data-sound="back"
+                variant="ghost"
+                className="pomodoro-toast-close"
+                type="button"
+                iconOnly
+                aria-label="Fechar aviso de workspace"
+                onClick={dismissPersistenceError}
+              >
+                <X size={15} />
+              </Button>
+            </AppToast>
+          )}
           {pomodoroToast && (
             <AppToast
               key={pomodoroToast}
@@ -295,6 +359,7 @@ function AppContent({
           )}
           {section === 'home' ? (
             <HomePage
+              key={activeWorkspaceId}
               notificationTaskId={notificationTaskId}
               onNotificationTaskOpened={handleNotificationTaskOpened}
               profile={profile}

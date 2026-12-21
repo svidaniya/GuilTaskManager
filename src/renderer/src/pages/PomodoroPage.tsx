@@ -17,6 +17,7 @@ import {
 } from '../../../shared/pomodoro'
 import { Button, ContentSection, NumberInput, SelectPicker } from '../components/ui'
 import { notify } from '../services/notifications'
+import { useActiveWorkspace } from '../features/workspaces/workspaceContext'
 
 const phaseOptions: { id: PomodoroPhase; label: string; shortLabel: string }[] = [
   { id: 'focus', label: 'Foco', shortLabel: 'Sessão de foco' },
@@ -31,6 +32,7 @@ export function PomodoroPage({
   active: boolean
   onNotify: (message: string) => void
 }): React.JSX.Element | null {
+  const { id: workspaceId } = useActiveWorkspace()
   const [state, setState] = useState<PomodoroState>(DEFAULT_POMODORO_STATE)
   const [loaded, setLoaded] = useState(false)
   const [loadingError, setLoadingError] = useState('')
@@ -76,7 +78,7 @@ export function PomodoroPage({
   useEffect(() => {
     if (!active) return
     let cancelled = false
-    Promise.all([apiData.tasks.list(), apiData.statuses.list()])
+    Promise.all([apiData.tasks.list(workspaceId), apiData.statuses.list()])
       .then(([tasks, statuses]) => {
         if (cancelled) return
         const terminalStatuses = new Set(
@@ -101,7 +103,7 @@ export function PomodoroPage({
     return () => {
       cancelled = true
     }
-  }, [active, taskAttempt])
+  }, [active, taskAttempt, workspaceId])
 
   const saveState = useCallback(async (next: PomodoroState): Promise<void> => {
     await apiData.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))

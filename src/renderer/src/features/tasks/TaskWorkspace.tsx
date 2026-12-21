@@ -41,6 +41,7 @@ import {
 import { TaskTable } from './TaskTable'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { TaskTemplatesDialog } from './TaskTemplatesDialog'
+import { useActiveWorkspace } from '../workspaces/workspaceContext'
 
 // main.css: task-created 280ms + 40ms cleanup margin; task-removed 180ms + 10ms.
 const TASK_ENTER_CLEANUP_MS = 320
@@ -70,6 +71,7 @@ export function TaskWorkspace({
   }) => React.ReactNode
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
+  const { id: workspaceId } = useActiveWorkspace()
   const priorityLabel = usePriorityLabel()
   const [tasks, setTasks] = useState<Task[]>([])
   const tasksRef = useRef(tasks)
@@ -113,7 +115,7 @@ export function TaskWorkspace({
     if (!notificationTaskId || isLoading) return
     let cancelled = false
     void apiData.tasks
-      .list()
+      .list(workspaceId)
       .then((loadedTasks) => {
         if (cancelled) return
         const task = loadedTasks.find((item) => item.id === notificationTaskId)
@@ -130,7 +132,7 @@ export function TaskWorkspace({
     return () => {
       cancelled = true
     }
-  }, [notificationTaskId, onNotificationTaskOpened, isLoading])
+  }, [notificationTaskId, onNotificationTaskOpened, isLoading, workspaceId])
   const [showTemplates, setShowTemplates] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<PendingTaskDeletion | null>(null)
   const [currentTime, setCurrentTime] = useState(Date.now)
@@ -282,7 +284,7 @@ export function TaskWorkspace({
     function refreshTasks(announceNewTasks = false): void {
       const requestVersion = ++version
       void apiData.tasks
-        .list()
+        .list(workspaceId)
         .then((loadedTasks) => {
           if (ignore || requestVersion !== version) return
           if (announceNewTasks) {
@@ -316,12 +318,12 @@ export function TaskWorkspace({
       ignore = true
       unsubscribe()
     }
-  }, [])
+  }, [workspaceId])
 
   async function createTask(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     try {
-      const task = await apiData.tasks.create({ title: newTitle })
+      const task = await apiData.tasks.create({ title: newTitle }, workspaceId)
       setTasks((current) => [...current, task])
       markTasksEntering([task.id])
       setNewTitle('')
@@ -556,7 +558,7 @@ export function TaskWorkspace({
               <Check size={19} />
             </span>
             <div>
-              <h3>Nenhuma tarefa por enquanto</h3>
+              <h3>Nenhuma tarefa neste workspace</h3>
               <p>Adicione uma tarefa acima para começar a organizar suas atividades.</p>
             </div>
           </div>
@@ -686,6 +688,7 @@ export function TaskWorkspace({
       </div>
       {selectedTask && (
         <TaskDetailsDialog
+          workspaceId={workspaceId}
           task={selectedTask}
           statuses={statuses}
           trackerActive={tracker.active?.taskId === selectedTask.id}
@@ -714,7 +717,7 @@ export function TaskWorkspace({
           error={error}
           onOpenAppearance={onOpenAppearance}
           onRefresh={async () => {
-            const refreshed = await apiData.tasks.list()
+            const refreshed = await apiData.tasks.list(workspaceId)
             setTasks(refreshed)
             setSelectedTask(refreshed.find((item) => item.id === selectedTask.id) ?? null)
           }}
@@ -733,6 +736,7 @@ export function TaskWorkspace({
       )}
       {showTemplates && (
         <TaskTemplatesDialog
+          workspaceId={workspaceId}
           tags={tags}
           onClose={() => setShowTemplates(false)}
           onCreated={(task) => {
