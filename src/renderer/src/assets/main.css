@@ -5695,6 +5695,52 @@ button:focus-visible {
   align-items: center;
   gap: 6px;
 }
+.task-move-anchor {
+  display: inline-flex;
+}
+.task-move-menu {
+  display: grid;
+  min-width: 220px;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 14px 36px #0008;
+}
+.task-move-menu:focus {
+  outline: none;
+}
+.task-move-menu-title {
+  margin: 0;
+  padding: 4px 8px 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.task-move-menu-note {
+  margin: 0 4px 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.task-move-menu-note[role='status'] {
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-soft);
+}
+.task-move-menu-error {
+  margin: 2px 4px 3px;
+  max-width: 230px;
+  padding: 7px 4px 2px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--danger);
+  font-size: 10px;
+  line-height: 1.45;
+}
 .task-template-dialog {
   display: grid;
   gap: 12px;

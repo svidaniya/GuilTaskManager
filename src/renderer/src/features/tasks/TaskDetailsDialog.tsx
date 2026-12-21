@@ -5,13 +5,14 @@ import { MAX_TASK_TITLE_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from '../../../../sha
 import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { createPortal } from 'react-dom'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Check,
   ChevronDown,
   BookmarkPlus,
   Flag,
+  FolderInput,
   Pencil,
   Plus,
   Trash2,
@@ -40,6 +41,8 @@ import {
 } from '../../components/ui'
 import { MarkdownDescription, MarkdownPreview } from './MarkdownDescription'
 import { normalizeTaskDescription } from './markdown'
+import type { WorkspaceSummary } from '../../../../shared/workspace'
+import { WorkspaceIconGlyph } from '../workspaces/workspaceIcons'
 import {
   formatEstimate,
   formatDateTime,
@@ -50,9 +53,9 @@ import {
   toLocalDateTime
 } from './taskUtils'
 
-
 export function TaskDetailsDialog({
   workspaceId,
+  workspaces,
   task,
   statuses,
   tags,
@@ -62,6 +65,7 @@ export function TaskDetailsDialog({
   onClose,
   onSave,
   onSaveAsTemplate,
+  onMove,
   trackerActive,
   trackerStartedAt,
   trackedSeconds,
@@ -73,6 +77,7 @@ export function TaskDetailsDialog({
   onTimeMutation
 }: {
   workspaceId: string
+  workspaces: WorkspaceSummary[]
   task: Task
   statuses: TaskStatusDefinition[]
   tags: Tag[]
@@ -82,6 +87,7 @@ export function TaskDetailsDialog({
   onClose: () => void
   onSave: (input: UpdateTaskInput) => Promise<boolean>
   onSaveAsTemplate: (input: SaveTaskTemplateInput) => Promise<void>
+  onMove: (workspaceId: string) => Promise<void>
   trackerActive: boolean
   trackerStartedAt: string | null
   trackedSeconds: number
@@ -125,7 +131,20 @@ export function TaskDetailsDialog({
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
   const [subtaskError, setSubtaskError] = useState('')
   const [subtaskBusy, setSubtaskBusy] = useState(false)
-  const timeSectionProps = { task, trackerActive, trackerStartedAt, trackedSeconds, currentTime, onTrackerToggle, trackerDisabled, trackerUnavailable, trackerRunning, onTimeMutation }
+  const moveDestinations = workspaces.filter((workspace) => workspace.id !== workspaceId)
+  const canMove = !task.parentTaskId && moveDestinations.length > 0
+  const timeSectionProps = {
+    task,
+    trackerActive,
+    trackerStartedAt,
+    trackedSeconds,
+    currentTime,
+    onTrackerToggle,
+    trackerDisabled,
+    trackerUnavailable,
+    trackerRunning,
+    onTimeMutation
+  }
   const timeSessions = useTaskSessions(timeSectionProps)
 
   function changeStartAt(value: string): void {
@@ -253,10 +272,19 @@ export function TaskDetailsDialog({
           </div>
           <div className="task-dialog-header-actions">
             {!isEditing && (
-              <Button variant="secondary" type="button" onClick={() => setIsEditing(true)}>
-                <Pencil size={14} />
-                Editar
+              <Button
+                variant="ghost"
+                type="button"
+                iconOnly
+                aria-label="Editar tarefa"
+                title="Editar tarefa"
+                onClick={() => setIsEditing(true)}
+              >
+                <Pencil size={16} aria-hidden="true" />
               </Button>
+            )}
+            {!isEditing && canMove && (
+              <MoveTaskMenu task={task} destinations={moveDestinations} onMove={onMove} />
             )}
             <Button
               variant="ghost"
@@ -273,7 +301,8 @@ export function TaskDetailsDialog({
             >
               <BookmarkPlus size={16} />
             </Button>
-            <button data-sound="back"
+            <button
+              data-sound="back"
               className="task-icon-action"
               type="button"
               aria-label="Fechar detalhes"
@@ -284,263 +313,322 @@ export function TaskDetailsDialog({
           </div>
         </header>
         {isEditing && (
-        <form className="task-details-form" onSubmit={submit}>
-          <ContentSection
-            title="Informações gerais"
-            className="form-field full-field task-form-section task-description-section"
-          >
-            <label className="form-field">
-              <span>Título</span>
-              <Input
-                autoFocus
-                maxLength={MAX_TASK_TITLE_LENGTH}
-                required
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            </label>
-            <div className="form-field mt-4">
-              <span>
-                Descrição <small>Opcional</small>
-              </span>
-              <MarkdownDescription value={description} onChange={setDescription} />
-            </div>
-          </ContentSection>
-          <ContentSection
-            collapsible
-            defaultCollapsed
-            title="Data e tempo"
-            className="form-field full-field task-form-section"
-          >
-            <div className="task-date-fields">
-              <DateTimeField
-                label="Data e hora de início"
-                field="start"
-                value={startAt}
-                onChange={changeStartAt}
-              />
-              <DateTimeField
-                label="Data e hora limite"
-                field="due"
-                value={dueAt}
-                onChange={changeDueAt}
-              />
-              <fieldset className="form-field estimate-field full-field">
-                <legend>
-                  Estimativa de duração <small>Opcional</small>
-                </legend>
-                <p>
-                  Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.
-                </p>
-                <Input
-                  aria-label="Estimativa de duração"
-                  className="duration-input"
-                  type="text"
-                  inputMode="text"
-                  placeholder="Ex.: 1d 1h 20m 5s"
-                  value={estimate}
-                  onChange={(event) => {
-                    setEstimate(event.target.value)
-                    setEstimateError('')
-                  }}
-                />
-                {estimateError && (
-                  <span className="field-error" role="alert">
-                    {estimateError}
-                  </span>
-                )}
-              </fieldset>
-            </div>
-          </ContentSection>
-          <ContentSection
-            collapsible
-            defaultCollapsed
-            title="Marcadores"
-            className="form-field full-field task-form-section"
-          >
-            <div className="task-marker-fields">
-              <label className="form-field priority-field">
-                <span>
-                  Prioridade <small>Opcional</small>
-                </span>
-                <PriorityPicker priority={priority} onChange={setPriority} />
-              </label>
-              <div className="form-field tag-select-field">
-                <span>
-                  Tags <small>Opcional</small>
-                </span>
-                {tags.length ? (
-                  <TagMultiSelect tags={tags} value={selectedTagIds} onChange={setSelectedTagIds} />
-                ) : (
-                  <a
-                    className="subtle-link tag-empty-action"
-                    href="#preferencias"
-                    onClick={(event) => {
-                      event.preventDefault()
-                      onOpenAppearance()
-                    }}
-                  >
-                    Cadastre uma tag aqui
-                  </a>
-                )}
-              </div>
-            </div>
-          </ContentSection>
-          <ContentSection
-            title="Subtarefas"
-            className="form-field full-field task-form-section subtasks-section"
-            collapsible
-            defaultCollapsed
-          >
-            <p className="subtasks-progress-label">
-              {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
-              {task.subtaskProgress.total > 0 && (
-                <strong>
-                  {Math.round((task.subtaskProgress.completed / task.subtaskProgress.total) * 100)}%
-                </strong>
-              )}
-            </p>
-            <div
-              className="subtask-progress mb-2"
-              role="progressbar"
-              aria-label="Progresso das subtarefas"
-              aria-valuenow={task.subtaskProgress.completed}
-              aria-valuemin={0}
-              aria-valuemax={task.subtaskProgress.total}
+          <form className="task-details-form" onSubmit={submit}>
+            <ContentSection
+              title="Informações gerais"
+              className="form-field full-field task-form-section task-description-section"
             >
-              <span
-                style={{
-                  width: `${task.subtaskProgress.total ? (task.subtaskProgress.completed / task.subtaskProgress.total) * 100 : 0}%`
-                }}
-              />
-            </div>
-            {task.subtasks.map((subtask) => {
-              const completed = subtask.completedAt !== null
-              return (
-                <div className={`subtask-row${completed ? ' completed' : ''}`} key={subtask.id}>
-                  <button
-                    className="subtask-check"
-                    type="button"
-                    role="checkbox"
-                    aria-checked={completed}
-                    aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
-                    disabled={subtaskBusy}
-                    onClick={() =>
-                      void mutateSubtask(() =>
-                        completed
-                          ? apiData.tasks.reopen(subtask.id)
-                          : apiData.tasks.complete(subtask.id)
-                      )
-                    }
-                  >
-                    {completed && <Check size={12} />}
-                  </button>
+              <label className="form-field">
+                <span>Título</span>
+                <Input
+                  autoFocus
+                  maxLength={MAX_TASK_TITLE_LENGTH}
+                  required
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </label>
+              <div className="form-field mt-4">
+                <span>
+                  Descrição <small>Opcional</small>
+                </span>
+                <MarkdownDescription value={description} onChange={setDescription} />
+              </div>
+            </ContentSection>
+            <ContentSection
+              collapsible
+              defaultCollapsed
+              title="Data e tempo"
+              className="form-field full-field task-form-section"
+            >
+              <div className="task-date-fields">
+                <DateTimeField
+                  label="Data e hora de início"
+                  field="start"
+                  value={startAt}
+                  onChange={changeStartAt}
+                />
+                <DateTimeField
+                  label="Data e hora limite"
+                  field="due"
+                  value={dueAt}
+                  onChange={changeDueAt}
+                />
+                <fieldset className="form-field estimate-field full-field">
+                  <legend>
+                    Estimativa de duração <small>Opcional</small>
+                  </legend>
+                  <p>
+                    Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.
+                  </p>
                   <Input
-                    aria-label="Nome da subtarefa"
-                    defaultValue={subtask.title}
-                    maxLength={MAX_TASK_TITLE_LENGTH}
-                    onBlur={(event) => {
-                      const title = event.target.value.trim()
-                      if (title && title !== subtask.title)
-                        void mutateSubtask(() => apiData.tasks.update(subtask.id, { title }))
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        event.currentTarget.blur()
-                      }
+                    aria-label="Estimativa de duração"
+                    className="duration-input"
+                    type="text"
+                    inputMode="text"
+                    placeholder="Ex.: 1d 1h 20m 5s"
+                    value={estimate}
+                    onChange={(event) => {
+                      setEstimate(event.target.value)
+                      setEstimateError('')
                     }}
                   />
-                  <button
-                    className="task-icon-action delete-action"
-                    type="button"
-                    data-sound="delete"
-                    aria-label={`Excluir ${subtask.title}`}
-                    disabled={subtaskBusy}
-                    onClick={() => void mutateSubtask(() => apiData.tasks.delete(subtask.id))}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              )
-            })}
-            <div className="subtask-create-form">
-              <Plus size={14} aria-hidden="true" />
-              <Input
-                aria-label="Título da nova subtarefa"
-                placeholder="Adicionar subtarefa..."
-                maxLength={MAX_TASK_TITLE_LENGTH}
-                value={newSubtaskTitle}
-                onChange={(event) => setNewSubtaskTitle(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    void addSubtask()
-                  }
-                }}
-              />
-              <Button
-                variant="outline"
-                type="button"
-                data-sound="dedicated"
-                disabled={!newSubtaskTitle.trim() || subtaskBusy}
-                onClick={() => void addSubtask()}
-              >
-                Adicionar
-              </Button>
-            </div>
-            {subtaskError && (
-              <span className="field-error" role="alert">
-                {subtaskError}
-              </span>
-            )}
-            <div className="mt-4">
-              <Checkbox
-                checked={completeWhenSubtasksComplete}
-                onChange={setCompleteWhenSubtasksComplete}
-              >
-                Concluir tarefa ao finalizar subtarefas
-              </Checkbox>
-            </div>
-          </ContentSection>
-<TaskTimeSection {...timeSectionProps} state={timeSessions} editing={true} />
-          {error && (
-            <p className="task-error dialog-error" role="alert">
-              {error}
-            </p>
-          )}
-          <footer className="task-dialog-footer">
-              <Button data-sound="back" variant="secondary" className="dialog-cancel" type="button" onClick={() => setIsEditing(false)}>
-              Cancelar edição
-            </Button>
-            <Button
-              variant="primary"
-              className="dialog-save"
-              type="submit"
-              data-sound="confirm"
-              disabled={isSaving}
+                  {estimateError && (
+                    <span className="field-error" role="alert">
+                      {estimateError}
+                    </span>
+                  )}
+                </fieldset>
+              </div>
+            </ContentSection>
+            <ContentSection
+              collapsible
+              defaultCollapsed
+              title="Marcadores"
+              className="form-field full-field task-form-section"
             >
-              {isSaving ? COMMON_TEXT.saving : COMMON_TEXT.saveChanges}
-            </Button>
-          </footer>
-        </form>
+              <div className="task-marker-fields">
+                <label className="form-field priority-field">
+                  <span>
+                    Prioridade <small>Opcional</small>
+                  </span>
+                  <PriorityPicker priority={priority} onChange={setPriority} />
+                </label>
+                <div className="form-field tag-select-field">
+                  <span>
+                    Tags <small>Opcional</small>
+                  </span>
+                  {tags.length ? (
+                    <TagMultiSelect
+                      tags={tags}
+                      value={selectedTagIds}
+                      onChange={setSelectedTagIds}
+                    />
+                  ) : (
+                    <a
+                      className="subtle-link tag-empty-action"
+                      href="#preferencias"
+                      onClick={(event) => {
+                        event.preventDefault()
+                        onOpenAppearance()
+                      }}
+                    >
+                      Cadastre uma tag aqui
+                    </a>
+                  )}
+                </div>
+              </div>
+            </ContentSection>
+            <ContentSection
+              title="Subtarefas"
+              className="form-field full-field task-form-section subtasks-section"
+              collapsible
+              defaultCollapsed
+            >
+              <p className="subtasks-progress-label">
+                {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
+                {task.subtaskProgress.total > 0 && (
+                  <strong>
+                    {Math.round(
+                      (task.subtaskProgress.completed / task.subtaskProgress.total) * 100
+                    )}
+                    %
+                  </strong>
+                )}
+              </p>
+              <div
+                className="subtask-progress mb-2"
+                role="progressbar"
+                aria-label="Progresso das subtarefas"
+                aria-valuenow={task.subtaskProgress.completed}
+                aria-valuemin={0}
+                aria-valuemax={task.subtaskProgress.total}
+              >
+                <span
+                  style={{
+                    width: `${task.subtaskProgress.total ? (task.subtaskProgress.completed / task.subtaskProgress.total) * 100 : 0}%`
+                  }}
+                />
+              </div>
+              {task.subtasks.map((subtask) => {
+                const completed = subtask.completedAt !== null
+                return (
+                  <div className={`subtask-row${completed ? ' completed' : ''}`} key={subtask.id}>
+                    <button
+                      className="subtask-check"
+                      type="button"
+                      role="checkbox"
+                      aria-checked={completed}
+                      aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
+                      disabled={subtaskBusy}
+                      onClick={() =>
+                        void mutateSubtask(() =>
+                          completed
+                            ? apiData.tasks.reopen(subtask.id)
+                            : apiData.tasks.complete(subtask.id)
+                        )
+                      }
+                    >
+                      {completed && <Check size={12} />}
+                    </button>
+                    <Input
+                      aria-label="Nome da subtarefa"
+                      defaultValue={subtask.title}
+                      maxLength={MAX_TASK_TITLE_LENGTH}
+                      onBlur={(event) => {
+                        const title = event.target.value.trim()
+                        if (title && title !== subtask.title)
+                          void mutateSubtask(() => apiData.tasks.update(subtask.id, { title }))
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          event.currentTarget.blur()
+                        }
+                      }}
+                    />
+                    <button
+                      className="task-icon-action delete-action"
+                      type="button"
+                      data-sound="delete"
+                      aria-label={`Excluir ${subtask.title}`}
+                      disabled={subtaskBusy}
+                      onClick={() => void mutateSubtask(() => apiData.tasks.delete(subtask.id))}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )
+              })}
+              <div className="subtask-create-form">
+                <Plus size={14} aria-hidden="true" />
+                <Input
+                  aria-label="Título da nova subtarefa"
+                  placeholder="Adicionar subtarefa..."
+                  maxLength={MAX_TASK_TITLE_LENGTH}
+                  value={newSubtaskTitle}
+                  onChange={(event) => setNewSubtaskTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void addSubtask()
+                    }
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  type="button"
+                  data-sound="dedicated"
+                  disabled={!newSubtaskTitle.trim() || subtaskBusy}
+                  onClick={() => void addSubtask()}
+                >
+                  Adicionar
+                </Button>
+              </div>
+              {subtaskError && (
+                <span className="field-error" role="alert">
+                  {subtaskError}
+                </span>
+              )}
+              <div className="mt-4">
+                <Checkbox
+                  checked={completeWhenSubtasksComplete}
+                  onChange={setCompleteWhenSubtasksComplete}
+                >
+                  Concluir tarefa ao finalizar subtarefas
+                </Checkbox>
+              </div>
+            </ContentSection>
+            <TaskTimeSection {...timeSectionProps} state={timeSessions} editing={true} />
+            {error && (
+              <p className="task-error dialog-error" role="alert">
+                {error}
+              </p>
+            )}
+            <footer className="task-dialog-footer">
+              <Button
+                data-sound="back"
+                variant="secondary"
+                className="dialog-cancel"
+                type="button"
+                onClick={() => setIsEditing(false)}
+              >
+                Cancelar edição
+              </Button>
+              <Button
+                variant="primary"
+                className="dialog-save"
+                type="submit"
+                data-sound="confirm"
+                disabled={isSaving}
+              >
+                {isSaving ? COMMON_TEXT.saving : COMMON_TEXT.saveChanges}
+              </Button>
+            </footer>
+          </form>
         )}
         {!isEditing && (
           <div className="task-detail-view">
-            <ContentSection title="Informações gerais" className="task-detail-section task-detail-overview">
+            <ContentSection
+              title="Informações gerais"
+              className="task-detail-section task-detail-overview"
+            >
               <div className="task-detail-hero-top">
-                <span className="task-detail-status" style={{ '--status-color': taskStatus?.color ?? 'var(--status-neutral)' } as React.CSSProperties}>{task.status}</span>
-                {task.priority && <span className={`task-priority priority-${task.priority.toLowerCase()}`}><Flag size={12} fill="currentColor" />{priorityLabel(task.priority)}</span>}
+                <span
+                  className="task-detail-status"
+                  style={
+                    {
+                      '--status-color': taskStatus?.color ?? 'var(--status-neutral)'
+                    } as React.CSSProperties
+                  }
+                >
+                  {task.status}
+                </span>
+                {task.priority && (
+                  <span className={`task-priority priority-${task.priority.toLowerCase()}`}>
+                    <Flag size={12} fill="currentColor" />
+                    {priorityLabel(task.priority)}
+                  </span>
+                )}
               </div>
               <h3 className="task-detail-title">{task.title}</h3>
-              {task.description.trim() ? <div className="task-detail-description"><MarkdownPreview value={normalizeTaskDescription(task.description)} /></div> : <p className="task-detail-empty">Sem descrição.</p>}
-              {task.tags.length > 0 && <div className="task-table-tags" aria-label="Tags">{task.tags.map((tag) => <span className="task-tag-chip" key={tag.id} style={{ '--tag-color': tag.color } as React.CSSProperties}>{tag.name}</span>)}</div>}
+              {task.description.trim() ? (
+                <div className="task-detail-description">
+                  <MarkdownPreview value={normalizeTaskDescription(task.description)} />
+                </div>
+              ) : (
+                <p className="task-detail-empty">Sem descrição.</p>
+              )}
+              {task.tags.length > 0 && (
+                <div className="task-table-tags" aria-label="Tags">
+                  {task.tags.map((tag) => (
+                    <span
+                      className="task-tag-chip"
+                      key={tag.id}
+                      style={{ '--tag-color': tag.color } as React.CSSProperties}
+                    >
+                      {tag.name}
+                    </span>
+                  ))}
+                </div>
+              )}
             </ContentSection>
             <ContentSection title="Planejamento" className="task-detail-section">
               <dl className="task-detail-grid">
-                <div><dt>Status</dt><dd>{task.status}</dd></div>
-                <div><dt>Prioridade</dt><dd>{task.priority ? priorityLabel(task.priority) : 'Sem prioridade'}</dd></div>
-                <div><dt>Início</dt><dd>{task.startAt ? formatDateTime(task.startAt, humanDateOptions) : 'Não definido'}</dd></div>
+                <div>
+                  <dt>Status</dt>
+                  <dd>{task.status}</dd>
+                </div>
+                <div>
+                  <dt>Prioridade</dt>
+                  <dd>{task.priority ? priorityLabel(task.priority) : 'Sem prioridade'}</dd>
+                </div>
+                <div>
+                  <dt>Início</dt>
+                  <dd>
+                    {task.startAt ? formatDateTime(task.startAt, humanDateOptions) : 'Não definido'}
+                  </dd>
+                </div>
                 <div>
                   <dt>Prazo</dt>
                   <dd>
@@ -552,48 +640,121 @@ export function TaskDetailsDialog({
                         {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
                         {dueToday && <Flag size={12} aria-hidden="true" />}
                         {isOverdue ? 'Vencida' : 'Prazo'}:{' '}
-                        <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
+                        <time dateTime={task.dueAt}>
+                          {formatDateTime(task.dueAt, humanDateOptions)}
+                        </time>
                       </span>
-                    ) : 'Não definido'}
+                    ) : (
+                      'Não definido'
+                    )}
                   </dd>
                 </div>
-                <div><dt>Estimativa</dt><dd>{task.estimatedSeconds === null ? 'Não definida' : formatEstimate(task.estimatedSeconds)}</dd></div>
-                <div><dt>Tempo registrado</dt><dd>{formatEstimate(trackedSeconds + (trackerActive && trackerStartedAt ? Math.max(0, Math.floor((currentTime - new Date(trackerStartedAt).getTime()) / 1000)) : 0))}</dd></div>
-                <div><dt>Criada em</dt><dd>{formatDateTime(task.createdAt, humanDateOptions)}</dd></div>
-                <div><dt>Atualizada em</dt><dd>{formatDateTime(task.updatedAt, humanDateOptions)}</dd></div>
-                {task.completedAt && <div><dt>Concluída em</dt><dd>{formatDateTime(task.completedAt, humanDateOptions)}</dd></div>}
+                <div>
+                  <dt>Estimativa</dt>
+                  <dd>
+                    {task.estimatedSeconds === null
+                      ? 'Não definida'
+                      : formatEstimate(task.estimatedSeconds)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tempo registrado</dt>
+                  <dd>
+                    {formatEstimate(
+                      trackedSeconds +
+                        (trackerActive && trackerStartedAt
+                          ? Math.max(
+                              0,
+                              Math.floor(
+                                (currentTime - new Date(trackerStartedAt).getTime()) / 1000
+                              )
+                            )
+                          : 0)
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Criada em</dt>
+                  <dd>{formatDateTime(task.createdAt, humanDateOptions)}</dd>
+                </div>
+                <div>
+                  <dt>Atualizada em</dt>
+                  <dd>{formatDateTime(task.updatedAt, humanDateOptions)}</dd>
+                </div>
+                {task.completedAt && (
+                  <div>
+                    <dt>Concluída em</dt>
+                    <dd>{formatDateTime(task.completedAt, humanDateOptions)}</dd>
+                  </div>
+                )}
               </dl>
             </ContentSection>
             <ContentSection title="Subtarefas" className="task-detail-section">
-              <div className="task-detail-section-heading"><span>{task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas</span></div>
-              {task.subtasks.length ? <ul className="task-detail-subtasks">{task.subtasks.map((subtask) => {
-                const completed = Boolean(subtask.completedAt) || Boolean(statuses.find((status) => status.name === subtask.status)?.isCompleted)
-                return <li key={subtask.id} className={completed ? 'completed' : ''}>
-                  <button
-                    className="task-detail-subtask-check"
-                    type="button"
-                    role="checkbox"
-                    aria-checked={completed}
-                    aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
-                    title={`${completed ? 'Reabrir' : 'Concluir'} subtarefa`}
-                    aria-pressed={completed}
-                    disabled={subtaskBusy}
-                    onClick={() => void mutateSubtask(() => completed
-                      ? apiData.tasks.reopen(subtask.id)
-                      : apiData.tasks.complete(subtask.id))}
-                  >
-                    {completed ? <Check size={14} /> : null}
-                  </button>
-                  <span>{subtask.title}</span>
-                  <small>{subtask.status}</small>
-                </li>
-              })}</ul> : <p className="task-detail-empty">Nenhuma subtarefa.</p>}
-              {subtaskError && <p className="setting-feedback error" role="alert">{subtaskError}</p>}
-              <p className="task-detail-note">{task.completeWhenSubtasksComplete ? 'Concluir todas as subtarefas também conclui esta tarefa.' : 'A tarefa não é concluída automaticamente com as subtarefas.'}</p>
+              <div className="task-detail-section-heading">
+                <span>
+                  {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
+                </span>
+              </div>
+              {task.subtasks.length ? (
+                <ul className="task-detail-subtasks">
+                  {task.subtasks.map((subtask) => {
+                    const completed =
+                      Boolean(subtask.completedAt) ||
+                      Boolean(
+                        statuses.find((status) => status.name === subtask.status)?.isCompleted
+                      )
+                    return (
+                      <li key={subtask.id} className={completed ? 'completed' : ''}>
+                        <button
+                          className="task-detail-subtask-check"
+                          type="button"
+                          role="checkbox"
+                          aria-checked={completed}
+                          aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
+                          title={`${completed ? 'Reabrir' : 'Concluir'} subtarefa`}
+                          aria-pressed={completed}
+                          disabled={subtaskBusy}
+                          onClick={() =>
+                            void mutateSubtask(() =>
+                              completed
+                                ? apiData.tasks.reopen(subtask.id)
+                                : apiData.tasks.complete(subtask.id)
+                            )
+                          }
+                        >
+                          {completed ? <Check size={14} /> : null}
+                        </button>
+                        <span>{subtask.title}</span>
+                        <small>{subtask.status}</small>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="task-detail-empty">Nenhuma subtarefa.</p>
+              )}
+              {subtaskError && (
+                <p className="setting-feedback error" role="alert">
+                  {subtaskError}
+                </p>
+              )}
+              <p className="task-detail-note">
+                {task.completeWhenSubtasksComplete
+                  ? 'Concluir todas as subtarefas também conclui esta tarefa.'
+                  : 'A tarefa não é concluída automaticamente com as subtarefas.'}
+              </p>
             </ContentSection>
-<TaskTimeSection {...timeSectionProps} state={timeSessions} editing={false} />
-            {error && <p className="task-error dialog-error" role="alert">{error}</p>}
-            <footer className="task-dialog-footer"><Button data-sound="back" variant="secondary" type="button" onClick={onClose}>Fechar</Button></footer>
+            <TaskTimeSection {...timeSectionProps} state={timeSessions} editing={false} />
+            {error && (
+              <p className="task-error dialog-error" role="alert">
+                {error}
+              </p>
+            )}
+            <footer className="task-dialog-footer">
+              <Button data-sound="back" variant="secondary" type="button" onClick={onClose}>
+                Fechar
+              </Button>
+            </footer>
           </div>
         )}
       </section>
@@ -610,7 +771,12 @@ export function TaskDetailsDialog({
                 Modelo “{templateName}” salvo.
               </p>
               <div className="task-template-footer">
-                <Button data-sound="back" variant="primary" type="button" onClick={() => setShowTemplateSave(false)}>
+                <Button
+                  data-sound="back"
+                  variant="primary"
+                  type="button"
+                  onClick={() => setShowTemplateSave(false)}
+                >
                   Fechar
                 </Button>
               </div>
@@ -640,7 +806,8 @@ export function TaskDetailsDialog({
                 </p>
               )}
               <div className="task-template-footer">
-                <Button data-sound="back"
+                <Button
+                  data-sound="back"
                   variant="secondary"
                   type="button"
                   disabled={templateSaveBusy}
@@ -658,6 +825,152 @@ export function TaskDetailsDialog({
       )}
     </div>,
     document.body
+  )
+}
+
+function MoveTaskMenu({
+  task,
+  destinations,
+  onMove
+}: {
+  task: Task
+  destinations: WorkspaceSummary[]
+  onMove: (workspaceId: string) => Promise<void>
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const first = menuRef.current?.querySelector<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)'
+    )
+    first?.focus()
+  }, [open])
+
+  function close(restoreFocus = false): void {
+    if (busy) return
+    setOpen(false)
+    setError('')
+    if (restoreFocus) anchorRef.current?.querySelector('button')?.focus()
+  }
+
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+    )
+  }
+
+  async function choose(destinationId: string): Promise<void> {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await onMove(destinationId)
+      setOpen(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível mover a tarefa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <span ref={anchorRef} className="task-move-anchor">
+        <Button
+          variant="ghost"
+          type="button"
+          iconOnly
+          aria-label="Mover para outro workspace"
+          title="Mover para outro workspace"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          disabled={busy}
+          onClick={() => {
+            if (busy) return
+            setError('')
+            setOpen((current) => !current)
+          }}
+        >
+          <FolderInput size={16} aria-hidden="true" />
+        </Button>
+      </span>
+      {open && (
+        <AdaptivePopover anchorRef={anchorRef} onDismiss={() => close(false)}>
+          <div
+            ref={menuRef}
+            className="task-move-menu"
+            role="menu"
+            aria-label="Mover para workspace"
+            tabIndex={-1}
+            onBlur={(event) => {
+              const next = event.relatedTarget
+              if (
+                next instanceof Node &&
+                (menuRef.current?.contains(next) || anchorRef.current?.contains(next))
+              )
+                return
+              if (!busy) close(false)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                close(true)
+                return
+              }
+              if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+              const items = menuItems()
+              if (!items.length) return
+              event.preventDefault()
+              const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement)
+              let nextIndex = 0
+              if (event.key === 'End') nextIndex = items.length - 1
+              else if (event.key === 'ArrowDown')
+                nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length
+              else if (event.key === 'ArrowUp')
+                nextIndex =
+                  currentIndex < 0
+                    ? items.length - 1
+                    : (currentIndex - 1 + items.length) % items.length
+              items[nextIndex].focus()
+            }}
+          >
+            <p className="task-move-menu-title">Mover para workspace</p>
+            {task.subtaskProgress.total > 0 && (
+              <p className="task-move-menu-note">As subtarefas serão movidas junto.</p>
+            )}
+            {destinations.map((workspace) => (
+              <button
+                key={workspace.id}
+                type="button"
+                role="menuitem"
+                className="workspace-tab-menu-item"
+                disabled={busy}
+                onClick={() => void choose(workspace.id)}
+              >
+                <WorkspaceIconGlyph icon={workspace.icon} size={14} />
+                <span>{workspace.name}</span>
+              </button>
+            ))}
+            {busy && (
+              <p className="task-move-menu-note" role="status">
+                Movendo…
+              </p>
+            )}
+            {error && (
+              <p className="task-move-menu-error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        </AdaptivePopover>
+      )}
+    </>
   )
 }
 

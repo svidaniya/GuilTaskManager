@@ -111,6 +111,18 @@ export function update(id: string, data: Partial<TaskInput>): Promise<Task> {
     return findById(id)
   })
 }
+export function move(id: string, workspaceId: string): Promise<void> {
+  return atomic(async () => {
+    const current = await findById(id)
+    requireRecord(await workspaces.findById(workspaceId))
+    rule(current.workspaceId !== workspaceId, 'A tarefa já está neste workspace.')
+    rule(current.parentTaskId === null, 'Uma subtarefa não pode ser movida para outro workspace.')
+    const siblings = await model.findAll({ workspaceId, parentTaskId: null })
+    const position = Math.max(-1, ...siblings.map((task) => task.position)) + 1
+    await model.moveTree(id, workspaceId, position)
+  })
+}
+
 export function markAsDone(id: string): Promise<Task> {
   return atomic(async () => {
     const current = await findById(id)

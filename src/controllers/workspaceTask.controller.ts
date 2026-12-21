@@ -20,6 +20,7 @@ const fields = {
   completeWhenSubtasksComplete: v.boolean,
   tagIds
 }
+const moveFields = { workspaceId: v.workspaceId }
 function workspaceId(request: Request): string {
   return v.param(request, 'workspaceId', v.workspaceId)
 }
@@ -39,6 +40,10 @@ export async function create(request: Request, response: Response): Promise<void
 }
 export async function update(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.update(v.param(request), v.body(request.body, fields)) })
+}
+export async function move(request: Request, response: Response): Promise<void> {
+  const data = v.body<{ workspaceId: string }>(request.body, moveFields, ['workspaceId'])
+  response.json({ data: await service.move(v.param(request), data.workspaceId) })
 }
 export async function done(request: Request, response: Response): Promise<void> {
   const id = v.param(request)

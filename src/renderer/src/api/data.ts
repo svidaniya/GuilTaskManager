@@ -157,6 +157,8 @@ export const data = {
         send('PUT', { ...fields, ...(status === undefined ? {} : { statusName: status }) })
       )
     },
+    move: (id: string, workspaceId: string): Promise<Task> =>
+      value(`/workspace/tasks/${key(id)}/workspace`, send('PATCH', { workspaceId })),
     setStatus: (id: string, statusName: string): Promise<Task> =>
       value(`/workspace/tasks/${key(id)}`, send('PUT', { statusName })),
     complete: (id: string): Promise<Task> =>

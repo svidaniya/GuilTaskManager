@@ -33,6 +33,7 @@ type WorkspaceDataListener = (change: WorkspaceDataChange) => void
 let generation = 0
 const taskCache = new Map<string, Task[]>()
 const metrics = new Map<string, WorkspaceMetrics>()
+const versions = new Map<string, number>()
 const protectedWorkspaceIds = new Set<string>()
 const listeners = new Set<WorkspaceDataListener>()
 let shared: SharedWorkspaceData | null = null
@@ -115,6 +116,7 @@ export function resetWorkspaceDataCache(): void {
   generation += 1
   taskCache.clear()
   metrics.clear()
+  versions.clear()
   protectedWorkspaceIds.clear()
   shared = null
   inflight.clear()
@@ -140,6 +142,7 @@ export function ensureWorkspaceData(workspaceId: string): Promise<void> {
   const existing = inflight.get(workspaceId)
   if (existing) return existing
   const requestGeneration = generation
+  const requestVersion = versions.get(workspaceId) ?? 0
   const promise = Promise.all([
     apiData.tasks.list(workspaceId),
     shared ? Promise.resolve(shared.statuses) : apiData.statuses.list(),
@@ -148,6 +151,7 @@ export function ensureWorkspaceData(workspaceId: string): Promise<void> {
   ])
     .then(([tasks, statuses, tags, tracker]) => {
       if (requestGeneration !== generation) return
+      if (requestVersion !== (versions.get(workspaceId) ?? 0)) return
       shared = {
         statuses: shared?.statuses ?? statuses,
         tags: shared?.tags ?? tags,
@@ -156,7 +160,7 @@ export function ensureWorkspaceData(workspaceId: string): Promise<void> {
       storeTasks(workspaceId, tasks)
     })
     .finally(() => {
-      if (requestGeneration === generation) inflight.delete(workspaceId)
+      if (inflight.get(workspaceId) === promise) inflight.delete(workspaceId)
     })
   inflight.set(workspaceId, promise)
   return promise
@@ -173,6 +177,13 @@ export function setCachedTasks(workspaceId: string, tasks: Task[]): void {
 export function removeCachedWorkspace(workspaceId: string): void {
   taskCache.delete(workspaceId)
   metrics.delete(workspaceId)
+}
+
+export function invalidateCachedWorkspace(workspaceId: string): void {
+  versions.set(workspaceId, (versions.get(workspaceId) ?? 0) + 1)
+  taskCache.delete(workspaceId)
+  metrics.delete(workspaceId)
+  inflight.delete(workspaceId)
 }
 
 export function setCachedStatuses(statuses: TaskStatusDefinition[]): void {

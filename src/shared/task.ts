@@ -36,6 +36,7 @@ export type TaskPriority = (typeof taskPriorities)[number]
 export interface Task {
   id: string
   workspaceId: string
+  parentTaskId: string | null
   title: string
   status: TaskStatus
   position: number

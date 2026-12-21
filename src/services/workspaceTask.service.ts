@@ -58,6 +58,12 @@ export function create(workspaceId: string, data: TaskInput): Promise<Task> {
     return findById(record.parentTaskId ?? record.id)
   })
 }
+export function move(id: string, workspaceId: string): Promise<Task> {
+  return atomic(async () => {
+    await service.move(id, workspaceId)
+    return findById(id)
+  })
+}
 export function update(
   id: string,
   input: Partial<TaskInput> & { tagIds?: string[] }

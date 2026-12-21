@@ -26,6 +26,15 @@ export function remove(id: string): Promise<Task> {
   return database().task.delete({ where: { id } })
 }
 
+export async function moveTree(
+  rootId: string,
+  workspaceId: string,
+  position: number
+): Promise<void> {
+  await database().task.update({ where: { id: rootId }, data: { workspaceId, position } })
+  await database().task.updateMany({ where: { parentTaskId: rootId }, data: { workspaceId } })
+}
+
 import { ApiError } from '../shared/apiError'
 
 export function findPending(workspaceId: string): Promise<Task[]> {

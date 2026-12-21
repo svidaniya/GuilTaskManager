@@ -6,6 +6,7 @@ import { serialize } from '../controllers/serialize'
 export const routes = Router()
 routes.get('/:id', serialize(controller.findById))
 routes.put('/:id', serialize(controller.update))
+routes.patch('/:id/workspace', serialize(controller.move))
 routes.patch('/:id/done', serialize(controller.done))
 routes.patch('/:id/pending', serialize(controller.pending))
 

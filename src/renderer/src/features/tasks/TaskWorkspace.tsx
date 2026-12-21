@@ -13,7 +13,8 @@ import {
   ListTodo,
   PanelsTopLeft,
   Table2,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react'
 import type {
   SaveTaskTemplateInput,
@@ -23,6 +24,7 @@ import type {
   TimeTrackerState
 } from '../../../../shared/task'
 import { Button, Input, SelectPicker } from '../../components/ui'
+import { AppToast } from '../../components/AppToast'
 import { playUiSound } from '../../components/uiSounds'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
@@ -41,9 +43,10 @@ import {
 import { TaskTable } from './TaskTable'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { TaskTemplatesDialog } from './TaskTemplatesDialog'
-import { useContentWorkspace } from '../workspaces/workspaceContext'
+import { useContentWorkspace, useWorkspaces } from '../workspaces/workspaceContext'
 import {
   getCachedWorkspaceData,
+  invalidateCachedWorkspace,
   setCachedStatuses,
   setCachedTags,
   setCachedTasks,
@@ -81,6 +84,7 @@ export function TaskWorkspace({
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
   const { id: workspaceId } = useContentWorkspace()
+  const { workspaces, prefetchWorkspace } = useWorkspaces()
   const priorityLabel = usePriorityLabel()
   const [initialCache] = useState(() => getCachedWorkspaceData(workspaceId))
   const [tasks, setTasks] = useState<Task[]>(() => initialCache?.tasks ?? [])
@@ -131,6 +135,8 @@ export function TaskWorkspace({
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [moveNotice, setMoveNotice] = useState<{ id: number; message: string } | null>(null)
+  const moveNoticeIdRef = useRef(0)
   useEffect(() => {
     if (!notificationTaskId || isLoading) return
     if (notificationWorkspaceId && notificationWorkspaceId !== workspaceId) return
@@ -426,6 +432,22 @@ export function TaskWorkspace({
       )
       return false
     }
+  }
+
+  async function moveTask(task: Task, destinationWorkspaceId: string): Promise<void> {
+    await apiData.tasks.move(task.id, destinationWorkspaceId)
+    updateTasks((current) => current.filter((item) => item.id !== task.id))
+    invalidateCachedWorkspace(destinationWorkspaceId)
+    prefetchWorkspace(destinationWorkspaceId)
+    setCachedTracker(tracker)
+    const destination = workspaces.find((workspace) => workspace.id === destinationWorkspaceId)
+    setSelectedTask(null)
+    setError('')
+    moveNoticeIdRef.current += 1
+    setMoveNotice({
+      id: moveNoticeIdRef.current,
+      message: `Tarefa movida para “${destination?.name ?? 'outro workspace'}”.`
+    })
   }
 
   async function removeTask(task: Task): Promise<void> {
@@ -765,6 +787,7 @@ export function TaskWorkspace({
       {selectedTask && (
         <TaskDetailsDialog
           workspaceId={workspaceId}
+          workspaces={workspaces}
           task={selectedTask}
           statuses={statuses}
           trackerActive={tracker.active?.taskId === selectedTask.id}
@@ -808,6 +831,7 @@ export function TaskWorkspace({
           onSaveAsTemplate={async (input: SaveTaskTemplateInput) => {
             await apiData.templates.save(input)
           }}
+          onMove={(destinationWorkspaceId) => moveTask(selectedTask, destinationWorkspaceId)}
         />
       )}
       {showTemplates && (
@@ -849,6 +873,25 @@ export function TaskWorkspace({
     <>
       {renderHeader?.({ tasks, statuses, currentTime, isLoading })}
       {workspace}
+      {moveNotice && (
+        <AppToast
+          key={moveNotice.id}
+          className="sync-copy-toast"
+          onClose={() => setMoveNotice(null)}
+        >
+          <Check size={17} aria-hidden="true" />
+          <span>{moveNotice.message}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            iconOnly
+            aria-label="Fechar aviso"
+            onClick={() => setMoveNotice(null)}
+          >
+            <X size={15} />
+          </Button>
+        </AppToast>
+      )}
     </>
   )
 }

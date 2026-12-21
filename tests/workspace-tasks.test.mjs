@@ -253,6 +253,77 @@ test('tasks, templates and reminders are scoped by workspace', async () => {
     assert.equal(generated[0].workspaceId, routineWorkspace.id)
     assert.equal(generated[0].subtasks[0].workspaceId, routineWorkspace.id)
     assert.deepEqual(await request('/workspaces/general/tasks'), [])
+
+    // Moving a task keeps a running tracker attached and appends it to the destination.
+    await request(`/tracker/${workTwo.id}/start`, 'POST')
+    const movedWorkTwo = await request(`/workspace/tasks/${workTwo.id}/workspace`, 'PATCH', {
+      workspaceId: routineWorkspace.id
+    })
+    assert.equal(movedWorkTwo.workspaceId, routineWorkspace.id)
+    assert.equal(movedWorkTwo.position, 1)
+    assert.equal((await request('/tracker')).active.taskId, workTwo.id)
+    assert.equal((await request(`/tasks/${workTwo.id}`)).workspaceId, routineWorkspace.id)
+
+    // Moving a parent moves its subtasks together, including to Geral.
+    const movedGeneral = await request(`/workspace/tasks/${workOne.id}/workspace`, 'PATCH', {
+      workspaceId: 'general'
+    })
+    assert.equal(movedGeneral.workspaceId, 'general')
+    assert.equal(movedGeneral.position, 0)
+    assert.equal(movedGeneral.subtasks.length, 1)
+    assert.equal(movedGeneral.subtasks[0].id, workChild.id)
+    assert.equal(movedGeneral.subtasks[0].workspaceId, 'general')
+    assert.equal(movedGeneral.subtasks[0].parentTaskId, workOne.id)
+    assert.deepEqual(
+      (await request('/workspaces/general/tasks')).map((task) => task.id),
+      [workOne.id]
+    )
+    assert.deepEqual(
+      (await request(`/workspaces/${routineWorkspace.id}/tasks`)).map((task) => task.title),
+      ['Routine generated', 'Work two']
+    )
+    assert.deepEqual(
+      (await request(`/workspaces/${work.id}/tasks`)).map((task) => task.title),
+      ['From template']
+    )
+
+    const subtaskMove = await request(
+      `/workspace/tasks/${workChild.id}/workspace`,
+      'PATCH',
+      { workspaceId: work.id },
+      400
+    )
+    assert.match(subtaskMove.message, /subtarefa/)
+    const sameWorkspace = await request(
+      `/workspace/tasks/${workTwo.id}/workspace`,
+      'PATCH',
+      { workspaceId: routineWorkspace.id },
+      400
+    )
+    assert.match(sameWorkspace.message, /já está neste workspace/)
+    await request(
+      `/workspace/tasks/${workTwo.id}/workspace`,
+      'PATCH',
+      { workspaceId: randomUUID() },
+      404
+    )
+    await request(
+      `/workspace/tasks/${workTwo.id}/workspace`,
+      'PATCH',
+      { workspaceId: 'missing' },
+      400
+    )
+    await request(
+      `/workspace/tasks/${workTwo.id}`,
+      'PUT',
+      { title: 'Still blocked', workspaceId: work.id },
+      400
+    )
+
+    const movedSummaries = (await request('/workspaces')).workspaces
+    assert.equal(movedSummaries.find((item) => item.id === work.id).taskCount, 2)
+    assert.equal(movedSummaries.find((item) => item.id === routineWorkspace.id).taskCount, 3)
+    assert.equal(movedSummaries.find((item) => item.id === 'general').taskCount, 2)
   } finally {
     await api.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
