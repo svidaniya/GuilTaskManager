@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { POMODORO_STORAGE_KEY, validatePomodoroState } from '../../../../shared/pomodoro'
+import {
+  POMODORO_WORKSPACES_STORAGE_KEY,
+  getRunningPomodoroWorkspaceId,
+  validatePomodoroStore
+} from '../../../../shared/pomodoro'
 import { GENERAL_WORKSPACE_ID } from '../../../../shared/workspace'
 import type {
   WorkspaceDeleteResult,
@@ -31,9 +35,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [persistenceError, setPersistenceError] = useState<string | null>(null)
-  const [pomodoroRunning, setPomodoroRunningState] = useState(false)
-  const pomodoroRunningRef = useRef(false)
-  const pomodoroResetRef = useRef<(() => Promise<void>) | null>(null)
+  const [runningPomodoroWorkspaceId, setRunningPomodoroWorkspaceIdState] = useState<string | null>(
+    null
+  )
+  const runningPomodoroWorkspaceRef = useRef<string | null>(null)
   const activeIdRef = useRef('')
   const contentIdRef = useRef('')
   const loadVersionRef = useRef(0)
@@ -137,19 +142,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
         setProtectedWorkspaceIds([result.activeWorkspaceId])
         const [, storedPomodoro] = await Promise.all([
           ensureWorkspaceData(result.activeWorkspaceId),
-          apiData.storage.get(POMODORO_STORAGE_KEY).catch(() => null)
+          apiData.storage.get(POMODORO_WORKSPACES_STORAGE_KEY).catch(() => null)
         ])
         if (!mountedRef.current || version !== loadVersionRef.current) return
-        let runningPomodoro = false
+        let runningWorkspaceId: string | null = null
         if (storedPomodoro !== null) {
           try {
-            runningPomodoro = validatePomodoroState(storedPomodoro).endsAt !== null
+            runningWorkspaceId = getRunningPomodoroWorkspaceId(
+              validatePomodoroStore(storedPomodoro)
+            )
           } catch {
-            runningPomodoro = false
+            runningWorkspaceId = null
           }
         }
-        pomodoroRunningRef.current = runningPomodoro
-        setPomodoroRunningState(runningPomodoro)
+        runningPomodoroWorkspaceRef.current = runningWorkspaceId
+        setRunningPomodoroWorkspaceIdState(runningWorkspaceId)
         setWorkspaces(result.workspaces)
         activeIdRef.current = result.activeWorkspaceId
         contentIdRef.current = result.activeWorkspaceId
@@ -278,29 +285,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
     [applyContent, clearSwitchTimers, persistActive]
   )
 
-  const setPomodoroRunning = useCallback((running: boolean): void => {
-    pomodoroRunningRef.current = running
-    setPomodoroRunningState(running)
-  }, [])
-
-  const registerPomodoroReset = useCallback((handler: () => Promise<void>): (() => void) => {
-    pomodoroResetRef.current = handler
-    return () => {
-      if (pomodoroResetRef.current === handler) pomodoroResetRef.current = null
-    }
-  }, [])
-
-  const resetPomodoroForWorkspaceSwitch = useCallback(async (): Promise<void> => {
-    const handler = pomodoroResetRef.current
-    if (!handler) throw new Error('O Pomodoro ainda não está pronto para ser resetado.')
-    await handler()
+  const setRunningPomodoroWorkspaceId = useCallback((workspaceId: string | null): void => {
+    runningPomodoroWorkspaceRef.current = workspaceId
+    setRunningPomodoroWorkspaceIdState(workspaceId)
   }, [])
 
   const selectWorkspace = useCallback(
     (id: string): boolean => {
       if (!workspaces.some((workspace) => workspace.id === id) || activeIdRef.current === id)
         return activeIdRef.current === id
-      if (pomodoroRunningRef.current) return false
       activeIdRef.current = id
       setActiveWorkspaceId(id)
       setPersistenceError(null)
@@ -318,8 +311,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
 
   const createWorkspace = useCallback(
     async (input: WorkspaceInput): Promise<WorkspaceSummary> => {
-      if (pomodoroRunningRef.current)
-        throw new Error('Pause o Pomodoro antes de criar e trocar para outro workspace.')
       const created = await apiData.workspaces.create(input)
       activeIdRef.current = created.id
       setProtectedWorkspaceIds([created.id])
@@ -353,8 +344,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
 
   const deleteWorkspace = useCallback(
     async (id: string): Promise<WorkspaceDeleteResult> => {
-      if (pomodoroRunningRef.current && activeIdRef.current === id)
-        throw new Error('Pause o Pomodoro antes de excluir o workspace ativo.')
+      if (runningPomodoroWorkspaceRef.current === id)
+        throw new Error(
+          'Pause ou conclua o Pomodoro em execução neste workspace antes de excluí-lo.'
+        )
       if (persistTargetRef.current === id) persistTargetRef.current = null
       if (persistRunRef.current) await persistRunRef.current
       try {
@@ -399,10 +392,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
       loading,
       error,
       persistenceError,
-      pomodoroRunning,
-      setPomodoroRunning,
-      registerPomodoroReset,
-      resetPomodoroForWorkspaceSwitch,
+      runningPomodoroWorkspaceId,
+      setRunningPomodoroWorkspaceId,
       selectWorkspace,
       prefetchWorkspace,
       refresh,
@@ -420,10 +411,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
       loading,
       error,
       persistenceError,
-      pomodoroRunning,
-      setPomodoroRunning,
-      registerPomodoroReset,
-      resetPomodoroForWorkspaceSwitch,
+      runningPomodoroWorkspaceId,
+      setRunningPomodoroWorkspaceId,
       selectWorkspace,
       prefetchWorkspace,
       refresh,

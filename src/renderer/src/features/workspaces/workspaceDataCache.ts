@@ -23,12 +23,30 @@ interface WorkspaceMetrics {
   bytes: number
 }
 
+interface WorkspaceDataChange {
+  workspaceId?: string
+}
+
+type WorkspaceDataListener = (change: WorkspaceDataChange) => void
+
 let generation = 0
 const taskCache = new Map<string, Task[]>()
 const metrics = new Map<string, WorkspaceMetrics>()
 const protectedWorkspaceIds = new Set<string>()
+const listeners = new Set<WorkspaceDataListener>()
 let shared: SharedWorkspaceData | null = null
 const inflight = new Map<string, Promise<void>>()
+
+export function subscribeWorkspaceData(listener: WorkspaceDataListener): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function notifyWorkspaceData(change: WorkspaceDataChange): void {
+  for (const listener of listeners) listener(change)
+}
 
 function measureTasks(tasks: readonly Task[]): WorkspaceMetrics {
   let count = 0
@@ -81,6 +99,7 @@ function storeTasks(workspaceId: string, tasks: Task[]): void {
   taskCache.set(workspaceId, tasks)
   metrics.set(workspaceId, measureTasks(tasks))
   enforceCacheLimits()
+  notifyWorkspaceData({ workspaceId })
 }
 
 export function setProtectedWorkspaceIds(workspaceIds: Iterable<string>): void {
@@ -165,4 +184,5 @@ export function setCachedTags(tags: Tag[]): void {
 
 export function setCachedTracker(tracker: TimeTrackerState): void {
   if (shared) shared = { ...shared, tracker }
+  notifyWorkspaceData({})
 }

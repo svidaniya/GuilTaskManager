@@ -14,6 +14,27 @@ export interface PomodoroState {
 }
 
 export const POMODORO_STORAGE_KEY = 'pomodoro.state'
+export const POMODORO_WORKSPACES_STORAGE_KEY = 'pomodoro.workspaces'
+
+export interface PomodoroSettings {
+  durations: PomodoroDurations
+  longBreakAfterCycles: number
+}
+
+export interface PomodoroWorkspaceSession {
+  phase: PomodoroPhase
+  completedCyclesByTask: Record<string, number>
+  pendingCycle: { taskId: string | null } | null
+  remainingSeconds: number
+  endsAt: number | null
+  taskId: string | null
+}
+
+export interface PomodoroStore {
+  version: 1
+  settings: PomodoroSettings
+  workspaces: Record<string, PomodoroWorkspaceSession>
+}
 
 export const DEFAULT_POMODORO_DURATIONS: PomodoroDurations = {
   focus: 25,
@@ -206,4 +227,149 @@ export function completePomodoroPhase(state: PomodoroState): PomodoroState {
 export function skipPomodoroBreak(state: PomodoroState): PomodoroState {
   if (state.phase === 'focus') throw new Error('Não há uma pausa disponível para pular.')
   return completePomodoroPhase(state)
+}
+
+function parsePomodoroSettings(value: unknown): PomodoroSettings {
+  if (!isRecord(value)) throw new Error('Configurações do Pomodoro inválidas.')
+  const probe = validatePomodoroState({
+    ...DEFAULT_POMODORO_STATE,
+    remainingSeconds: 1,
+    durations: value.durations,
+    longBreakAfterCycles: value.longBreakAfterCycles
+  })
+  return {
+    durations: probe.durations,
+    longBreakAfterCycles: probe.longBreakAfterCycles
+  }
+}
+
+function sessionFromState(state: PomodoroState): PomodoroWorkspaceSession {
+  return {
+    phase: state.phase,
+    completedCyclesByTask: { ...state.completedCyclesByTask },
+    pendingCycle: state.pendingCycle ? { taskId: state.pendingCycle.taskId } : null,
+    remainingSeconds: state.remainingSeconds,
+    endsAt: state.endsAt,
+    taskId: state.taskId
+  }
+}
+
+export function createDefaultPomodoroStore(): PomodoroStore {
+  return {
+    version: 1,
+    settings: {
+      durations: { ...DEFAULT_POMODORO_DURATIONS },
+      longBreakAfterCycles: DEFAULT_LONG_BREAK_AFTER_CYCLES
+    },
+    workspaces: {}
+  }
+}
+
+export function validatePomodoroStore(value: unknown): PomodoroStore {
+  if (!isRecord(value) || value.version !== 1)
+    throw new Error('Dados de Pomodoro por workspace inválidos.')
+  const settings = parsePomodoroSettings(value.settings)
+  if (!isRecord(value.workspaces)) throw new Error('Workspaces do Pomodoro inválidos.')
+  const workspaces: Record<string, PomodoroWorkspaceSession> = {}
+  let runningCount = 0
+  for (const [workspaceId, rawSession] of Object.entries(value.workspaces)) {
+    if (!workspaceId.trim() || !isRecord(rawSession))
+      throw new Error('Sessão de Pomodoro por workspace inválida.')
+    const state = validatePomodoroState({
+      ...rawSession,
+      durations: settings.durations,
+      longBreakAfterCycles: settings.longBreakAfterCycles
+    })
+    if (state.endsAt !== null) runningCount += 1
+    workspaces[workspaceId] = sessionFromState(state)
+  }
+  if (runningCount > 1) throw new Error('Não pode haver mais de um Pomodoro em execução.')
+  return { version: 1, settings, workspaces }
+}
+
+export function createPomodoroStoreFromState(
+  workspaceId: string,
+  state: PomodoroState
+): PomodoroStore {
+  if (!workspaceId.trim()) throw new Error('Workspace do Pomodoro inválido.')
+  return {
+    version: 1,
+    settings: {
+      durations: { ...state.durations },
+      longBreakAfterCycles: state.longBreakAfterCycles
+    },
+    workspaces: { [workspaceId]: sessionFromState(state) }
+  }
+}
+
+export function getPomodoroStoreState(store: PomodoroStore, workspaceId: string): PomodoroState {
+  const session = store.workspaces[workspaceId]
+  const durations = { ...store.settings.durations }
+  if (!session) {
+    return {
+      ...DEFAULT_POMODORO_STATE,
+      remainingSeconds: getPomodoroDurationSeconds('focus', durations),
+      completedCyclesByTask: {},
+      pendingCycle: null,
+      durations,
+      longBreakAfterCycles: store.settings.longBreakAfterCycles
+    }
+  }
+  return {
+    ...session,
+    completedCyclesByTask: { ...session.completedCyclesByTask },
+    pendingCycle: session.pendingCycle ? { taskId: session.pendingCycle.taskId } : null,
+    durations,
+    longBreakAfterCycles: store.settings.longBreakAfterCycles
+  }
+}
+
+export function setPomodoroStoreState(
+  store: PomodoroStore,
+  workspaceId: string,
+  state: PomodoroState
+): PomodoroStore {
+  if (!workspaceId.trim()) throw new Error('Workspace do Pomodoro inválido.')
+  if (state.endsAt !== null) {
+    const anotherRunning = Object.entries(store.workspaces).some(
+      ([id, session]) => id !== workspaceId && session.endsAt !== null
+    )
+    if (anotherRunning) throw new Error('Já existe um Pomodoro em execução em outro workspace.')
+  }
+  const durations = { ...state.durations }
+  const workspaces: Record<string, PomodoroWorkspaceSession> = {}
+  for (const [id, session] of Object.entries(store.workspaces)) {
+    if (id === workspaceId) continue
+    const fullDuration = getPomodoroDurationSeconds(session.phase, durations)
+    workspaces[id] =
+      session.remainingSeconds > fullDuration
+        ? { ...session, remainingSeconds: fullDuration }
+        : session
+  }
+  workspaces[workspaceId] = sessionFromState(state)
+  return {
+    version: 1,
+    settings: {
+      durations,
+      longBreakAfterCycles: state.longBreakAfterCycles
+    },
+    workspaces
+  }
+}
+
+export function getRunningPomodoroWorkspaceId(store: PomodoroStore): string | null {
+  for (const [workspaceId, session] of Object.entries(store.workspaces)) {
+    if (session.endsAt !== null) return workspaceId
+  }
+  return null
+}
+
+export function removePomodoroWorkspaceState(
+  store: PomodoroStore,
+  workspaceId: string
+): PomodoroStore {
+  if (!(workspaceId in store.workspaces)) return store
+  const workspaces = { ...store.workspaces }
+  delete workspaces[workspaceId]
+  return { ...store, workspaces }
 }

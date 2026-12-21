@@ -14,36 +14,6 @@ interface Notice {
   message: string
 }
 
-type PendingPomodoroAction =
-  | { kind: 'switch'; workspaceId: string; workspaceName: string }
-  | { kind: 'create' }
-  | { kind: 'delete'; workspaceId: string; workspaceName: string }
-
-function pomodoroActionCopy(action: PendingPomodoroAction): {
-  title: string
-  message: string
-  confirmLabel: string
-} {
-  if (action.kind === 'switch')
-    return {
-      title: 'Trocar de workspace?',
-      message: `O Pomodoro atual está em execução. Se você trocar para “${action.workspaceName}”, ele será resetado e este ciclo não será contabilizado.`,
-      confirmLabel: 'Resetar e trocar'
-    }
-  if (action.kind === 'create')
-    return {
-      title: 'Criar outro workspace?',
-      message:
-        'O Pomodoro atual está em execução. Para criar e trocar para um novo workspace, ele será resetado e este ciclo não será contabilizado.',
-      confirmLabel: 'Resetar e continuar'
-    }
-  return {
-    title: 'Excluir workspace ativo?',
-    message: `O Pomodoro atual está em execução. Para excluir “${action.workspaceName}” e ir para o Geral, ele será resetado e este ciclo não será contabilizado.`,
-    confirmLabel: 'Resetar e continuar'
-  }
-}
-
 function routineUsage(workspace: WorkspaceSummary): string {
   return workspace.routineCount === 1 ? 'uma rotina' : `${workspace.routineCount} rotinas`
 }
@@ -178,8 +148,7 @@ export function WorkspaceTabs(): React.JSX.Element {
     workspaces,
     activeWorkspaceId,
     loadingWorkspaceId,
-    pomodoroRunning,
-    resetPomodoroForWorkspaceSwitch,
+    runningPomodoroWorkspaceId,
     selectWorkspace,
     prefetchWorkspace,
     refreshWorkspaces,
@@ -193,10 +162,6 @@ export function WorkspaceTabs(): React.JSX.Element {
   const [dialog, setDialog] = useState<WorkspaceDialogTarget | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceSummary | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
-  const [pendingPomodoroAction, setPendingPomodoroAction] = useState<PendingPomodoroAction | null>(
-    null
-  )
-  const [pomodoroActionBusy, setPomodoroActionBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeCounter = useRef(0)
   const [overflowing, setOverflowing] = useState(false)
@@ -324,45 +289,18 @@ export function WorkspaceTabs(): React.JSX.Element {
       showNotice('error', lockNotice(fresh))
       return
     }
+    if (fresh.id === runningPomodoroWorkspaceId) {
+      showNotice(
+        'error',
+        'Pause ou conclua o Pomodoro em execução neste workspace antes de excluí-lo.'
+      )
+      return
+    }
     setDeleteTarget(fresh)
   }
 
   async function requestDelete(workspace: WorkspaceSummary): Promise<void> {
-    if (pomodoroRunning && workspace.id === activeWorkspaceId) {
-      setPendingPomodoroAction({
-        kind: 'delete',
-        workspaceId: workspace.id,
-        workspaceName: workspace.name
-      })
-      return
-    }
     await proceedDelete(workspace.id)
-  }
-
-  async function confirmPomodoroAction(): Promise<void> {
-    if (!pendingPomodoroAction || pomodoroActionBusy) return
-    const action = pendingPomodoroAction
-    setPomodoroActionBusy(true)
-    try {
-      await resetPomodoroForWorkspaceSwitch()
-      setPendingPomodoroAction(null)
-      if (action.kind === 'switch') {
-        if (!selectWorkspace(action.workspaceId))
-          showNotice('error', 'Não foi possível trocar de workspace.')
-      } else if (action.kind === 'create') {
-        setDialog({ mode: 'create' })
-      } else {
-        await proceedDelete(action.workspaceId)
-      }
-    } catch (cause) {
-      setPendingPomodoroAction(null)
-      showNotice(
-        'error',
-        cause instanceof Error ? cause.message : 'Não foi possível resetar o Pomodoro.'
-      )
-    } finally {
-      setPomodoroActionBusy(false)
-    }
   }
 
   async function confirmDelete(): Promise<void> {
@@ -423,12 +361,9 @@ export function WorkspaceTabs(): React.JSX.Element {
           />
           {workspaces.map((workspace, index) => {
             const selected = workspace.id === activeWorkspaceId
-            const tooltip =
-              pomodoroRunning && !selected
-                ? 'Pomodoro em execução — trocar resetará o Pomodoro atual'
-                : workspace.description
-                  ? `${workspace.name} — ${workspace.description}`
-                  : workspace.name
+            const tooltip = workspace.description
+              ? `${workspace.name} — ${workspace.description}`
+              : workspace.name
             return (
               <div
                 key={workspace.id}
@@ -453,14 +388,6 @@ export function WorkspaceTabs(): React.JSX.Element {
                   onFocus={() => prefetchWorkspace(workspace.id)}
                   onClick={() => {
                     if (selected) return
-                    if (pomodoroRunning) {
-                      setPendingPomodoroAction({
-                        kind: 'switch',
-                        workspaceId: workspace.id,
-                        workspaceName: workspace.name
-                      })
-                      return
-                    }
                     if (!selectWorkspace(workspace.id))
                       showNotice('error', 'Não foi possível trocar de workspace.')
                   }}
@@ -527,10 +454,6 @@ export function WorkspaceTabs(): React.JSX.Element {
           title="Novo workspace"
           onClick={() => {
             setMenuId(null)
-            if (pomodoroRunning) {
-              setPendingPomodoroAction({ kind: 'create' })
-              return
-            }
             setDialog({ mode: 'create' })
           }}
         >
@@ -555,25 +478,6 @@ export function WorkspaceTabs(): React.JSX.Element {
         })()}
 
       {dialog && <WorkspaceDialog target={dialog} onClose={() => setDialog(null)} />}
-
-      {pendingPomodoroAction &&
-        pomodoroRunning &&
-        (() => {
-          const copy = pomodoroActionCopy(pendingPomodoroAction)
-          return (
-            <ConfirmationDialog
-              title={copy.title}
-              message={copy.message}
-              confirmLabel={copy.confirmLabel}
-              busy={pomodoroActionBusy}
-              busyLabel="Resetando…"
-              onCancel={() => {
-                if (!pomodoroActionBusy) setPendingPomodoroAction(null)
-              }}
-              onConfirm={() => void confirmPomodoroAction()}
-            />
-          )
-        })()}
 
       {deleteTarget && (
         <ConfirmationDialog

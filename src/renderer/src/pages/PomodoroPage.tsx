@@ -1,25 +1,37 @@
 import { data as apiData } from '../api/data'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
+import { LockKeyhole, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
 import {
-  completePomodoroPhase,
   clearGeneralPomodoroCycles,
+  completePomodoroPhase,
+  createDefaultPomodoroStore,
+  createPomodoroStoreFromState,
   DEFAULT_POMODORO_STATE,
   getCompletedPomodoroCycles,
   getNextPomodoroBreakPhase,
   getPomodoroDurationSeconds,
   getPomodoroRemainingSeconds,
+  getPomodoroStoreState,
+  getRunningPomodoroWorkspaceId,
   POMODORO_STORAGE_KEY,
+  POMODORO_WORKSPACES_STORAGE_KEY,
+  removePomodoroWorkspaceState,
+  setPomodoroStoreState,
   skipPomodoroBreak,
   validatePomodoroState,
+  validatePomodoroStore,
   type PomodoroPhase,
-  type PomodoroState
+  type PomodoroState,
+  type PomodoroStore
 } from '../../../shared/pomodoro'
 import { Button, ContentSection, NumberInput, SelectPicker } from '../components/ui'
 import { notify } from '../services/notifications'
-import { useActiveWorkspace, useWorkspaces } from '../features/workspaces/workspaceContext'
-import { getCachedWorkspaceData } from '../features/workspaces/workspaceDataCache'
-import type { Task } from '../../../shared/task'
+import { useWorkspaces } from '../features/workspaces/workspaceContext'
+import {
+  getCachedWorkspaceData,
+  subscribeWorkspaceData
+} from '../features/workspaces/workspaceDataCache'
+import type { Task, TaskStatusDefinition } from '../../../shared/task'
 
 function containsTask(tasks: readonly Task[], taskId: string): boolean {
   return tasks.some((task) => task.id === taskId || containsTask(task.subtasks, taskId))
@@ -49,9 +61,14 @@ export function PomodoroPage({
   active: boolean
   onNotify: (message: string) => void
 }): React.JSX.Element | null {
-  const { id: workspaceId } = useActiveWorkspace()
-  const { setPomodoroRunning, registerPomodoroReset } = useWorkspaces()
-  const [state, setState] = useState<PomodoroState>(DEFAULT_POMODORO_STATE)
+  const {
+    activeWorkspaceId: workspaceId,
+    workspaces,
+    setRunningPomodoroWorkspaceId
+  } = useWorkspaces()
+  const [store, setStore] = useState<PomodoroStore>(() => createDefaultPomodoroStore())
+  const storeRef = useRef(store)
+  const [runningWorkspaceId, setRunningWorkspaceId] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loadingError, setLoadingError] = useState('')
   const [error, setError] = useState('')
@@ -86,40 +103,145 @@ export function PomodoroPage({
   )
   const [taskLoadError, setTaskLoadError] = useState('')
   const [taskAttempt, setTaskAttempt] = useState(0)
-  const stateRef = useRef(state)
-  const previousWorkspaceRef = useRef(workspaceId)
+  const workspaceIdRef = useRef(workspaceId)
   const finishing = useRef(false)
   const operationBusy = useRef(false)
   const workspaceTaskOptions = taskDataWorkspaceId === workspaceId ? taskOptions : []
   const workspaceTaskLabels = taskDataWorkspaceId === workspaceId ? taskLabels : {}
+  const state = getPomodoroStoreState(store, workspaceId)
+  const lockedByOther = loaded && runningWorkspaceId !== null && runningWorkspaceId !== workspaceId
+  const runningWorkspaceName =
+    runningWorkspaceId === null
+      ? null
+      : (workspaces.find((workspace) => workspace.id === runningWorkspaceId)?.name ??
+        'outro workspace')
+
+  const persistStore = useCallback(
+    async (nextStore: PomodoroStore): Promise<void> => {
+      await apiData.storage.set(POMODORO_WORKSPACES_STORAGE_KEY, nextStore)
+      storeRef.current = nextStore
+      setStore(nextStore)
+      const runningId = getRunningPomodoroWorkspaceId(nextStore)
+      setRunningWorkspaceId(runningId)
+      setRunningPomodoroWorkspaceId(runningId)
+    },
+    [setRunningPomodoroWorkspaceId]
+  )
+
+  const saveWorkspaceState = useCallback(
+    async (targetWorkspaceId: string, nextState: PomodoroState): Promise<void> => {
+      const nextStore = setPomodoroStoreState(
+        storeRef.current,
+        targetWorkspaceId,
+        clearGeneralPomodoroCycles(nextState)
+      )
+      await persistStore(nextStore)
+      setNow(Date.now())
+    },
+    [persistStore]
+  )
+
+  const applyWorkspaceTaskData = useCallback(
+    (tasks: Task[], statuses: TaskStatusDefinition[], targetWorkspaceId: string): void => {
+      const terminalStatuses = new Set(
+        statuses
+          .filter((status) => status.isCompleted || status.isCancelled)
+          .map(({ name }) => name)
+      )
+      setTaskOptions(
+        tasks
+          .filter((task) => !terminalStatuses.has(task.status))
+          .map((task) => ({ value: task.id, label: task.title }))
+      )
+      setTaskLabels(collectTaskLabels(tasks))
+      setTaskDataWorkspaceId(targetWorkspaceId)
+      setTaskLoadError('')
+      const current = getPomodoroStoreState(storeRef.current, targetWorkspaceId)
+      if (current.taskId !== null && !containsTask(tasks, current.taskId)) {
+        try {
+          const nextStore = setPomodoroStoreState(
+            storeRef.current,
+            targetWorkspaceId,
+            clearGeneralPomodoroCycles({ ...current, taskId: null })
+          )
+          void persistStore(nextStore).catch((cause: unknown) =>
+            setError(
+              cause instanceof Error
+                ? cause.message
+                : 'Não foi possível salvar a alteração do Pomodoro.'
+            )
+          )
+        } catch (cause) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Não foi possível salvar a alteração do Pomodoro.'
+          )
+        }
+      }
+    },
+    [persistStore]
+  )
+
+  useEffect(() => {
+    workspaceIdRef.current = workspaceId
+  }, [workspaceId])
 
   useEffect(() => {
     let cancelled = false
-    apiData.storage
-      .get(POMODORO_STORAGE_KEY)
-      .then((stored) => {
-        let next = clearGeneralPomodoroCycles(
-          stored === null ? DEFAULT_POMODORO_STATE : validatePomodoroState(stored)
-        )
-        const cached = getCachedWorkspaceData(workspaceId)
-        if (cached && next.taskId !== null && !containsTask(cached.tasks, next.taskId)) {
-          next = { ...next, taskId: null }
+    Promise.all([
+      apiData.storage.get(POMODORO_WORKSPACES_STORAGE_KEY),
+      apiData.storage.get(POMODORO_STORAGE_KEY)
+    ])
+      .then(([storedStore, legacyState]) => {
+        let nextStore: PomodoroStore
+        let needsPersist = false
+        let migratedFromLegacy = false
+        if (storedStore !== null) {
+          nextStore = validatePomodoroStore(storedStore)
+        } else {
+          const legacy =
+            legacyState === null
+              ? DEFAULT_POMODORO_STATE
+              : clearGeneralPomodoroCycles(validatePomodoroState(legacyState))
+          nextStore = createPomodoroStoreFromState(workspaceIdRef.current, legacy)
+          needsPersist = true
+          migratedFromLegacy = legacyState !== null
+        }
+        const cached = getCachedWorkspaceData(workspaceIdRef.current)
+        const current = getPomodoroStoreState(nextStore, workspaceIdRef.current)
+        if (cached && current.taskId !== null && !containsTask(cached.tasks, current.taskId)) {
+          nextStore = setPomodoroStoreState(
+            nextStore,
+            workspaceIdRef.current,
+            clearGeneralPomodoroCycles({ ...current, taskId: null })
+          )
+          needsPersist = true
+        }
+        if (cancelled) return
+        storeRef.current = nextStore
+        setStore(nextStore)
+        const runningId = getRunningPomodoroWorkspaceId(nextStore)
+        setRunningWorkspaceId(runningId)
+        setRunningPomodoroWorkspaceId(runningId)
+        setLoaded(true)
+        setLoadingError('')
+        setNow(Date.now())
+        if (needsPersist)
           void apiData.storage
-            .set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
-            .catch(() => undefined)
-        }
-        if (!cancelled) {
-          stateRef.current = next
-          setState(next)
-          setLoaded(true)
-          setPomodoroRunning(next.endsAt !== null)
-          setLoadingError('')
-          setNow(Date.now())
-        }
+            .set(POMODORO_WORKSPACES_STORAGE_KEY, nextStore)
+            .then(() =>
+              migratedFromLegacy ? apiData.storage.remove(POMODORO_STORAGE_KEY) : undefined
+            )
+            .catch((cause: unknown) =>
+              setError(
+                cause instanceof Error ? cause.message : 'Não foi possível salvar o Pomodoro.'
+              )
+            )
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setPomodoroRunning(false)
+          setRunningPomodoroWorkspaceId(null)
           setLoadingError(
             cause instanceof Error ? cause.message : 'Não foi possível carregar o Pomodoro.'
           )
@@ -128,7 +250,7 @@ export function PomodoroPage({
     return () => {
       cancelled = true
     }
-  }, [attempt, setPomodoroRunning])
+  }, [attempt, setRunningPomodoroWorkspaceId])
 
   useEffect(() => {
     if (!loaded) return
@@ -136,35 +258,7 @@ export function PomodoroPage({
     Promise.all([apiData.tasks.list(workspaceId), apiData.statuses.list()])
       .then(([tasks, statuses]) => {
         if (cancelled) return
-        const terminalStatuses = new Set(
-          statuses
-            .filter((status) => status.isCompleted || status.isCancelled)
-            .map(({ name }) => name)
-        )
-        const options: { value: string; label: string }[] = []
-        for (const task of tasks) {
-          if (terminalStatuses.has(task.status)) continue
-          options.push({ value: task.id, label: task.title })
-        }
-        setTaskOptions(options)
-        setTaskLabels(collectTaskLabels(tasks))
-        setTaskDataWorkspaceId(workspaceId)
-        setTaskLoadError('')
-        const current = stateRef.current
-        if (current.taskId !== null && !containsTask(tasks, current.taskId)) {
-          const normalized = { ...current, taskId: null }
-          stateRef.current = normalized
-          setState(normalized)
-          void apiData.storage
-            .set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(normalized))
-            .catch((cause: unknown) =>
-              setError(
-                cause instanceof Error
-                  ? cause.message
-                  : 'Não foi possível salvar a alteração do Pomodoro.'
-              )
-            )
-        }
+        applyWorkspaceTaskData(tasks, statuses, workspaceId)
       })
       .catch((cause: unknown) => {
         if (!cancelled)
@@ -175,33 +269,44 @@ export function PomodoroPage({
     return () => {
       cancelled = true
     }
-  }, [loaded, taskAttempt, workspaceId])
+  }, [applyWorkspaceTaskData, loaded, taskAttempt, workspaceId])
 
-  const saveState = useCallback(
-    async (next: PomodoroState): Promise<void> => {
-      await apiData.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
-      stateRef.current = next
-      setState(next)
-      setPomodoroRunning(next.endsAt !== null)
-      setError('')
-      setCompletionMessage('')
-    },
-    [setPomodoroRunning]
+  useEffect(
+    () =>
+      subscribeWorkspaceData((change) => {
+        if (change.workspaceId !== workspaceId) return
+        const cached = getCachedWorkspaceData(workspaceId)
+        if (cached) applyWorkspaceTaskData(cached.tasks, cached.statuses, workspaceId)
+      }),
+    [applyWorkspaceTaskData, workspaceId]
   )
 
   useEffect(() => {
-    if (!loaded || previousWorkspaceRef.current === workspaceId) return
-    previousWorkspaceRef.current = workspaceId
-    const current = stateRef.current
-    if (current.taskId === null) return
-    void saveState({ ...current, taskId: null }).catch((cause: unknown) => {
+    if (!loaded) return
+    const existingIds = new Set(workspaces.map((workspace) => workspace.id))
+    let nextStore = storeRef.current
+    for (const workspaceKey of Object.keys(nextStore.workspaces)) {
+      if (!existingIds.has(workspaceKey))
+        nextStore = removePomodoroWorkspaceState(nextStore, workspaceKey)
+    }
+    if (nextStore === storeRef.current) return
+    void persistStore(nextStore).catch((cause: unknown) =>
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Não foi possível remover o vínculo da tarefa com o Pomodoro.'
+          : 'Não foi possível remover os Pomodoros de workspaces excluídos.'
       )
-    })
-  }, [loaded, workspaceId, saveState])
+    )
+  }, [loaded, persistStore, workspaces])
+
+  const saveState = useCallback(
+    async (next: PomodoroState): Promise<void> => {
+      await saveWorkspaceState(workspaceId, next)
+      setError('')
+      setCompletionMessage('')
+    },
+    [saveWorkspaceState, workspaceId]
+  )
 
   const runOperation = useCallback(async (operation: () => Promise<void>): Promise<boolean> => {
     if (operationBusy.current) return false
@@ -241,37 +346,6 @@ export function PomodoroPage({
     await apiData.tracker.start(taskId)
   }, [])
 
-  const resetForWorkspaceSwitch = useCallback(async (): Promise<void> => {
-    const current = stateRef.current
-    const wasRunning = current.endsAt !== null
-    if (wasRunning && current.phase === 'focus') await pauseLinkedTracker(current.taskId)
-    try {
-      await saveState({
-        ...current,
-        phase: 'focus',
-        remainingSeconds: getPomodoroDurationSeconds('focus', current.durations),
-        endsAt: null,
-        taskId: null,
-        pendingCycle: null
-      })
-      finishing.current = false
-    } catch (cause) {
-      if (wasRunning && current.phase === 'focus') {
-        try {
-          await startLinkedTracker(current.taskId)
-        } catch {
-          // Preserve the original reset failure for the confirmation dialog.
-        }
-      }
-      throw cause
-    }
-  }, [pauseLinkedTracker, saveState, startLinkedTracker])
-
-  useEffect(() => {
-    if (!loaded) return
-    return registerPomodoroReset(resetForWorkspaceSwitch)
-  }, [loaded, registerPomodoroReset, resetForWorkspaceSwitch])
-
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {
     try {
       await notify({
@@ -286,45 +360,54 @@ export function PomodoroPage({
     }
   }, [])
 
-  const finishPhase = useCallback(async (): Promise<void> => {
-    if (finishing.current || operationBusy.current) return
-    finishing.current = true
-    const current = stateRef.current
-    const next = completePomodoroPhase(current)
-    const completed = await runOperation(async () => {
-      if (current.phase === 'focus' && current.endsAt !== null)
-        await pauseLinkedTracker(current.taskId, new Date(current.endsAt).toISOString())
-      await saveState(next)
-    })
-    if (completed) {
-      const message =
-        current.phase === 'focus'
-          ? 'Sessão de foco concluída. Hora de fazer uma pausa.'
-          : current.pendingCycle
-            ? 'Pausa concluída. Ciclo completo; pronto para voltar ao foco?'
-            : 'Pausa concluída. Pronto para voltar ao foco?'
-      setCompletionMessage(message)
-      onNotify(message)
-      void notifyCompletion(message)
+  const finishPhaseFor = useCallback(
+    async (targetWorkspaceId: string): Promise<void> => {
+      if (finishing.current || operationBusy.current) return
+      const current = getPomodoroStoreState(storeRef.current, targetWorkspaceId)
+      if (current.endsAt === null) return
+      finishing.current = true
+      const next = completePomodoroPhase(current)
+      const completed = await runOperation(async () => {
+        if (current.phase === 'focus' && current.endsAt !== null)
+          await pauseLinkedTracker(current.taskId, new Date(current.endsAt).toISOString())
+        await saveWorkspaceState(targetWorkspaceId, next)
+      })
+      if (completed) {
+        const message =
+          current.phase === 'focus'
+            ? 'Sessão de foco concluída. Hora de fazer uma pausa.'
+            : current.pendingCycle
+              ? 'Pausa concluída. Ciclo completo; pronto para voltar ao foco?'
+              : 'Pausa concluída. Pronto para voltar ao foco?'
+        if (targetWorkspaceId === workspaceIdRef.current) setCompletionMessage(message)
+        onNotify(message)
+        void notifyCompletion(message)
+      }
       finishing.current = false
-    }
-  }, [notifyCompletion, onNotify, pauseLinkedTracker, runOperation, saveState])
+    },
+    [notifyCompletion, onNotify, pauseLinkedTracker, runOperation, saveWorkspaceState]
+  )
 
   useEffect(() => {
-    if (!loaded || state.endsAt === null) return
+    if (!loaded || runningWorkspaceId === null) return
     const interval = window.setInterval(() => {
       const currentTime = Date.now()
-      setNow(currentTime)
-      if (getPomodoroRemainingSeconds(stateRef.current, currentTime) === 0) void finishPhase()
+      if (runningWorkspaceId === workspaceId) setNow(currentTime)
+      const runningState = getPomodoroStoreState(storeRef.current, runningWorkspaceId)
+      if (
+        runningState.endsAt !== null &&
+        getPomodoroRemainingSeconds(runningState, currentTime) === 0
+      )
+        void finishPhaseFor(runningWorkspaceId)
     }, 250)
     return () => window.clearInterval(interval)
-  }, [finishPhase, loaded, state.endsAt])
+  }, [finishPhaseFor, loaded, runningWorkspaceId, workspaceId])
 
   async function toggleTimer(): Promise<void> {
-    if (saving || !loaded) return
-    const current = stateRef.current
+    if (saving || !loaded || lockedByOther) return
+    const current = getPomodoroStoreState(storeRef.current, workspaceId)
     if (current.endsAt !== null && getPomodoroRemainingSeconds(current, Date.now()) === 0) {
-      await finishPhase()
+      await finishPhaseFor(workspaceId)
       return
     }
     await runOperation(async () => {
@@ -387,7 +470,8 @@ export function PomodoroPage({
   }
 
   async function selectPhase(phase: PomodoroPhase): Promise<void> {
-    const current = stateRef.current
+    if (lockedByOther) return
+    const current = getPomodoroStoreState(storeRef.current, workspaceId)
     if (
       saving ||
       current.endsAt !== null ||
@@ -406,7 +490,8 @@ export function PomodoroPage({
   }
 
   async function skipBreak(): Promise<void> {
-    const current = stateRef.current
+    if (lockedByOther) return
+    const current = getPomodoroStoreState(storeRef.current, workspaceId)
     if (saving || !loaded || current.phase === 'focus') return
     await runOperation(async () => {
       await saveState(skipPomodoroBreak(current))
@@ -414,8 +499,8 @@ export function PomodoroPage({
   }
 
   async function resetTimer(): Promise<void> {
-    if (saving) return
-    const current = stateRef.current
+    if (saving || lockedByOther) return
+    const current = getPomodoroStoreState(storeRef.current, workspaceId)
     const wasRunning = current.endsAt !== null
     const reset = await runOperation(async () => {
       if (wasRunning && current.phase === 'focus') await pauseLinkedTracker(current.taskId)
@@ -444,9 +529,9 @@ export function PomodoroPage({
   }
 
   async function updateDuration(phase: PomodoroPhase, duration: number): Promise<void> {
-    if (saving || stateRef.current.endsAt !== null) return
+    if (saving || lockedByOther || state.endsAt !== null) return
     await runOperation(async () => {
-      const current = stateRef.current
+      const current = getPomodoroStoreState(storeRef.current, workspaceId)
       const durations = { ...current.durations, [phase]: duration }
       await saveState({
         ...current,
@@ -460,16 +545,18 @@ export function PomodoroPage({
   }
 
   async function updateLongBreakAfterCycles(cycles: number): Promise<void> {
-    if (saving || stateRef.current.endsAt !== null) return
+    if (saving || lockedByOther || state.endsAt !== null) return
     await runOperation(async () => {
-      await saveState({ ...stateRef.current, longBreakAfterCycles: cycles })
+      const current = getPomodoroStoreState(storeRef.current, workspaceId)
+      await saveState({ ...current, longBreakAfterCycles: cycles })
     })
   }
 
   async function updateTask(taskId: string): Promise<void> {
-    if (saving || stateRef.current.endsAt !== null) return
+    if (saving || lockedByOther || state.endsAt !== null) return
     await runOperation(async () => {
-      await saveState({ ...stateRef.current, taskId: taskId || null })
+      const current = getPomodoroStoreState(storeRef.current, workspaceId)
+      await saveState({ ...current, taskId: taskId || null })
     })
   }
 
@@ -524,7 +611,27 @@ export function PomodoroPage({
         </div>
       </div>
 
-      <div className={`pomodoro-card${state.endsAt !== null ? ' is-running' : ''}`}>
+      {lockedByOther && runningWorkspaceName && (
+        <div className="pomodoro-workspace-lock" role="status">
+          <span className="pomodoro-workspace-lock-icon" aria-hidden="true">
+            <LockKeyhole size={18} />
+          </span>
+          <div>
+            <strong>Pomodoro em execução em {runningWorkspaceName}</strong>
+            <p>
+              Volte para esse workspace para pausar ou encerrar o Pomodoro. Neste workspace, os
+              controles e as configurações ficam bloqueados enquanto ele estiver em execução.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div
+        className={`pomodoro-card${state.endsAt !== null && !lockedByOther ? ' is-running' : ''}${
+          lockedByOther ? ' is-locked' : ''
+        }`}
+        aria-disabled={lockedByOther}
+      >
         <div className="pomodoro-phase-selector" role="group" aria-label="Etapa do Pomodoro">
           {visiblePhaseOptions.map((phase) => (
             <Button
@@ -535,6 +642,7 @@ export function PomodoroPage({
               disabled={
                 !loaded ||
                 saving ||
+                lockedByOther ||
                 state.endsAt !== null ||
                 (state.phase === 'focus' && phase.id !== 'focus') ||
                 (state.phase !== 'focus' && phase.id === 'focus')
@@ -572,7 +680,9 @@ export function PomodoroPage({
             className="pomodoro-start-button"
             type="button"
             data-sound="confirm"
-            disabled={saving || !loaded || (state.endsAt !== null && remaining === 0)}
+            disabled={
+              saving || !loaded || lockedByOther || (state.endsAt !== null && remaining === 0)
+            }
             onClick={() => void toggleTimer()}
           >
             {state.endsAt !== null ? <Pause size={16} /> : <Play size={16} />}
@@ -587,7 +697,7 @@ export function PomodoroPage({
             type="button"
             aria-label="Reiniciar etapa"
             title="Reiniciar etapa"
-            disabled={!loaded || saving}
+            disabled={!loaded || saving || lockedByOther}
             onClick={() => void resetTimer()}
           >
             <RotateCcw size={15} />
@@ -597,7 +707,7 @@ export function PomodoroPage({
             <Button
               variant="outline"
               type="button"
-              disabled={!loaded || saving}
+              disabled={!loaded || saving || lockedByOther}
               onClick={() => void skipBreak()}
             >
               <SkipForward size={15} />
@@ -615,84 +725,86 @@ export function PomodoroPage({
         </p>
       </div>
 
-      <ContentSection
-        title="Configurações do Pomodoro"
-        className="pomodoro-settings-section"
-        collapsible
-      >
-        <p className="setting-description">
-          Escolha a duração das etapas, quantos ciclos completos antecedem a pausa longa e, se
-          quiser, vincule uma tarefa.
-        </p>
-        <div className="pomodoro-duration-grid">
-          {phaseOptions.map((phase) => (
-            <label className="pomodoro-duration-field" key={phase.id}>
-              <span>{phase.label}</span>
-              <span className="pomodoro-duration-control">
-                <NumberInput
-                  label={`Duração de ${phase.label.toLocaleLowerCase('pt-BR')}`}
-                  value={state.durations[phase.id]}
-                  min={1}
-                  max={180}
-                  disabled={!loaded || saving || state.endsAt !== null}
-                  onChange={(duration) => void updateDuration(phase.id, duration)}
-                />
-                <span className="pomodoro-duration-unit">min</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        <div className="pomodoro-cycle-setting">
-          <div>
-            <span className="preference-label">Pausa longa após</span>
-            <p className="setting-description">
-              A pausa longa substitui a curta no ciclo seguinte a essa quantidade de ciclos
-              completos.
-            </p>
+      {!lockedByOther && (
+        <ContentSection
+          title="Configurações do Pomodoro"
+          className="pomodoro-settings-section"
+          collapsible
+        >
+          <p className="setting-description">
+            Escolha a duração das etapas, quantos ciclos completos antecedem a pausa longa e, se
+            quiser, vincule uma tarefa.
+          </p>
+          <div className="pomodoro-duration-grid">
+            {phaseOptions.map((phase) => (
+              <label className="pomodoro-duration-field" key={phase.id}>
+                <span>{phase.label}</span>
+                <span className="pomodoro-duration-control">
+                  <NumberInput
+                    label={`Duração de ${phase.label.toLocaleLowerCase('pt-BR')}`}
+                    value={state.durations[phase.id]}
+                    min={1}
+                    max={180}
+                    disabled={!loaded || saving || state.endsAt !== null}
+                    onChange={(duration) => void updateDuration(phase.id, duration)}
+                  />
+                  <span className="pomodoro-duration-unit">min</span>
+                </span>
+              </label>
+            ))}
           </div>
-          <span className="pomodoro-duration-control">
-            <NumberInput
-              label="Ciclos completos antes da pausa longa"
-              value={state.longBreakAfterCycles}
-              min={1}
-              max={12}
-              disabled={!loaded || saving || state.endsAt !== null}
-              onChange={(cycles) => void updateLongBreakAfterCycles(cycles)}
+          <div className="pomodoro-cycle-setting">
+            <div>
+              <span className="preference-label">Pausa longa após</span>
+              <p className="setting-description">
+                A pausa longa substitui a curta no ciclo seguinte a essa quantidade de ciclos
+                completos.
+              </p>
+            </div>
+            <span className="pomodoro-duration-control">
+              <NumberInput
+                label="Ciclos completos antes da pausa longa"
+                value={state.longBreakAfterCycles}
+                min={1}
+                max={12}
+                disabled={!loaded || saving || state.endsAt !== null}
+                onChange={(cycles) => void updateLongBreakAfterCycles(cycles)}
+              />
+              <span className="pomodoro-duration-unit">ciclos</span>
+            </span>
+          </div>
+          <div className="pomodoro-task-setting">
+            <div>
+              <span className="preference-label">Tarefa vinculada (opcional)</span>
+              <p className="setting-description">
+                O rastreamento acompanha as sessões de foco; pausas não entram na contagem.
+              </p>
+            </div>
+            <SelectPicker
+              label="Tarefa vinculada ao Pomodoro"
+              value={state.taskId ?? ''}
+              options={[{ value: '', label: 'Sem tarefa vinculada' }, ...workspaceTaskOptions]}
+              selectedLabel={linkedTaskSelectLabel}
+              disabled={!loaded || saving || state.endsAt !== null || state.pendingCycle !== null}
+              onChange={(taskId) => void updateTask(taskId)}
             />
-            <span className="pomodoro-duration-unit">ciclos</span>
-          </span>
-        </div>
-        <div className="pomodoro-task-setting">
-          <div>
-            <span className="preference-label">Tarefa vinculada (opcional)</span>
-            <p className="setting-description">
-              O rastreamento acompanha as sessões de foco; pausas não entram na contagem.
-            </p>
           </div>
-          <SelectPicker
-            label="Tarefa vinculada ao Pomodoro"
-            value={state.taskId ?? ''}
-            options={[{ value: '', label: 'Sem tarefa vinculada' }, ...workspaceTaskOptions]}
-            selectedLabel={linkedTaskSelectLabel}
-            disabled={!loaded || saving || state.endsAt !== null || state.pendingCycle !== null}
-            onChange={(taskId) => void updateTask(taskId)}
-          />
-        </div>
-        {taskLoadError && (
-          <div className="pomodoro-task-error">
-            <p className="setting-feedback error" role="alert">
-              {taskLoadError}
-            </p>
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => setTaskAttempt((value) => value + 1)}
-            >
-              Recarregar tarefas
-            </Button>
-          </div>
-        )}
-      </ContentSection>
+          {taskLoadError && (
+            <div className="pomodoro-task-error">
+              <p className="setting-feedback error" role="alert">
+                {taskLoadError}
+              </p>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => setTaskAttempt((value) => value + 1)}
+              >
+                Recarregar tarefas
+              </Button>
+            </div>
+          )}
+        </ContentSection>
+      )}
 
       {error && (
         <p className="setting-feedback error pomodoro-feedback" role="alert">
@@ -711,7 +823,7 @@ export function PomodoroPage({
           disabled={saving}
           onClick={() => {
             finishing.current = false
-            void finishPhase()
+            void finishPhaseFor(runningWorkspaceId ?? workspaceId)
           }}
         >
           Tentar salvar conclusão

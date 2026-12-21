@@ -15,10 +15,8 @@ export interface WorkspaceContextValue {
   loading: boolean
   error: string
   persistenceError: string | null
-  pomodoroRunning: boolean
-  setPomodoroRunning: (running: boolean) => void
-  registerPomodoroReset: (handler: () => Promise<void>) => () => void
-  resetPomodoroForWorkspaceSwitch: () => Promise<void>
+  runningPomodoroWorkspaceId: string | null
+  setRunningPomodoroWorkspaceId: (workspaceId: string | null) => void
   selectWorkspace: (id: string) => boolean
   prefetchWorkspace: (id: string) => void
   refresh: () => Promise<void>

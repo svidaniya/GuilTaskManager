@@ -14,6 +14,7 @@ runInNewContext(code, { module, exports: module.exports })
 const {
   completePomodoroPhase,
   clearGeneralPomodoroCycles,
+  createPomodoroStoreFromState,
   DEFAULT_LONG_BREAK_AFTER_CYCLES,
   DEFAULT_POMODORO_DURATIONS,
   DEFAULT_POMODORO_STATE,
@@ -21,8 +22,13 @@ const {
   getCompletedPomodoroCycles,
   getPomodoroDurationSeconds,
   getPomodoroRemainingSeconds,
+  getPomodoroStoreState,
+  getRunningPomodoroWorkspaceId,
+  removePomodoroWorkspaceState,
+  setPomodoroStoreState,
   skipPomodoroBreak,
-  validatePomodoroState
+  validatePomodoroState,
+  validatePomodoroStore
 } = module.exports
 
 test('Pomodoro timer derives remaining time from its deadline and never goes negative', () => {
@@ -182,6 +188,67 @@ test('persisted Pomodoro state is validated and invalid durations are rejected',
     validatePomodoroState({
       ...DEFAULT_POMODORO_STATE,
       completedCyclesByTask: { 'task-1': -1 }
+    })
+  )
+})
+
+test('Pomodoro stores independent states per workspace with at most one running timer', () => {
+  const general = {
+    ...DEFAULT_POMODORO_STATE,
+    taskId: 'task-general',
+    remainingSeconds: 600,
+    endsAt: 20_000,
+    durations: { ...DEFAULT_POMODORO_DURATIONS, focus: 30 }
+  }
+  let store = createPomodoroStoreFromState('general', general)
+  assert.equal(getRunningPomodoroWorkspaceId(store), 'general')
+  assert.equal(getPomodoroStoreState(store, 'general').taskId, 'task-general')
+  assert.equal(getPomodoroStoreState(store, 'work').taskId, null)
+  assert.equal(getPomodoroStoreState(store, 'work').remainingSeconds, 30 * 60)
+
+  const pausedWork = {
+    ...getPomodoroStoreState(store, 'work'),
+    taskId: 'task-work',
+    remainingSeconds: 900,
+    endsAt: null
+  }
+  store = setPomodoroStoreState(store, 'work', pausedWork)
+  assert.equal(getPomodoroStoreState(store, 'work').taskId, 'task-work')
+  assert.equal(getRunningPomodoroWorkspaceId(store), 'general')
+  assert.throws(() =>
+    setPomodoroStoreState(store, 'work', {
+      ...pausedWork,
+      endsAt: 30_000
+    })
+  )
+
+  const pausedGeneral = { ...getPomodoroStoreState(store, 'general'), endsAt: null }
+  store = setPomodoroStoreState(store, 'general', pausedGeneral)
+  assert.equal(getRunningPomodoroWorkspaceId(store), null)
+  store = setPomodoroStoreState(store, 'work', { ...pausedWork, endsAt: 30_000 })
+  assert.equal(getRunningPomodoroWorkspaceId(store), 'work')
+  assert.equal(validatePomodoroStore(store).workspaces.work.endsAt, 30_000)
+
+  const shortened = setPomodoroStoreState(store, 'general', {
+    ...pausedGeneral,
+    durations: { ...pausedGeneral.durations, focus: 5 },
+    remainingSeconds: 5 * 60
+  })
+  assert.equal(getPomodoroStoreState(shortened, 'general').remainingSeconds, 5 * 60)
+  assert.equal(getPomodoroStoreState(shortened, 'work').remainingSeconds, 5 * 60)
+  assert.equal(validatePomodoroStore(shortened).version, 1)
+
+  store = removePomodoroWorkspaceState(store, 'work')
+  assert.equal(getPomodoroStoreState(store, 'work').taskId, null)
+  assert.equal(getRunningPomodoroWorkspaceId(store), null)
+  assert.throws(() =>
+    validatePomodoroStore({
+      ...store,
+      workspaces: {
+        ...store.workspaces,
+        a: { ...store.workspaces.general, endsAt: 1 },
+        b: { ...store.workspaces.general, endsAt: 2 }
+      }
     })
   )
 })
