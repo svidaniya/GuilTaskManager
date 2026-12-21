@@ -77,9 +77,13 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
     if (operation) return
     setOperation('commit')
     try {
-      await data.sync.commit()
+      const result = await data.sync.commit()
       setConfirmCommit(false)
-      showToast('success', 'Dados enviados para o servidor.')
+      if (result.unchanged) {
+        showToast('info', 'Os dados já estão iguais aos do servidor. Nada foi enviado.')
+      } else {
+        showToast('success', 'Dados enviados para o servidor.')
+      }
       refreshStatus()
     } catch (cause) {
       setConfirmCommit(false)

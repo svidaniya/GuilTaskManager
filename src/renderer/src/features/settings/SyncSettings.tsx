@@ -694,9 +694,11 @@ export function SyncSettings(): React.JSX.Element {
       const result = await data.sync.commit()
       setFeedback({
         error: false,
-        message: `Dados enviados. Commit local: ${formatTimestamp(
-          result.lastCommitAt
-        )}. Servidor: ${formatTimestamp(result.serverUpdatedAt)}.`
+        message: result.unchanged
+          ? 'Os dados já estão iguais aos do servidor. Nada foi enviado.'
+          : `Dados enviados. Commit local: ${formatTimestamp(
+              result.lastCommitAt
+            )}. Servidor: ${formatTimestamp(result.serverUpdatedAt)}.`
       })
       await refreshStatus(false)
     })

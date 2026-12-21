@@ -17,7 +17,7 @@ import * as cryptoService from './crypto.service'
 import * as profileSync from './profileSync.service'
 import * as settingsService from './appSetting.service'
 import { activeProfileId } from './profileSession'
-import { diffProfileJson } from './syncDiff'
+import { diffProfileJson, sameProfileContent } from './syncDiff'
 import * as syncApi from './syncApi.service'
 import * as syncTokens from './syncToken.service'
 
@@ -245,15 +245,46 @@ export async function revealToken(): Promise<{ token: string }> {
   return { token }
 }
 
+async function readRemoteForComparison(
+  url: string,
+  token: string
+): Promise<{ payload: unknown | null; updatedAt: string | null }> {
+  const remote = await syncApi.pull(url, token)
+  if (remote.data === null) return { payload: null, updatedAt: remote.updatedAt }
+  try {
+    const clear = cryptoService.decrypt(remote.data, token)
+    return { payload: JSON.parse(clear) as unknown, updatedAt: remote.updatedAt }
+  } catch {
+    // A corrupt or unreadable remote package must not block overwriting it with local data.
+    return { payload: null, updatedAt: remote.updatedAt }
+  }
+}
+
 export async function commit(): Promise<SyncCommitResult> {
   const { token } = await requireToken()
   const url = await apiUrl()
   const json = await profileSync.buildProfileJson()
+  const remote = await readRemoteForComparison(url, token)
+  if (remote.payload !== null) {
+    try {
+      const incoming = await profileSync.previewProfileJson(remote.payload)
+      if (sameProfileContent(json, incoming)) {
+        const state = await currentState()
+        const serverUpdatedAt = remote.updatedAt ?? state.lastServerCommitAt ?? null
+        if (remote.updatedAt) {
+          await updateState({ lastServerCommitAt: remote.updatedAt }).catch(() => undefined)
+        }
+        return { unchanged: true, lastCommitAt: state.lastCommitAt, serverUpdatedAt }
+      }
+    } catch {
+      // An unsupported or invalid remote package is overwritten by the normal commit below.
+    }
+  }
   const packageText = cryptoService.encrypt(JSON.stringify(json), token)
   const serverUpdatedAt = await syncApi.commit(url, token, packageText)
   const lastCommitAt = new Date().toISOString()
   await updateState({ lastCommitAt, lastServerCommitAt: serverUpdatedAt }).catch(() => undefined)
-  return { lastCommitAt, serverUpdatedAt }
+  return { unchanged: false, lastCommitAt, serverUpdatedAt }
 }
 
 async function fetchRemoteProfile(

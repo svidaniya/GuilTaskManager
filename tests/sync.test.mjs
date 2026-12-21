@@ -151,6 +151,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(JSON.stringify(withToken).includes(token), false)
 
     const committed = await call(api, '/sync/commit', 'POST', undefined, source.id)
+    assert.equal(committed.unchanged, false)
     assert.ok(committed.lastCommitAt)
     assert.ok(committed.serverUpdatedAt)
     const storedPackage = tokens.get(token).data
@@ -166,6 +167,38 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.ok(afterCommit.lastCommitAt)
     assert.equal(afterCommit.serverLastCommitAt, committed.serverUpdatedAt)
     assert.equal(isSyncOutOfDate(afterCommit), false)
+
+    requestLog = []
+    const unchangedCommit = await call(api, '/sync/commit', 'POST', undefined, source.id)
+    assert.equal(unchangedCommit.unchanged, true)
+    assert.equal(unchangedCommit.lastCommitAt, committed.lastCommitAt)
+    assert.equal(unchangedCommit.serverUpdatedAt, committed.serverUpdatedAt)
+    assert.deepEqual(requestLog, ['GET /data'])
+    assert.equal(tokens.get(token).data, storedPackage)
+
+    // Timestamps, exportedAt and appVersion alone do not count as data changes.
+    const remoteWithMetadata = JSON.parse(cryptoService.decrypt(storedPackage, token))
+    remoteWithMetadata.exportedAt = '2030-01-01T00:00:00.000Z'
+    remoteWithMetadata.appVersion = '9.9.9'
+    remoteWithMetadata.tasks[0].createdAt = '2030-01-01T00:00:00.000Z'
+    remoteWithMetadata.tasks[0].updatedAt = '2030-01-01T00:00:00.000Z'
+    remoteWithMetadata.workspaces[0].updatedAt = '2030-01-01T00:00:00.000Z'
+    const metadataPackage = cryptoService.encrypt(JSON.stringify(remoteWithMetadata), token)
+    const metadataRemoteTime = new Date(Date.now() + 1_000).toISOString()
+    tokens.get(token).data = metadataPackage
+    tokens.get(token).updatedAt = metadataRemoteTime
+    requestLog = []
+    const metadataOnlyCommit = await call(api, '/sync/commit', 'POST', undefined, source.id)
+    assert.equal(metadataOnlyCommit.unchanged, true)
+    assert.equal(metadataOnlyCommit.lastCommitAt, committed.lastCommitAt)
+    assert.equal(metadataOnlyCommit.serverUpdatedAt, metadataRemoteTime)
+    assert.deepEqual(requestLog, ['GET /data'])
+    assert.equal(tokens.get(token).data, metadataPackage)
+    const afterSkippedCommit = await call(api, '/sync/status', 'GET', undefined, source.id)
+    assert.equal(afterSkippedCommit.lastCommitAt, committed.lastCommitAt)
+    assert.equal(afterSkippedCommit.serverLastCommitAt, metadataRemoteTime)
+    assert.equal(isSyncOutOfDate(afterSkippedCommit), false)
+
     const target = await call(api, '/profiles', 'POST', { name: 'Sync B', avatar: null }, null, 201)
     await call(api, `/profiles/${target.id}/activate`, 'POST')
     await call(
@@ -238,6 +271,28 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(unchangedPreview.totals.removed, 0)
     assert.equal(unchangedPreview.totals.updated, 0)
 
+    requestLog = []
+    const targetUnchangedCommit = await call(api, '/sync/commit', 'POST', undefined, target.id)
+    assert.equal(targetUnchangedCommit.unchanged, true)
+    assert.equal(targetUnchangedCommit.lastCommitAt, null)
+    assert.equal(targetUnchangedCommit.serverUpdatedAt, metadataRemoteTime)
+    assert.deepEqual(requestLog, ['GET /data'])
+
+    const targetTaskList = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
+    await call(
+      api,
+      `/workspace/tasks/${targetTaskList[0].id}`,
+      'PUT',
+      { title: 'Tarefa alterada localmente' },
+      target.id
+    )
+    requestLog = []
+    const changedTargetCommit = await call(api, '/sync/commit', 'POST', undefined, target.id)
+    assert.equal(changedTargetCommit.unchanged, false)
+    assert.ok(changedTargetCommit.lastCommitAt)
+    assert.ok(changedTargetCommit.serverUpdatedAt)
+    assert.deepEqual(requestLog, ['GET /data', 'POST /data'])
+
     const exported = await call(api, '/profile/export', 'GET', undefined, target.id)
     const changed = JSON.parse(JSON.stringify(exported))
     const changedWorkspace = {
@@ -292,6 +347,14 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(wrong.code, 'SYNC_INVALID_PACKAGE')
     const unchanged = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
     assert.equal(unchanged.length, 1)
+
+    // A corrupt remote package is skipped by comparison and overwritten by a normal commit.
+    requestLog = []
+    const recoveredCommit = await call(api, '/sync/commit', 'POST', undefined, target.id)
+    assert.equal(recoveredCommit.unchanged, false)
+    assert.deepEqual(requestLog, ['GET /data', 'POST /data'])
+    const recoveredPackage = JSON.parse(cryptoService.decrypt(tokens.get(token).data, token))
+    assert.equal(recoveredPackage.tasks[0].title, 'Tarefa alterada localmente')
 
     requestLog = []
     await call(api, '/sync/token', 'DELETE', undefined, target.id)

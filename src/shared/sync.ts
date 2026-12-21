@@ -41,8 +41,9 @@ export interface SyncActionResult {
 }
 
 export interface SyncCommitResult {
-  lastCommitAt: string
-  serverUpdatedAt: string
+  unchanged: boolean
+  lastCommitAt: string | null
+  serverUpdatedAt: string | null
 }
 
 export interface SyncPullResult {

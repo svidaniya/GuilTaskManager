@@ -1,4 +1,5 @@
 import type { JsonValue } from '../shared/api'
+import { PROFILE_ENTITY_KEYS } from '../shared/profileEntities'
 import type { ProfileJson } from '../shared/profileSync'
 import type {
   SyncDiffGroup,
@@ -36,6 +37,35 @@ function changedFields(before: JsonRecord, after: JsonRecord): string[] {
   return [...keys].filter((key) => !deepEqual(before[key], after[key]))
 }
 
+const METADATA_TIMESTAMP_KEYS = new Set(['createdAt', 'updatedAt'])
+
+function stripMetadataTimestamps(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripMetadataTimestamps)
+  if (isRecord(value)) {
+    const result: JsonRecord = {}
+    for (const [key, item] of Object.entries(value)) {
+      if (METADATA_TIMESTAMP_KEYS.has(key)) continue
+      result[key] = stripMetadataTimestamps(item)
+    }
+    return result
+  }
+  return value
+}
+
+export function sameProfileContent(current: ProfileJson, incoming: ProfileJson): boolean {
+  const comparable = (profile: ProfileJson): unknown => {
+    const result: JsonRecord = {
+      formatVersion: profile.formatVersion,
+      settings: profile.settings
+    }
+    for (const key of PROFILE_ENTITY_KEYS) {
+      result[key] = stripMetadataTimestamps(profile[key])
+    }
+    return result
+  }
+  return deepEqual(comparable(current), comparable(incoming))
+}
+
 interface DiffResult<T> {
   added: SyncDiffItem[]
   removed: SyncDiffItem[]
@@ -49,7 +79,8 @@ function diffList<T>(
   incoming: T[],
   getId: (item: T) => string,
   getLabel: (item: T) => string,
-  getFields?: (before: T, after: T) => string[]
+  getFields?: (before: T, after: T) => string[],
+  comparable: (item: T) => unknown = (item) => item
 ): DiffResult<T> {
   const currentById = new Map(current.map((item) => [getId(item), item]))
   const incomingById = new Map(incoming.map((item) => [getId(item), item]))
@@ -64,7 +95,9 @@ function diffList<T>(
       removed.push({ id, label: getLabel(before) })
       continue
     }
-    if (deepEqual(before, after)) {
+    const beforeComparable = comparable(before)
+    const afterComparable = comparable(after)
+    if (deepEqual(beforeComparable, afterComparable)) {
       unchanged += 1
       continue
     }
@@ -73,7 +106,7 @@ function diffList<T>(
       label: getLabel(after),
       fields: getFields
         ? getFields(before, after)
-        : changedFields(before as JsonRecord, after as JsonRecord)
+        : changedFields(beforeComparable as JsonRecord, afterComparable as JsonRecord)
     })
   }
 
@@ -135,7 +168,9 @@ export function diffProfileJson(
         current[entity.key] as unknown[],
         incoming[entity.key] as unknown[],
         (item) => entity.diffId(item),
-        (item) => entity.diffLabel(item, helpers)
+        (item) => entity.diffLabel(item, helpers),
+        undefined,
+        (item) => stripMetadataTimestamps(item)
       )
     )
   }
