@@ -6,6 +6,7 @@ import type {
   SyncDiffItem,
   SyncPullDiffTotals
 } from '../shared/sync'
+import { profileEntities, type ProfileDiffLabelHelpers } from './profileEntities'
 
 type JsonRecord = Record<string, unknown>
 
@@ -101,10 +102,14 @@ export function diffProfileJson(
   for (const routine of [...current.routines, ...incoming.routines])
     for (const item of routine.items) routineItemTitles.set(item.id, item.content.title)
 
-  const taskReference = (taskId: string): string =>
-    taskTitles.get(taskId) ? `"${taskTitles.get(taskId)}"` : `Tarefa ${shortId(taskId)}`
-  const tagReference = (tagId: string): string =>
-    tagNames.get(tagId) ? `"${tagNames.get(tagId)}"` : `Tag ${shortId(tagId)}`
+  const helpers: ProfileDiffLabelHelpers = {
+    taskReference: (taskId) =>
+      taskTitles.get(taskId) ? `"${taskTitles.get(taskId)}"` : `Tarefa ${shortId(taskId)}`,
+    tagReference: (tagId) =>
+      tagNames.get(tagId) ? `"${tagNames.get(tagId)}"` : `Tag ${shortId(tagId)}`,
+    routineItemTitle: (itemId) => routineItemTitles.get(itemId) ?? `Item ${shortId(itemId)}`,
+    shortId
+  }
 
   const groups: SyncDiffGroup[] = []
   const addGroup = <T>(
@@ -122,109 +127,18 @@ export function diffProfileJson(
     })
   }
 
-  addGroup(
-    'workspaces',
-    'Workspaces',
-    diffList(
-      current.workspaces,
-      incoming.workspaces,
-      (workspace) => workspace.id,
-      (workspace) => workspace.name
+  for (const entity of profileEntities) {
+    addGroup(
+      entity.key,
+      entity.label,
+      diffList(
+        current[entity.key] as unknown[],
+        incoming[entity.key] as unknown[],
+        (item) => entity.diffId(item),
+        (item) => entity.diffLabel(item, helpers)
+      )
     )
-  )
-  addGroup(
-    'tasks',
-    'Tarefas',
-    diffList(
-      current.tasks,
-      incoming.tasks,
-      (task) => task.id,
-      (task) => (task.parentTaskId ? `${task.title} (subtarefa)` : task.title)
-    )
-  )
-  addGroup(
-    'tags',
-    'Tags',
-    diffList(
-      current.tags,
-      incoming.tags,
-      (tag) => tag.id,
-      (tag) => tag.name
-    )
-  )
-  addGroup(
-    'taskStatuses',
-    'Status',
-    diffList(
-      current.taskStatuses,
-      incoming.taskStatuses,
-      (status) => status.name,
-      (status) => status.name
-    )
-  )
-  addGroup(
-    'taskTemplates',
-    'Modelos de tarefa',
-    diffList(
-      current.taskTemplates,
-      incoming.taskTemplates,
-      (template) => template.id,
-      (template) => template.name
-    )
-  )
-  addGroup(
-    'routines',
-    'Rotinas',
-    diffList(
-      current.routines,
-      incoming.routines,
-      (routine) => routine.id,
-      (routine) => routine.name
-    )
-  )
-  addGroup(
-    'timeEntries',
-    'Sessões de tempo',
-    diffList(
-      current.timeEntries,
-      incoming.timeEntries,
-      (entry) => entry.id,
-      (entry) => `Tempo em ${taskReference(entry.taskId)} (${entry.startedAt.slice(0, 10)})`
-    )
-  )
-  addGroup(
-    'timeAdjustments',
-    'Ajustes de tempo',
-    diffList(
-      current.timeAdjustments,
-      incoming.timeAdjustments,
-      (adjustment) => adjustment.id,
-      (adjustment) => `Ajuste em ${taskReference(adjustment.taskId)} (${adjustment.seconds}s)`
-    )
-  )
-  addGroup(
-    'taskTags',
-    'Tags nas tarefas',
-    diffList(
-      current.taskTags,
-      incoming.taskTags,
-      (link) => `${link.taskId}/${link.tagId}`,
-      (link) => `${taskReference(link.taskId)} ↔ ${tagReference(link.tagId)}`
-    )
-  )
-  addGroup(
-    'routineExecutions',
-    'Execuções de rotina',
-    diffList(
-      current.routineExecutions,
-      incoming.routineExecutions,
-      (execution) => `${execution.itemId}/${execution.occurrenceAt}`,
-      (execution) => {
-        const title = routineItemTitles.get(execution.itemId) ?? `Item ${shortId(execution.itemId)}`
-        return `${title} (${execution.occurrenceAt.slice(0, 10)})`
-      }
-    )
-  )
+  }
 
   type SettingEntry = { key: string; value: JsonValue }
   const settingEntries = (settings: Record<string, JsonValue>): SettingEntry[] =>

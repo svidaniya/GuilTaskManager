@@ -1,4 +1,5 @@
 import type { ProfileImportResult } from './profileSync'
+import type { ProfileEntityKey } from './profileEntities'
 
 export const DEFAULT_SYNC_API_URL = 'https://guil-sync-server.vercel.app'
 export const SYNC_STATE_KEY = 'sync.state'
@@ -51,18 +52,7 @@ export interface SyncPullResult {
   serverUpdatedAt: string | null
 }
 
-export type SyncDiffGroupKey =
-  | 'workspaces'
-  | 'tasks'
-  | 'tags'
-  | 'taskStatuses'
-  | 'taskTemplates'
-  | 'routines'
-  | 'timeEntries'
-  | 'timeAdjustments'
-  | 'taskTags'
-  | 'routineExecutions'
-  | 'settings'
+export type SyncDiffGroupKey = ProfileEntityKey | 'settings'
 
 export interface SyncDiffItem {
   id: string

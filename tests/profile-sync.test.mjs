@@ -11,6 +11,7 @@ const directory = mkdtempSync(join(tmpdir(), 'guil-profile-sync-'))
 const { readApiConfig } = load('src/config/api.ts')
 const { startServer } = load('src/server.ts')
 const { DEFAULT_PREFERENCES } = load('src/shared/preferences.ts')
+const { PROFILE_ENTITY_KEYS } = load('src/shared/profileEntities.ts')
 const previousPort = process.env.GUIL_API_PORT
 const previousPath = process.env.GUIL_API_USER_DATA_PATH
 process.env.GUIL_API_PORT = '0'
@@ -239,6 +240,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     // PART 3
     const exported = await call(api, '/profile/export', 'GET', undefined, source.id)
     assert.equal(exported.formatVersion, 2)
+    for (const key of PROFILE_ENTITY_KEYS) assert.ok(Array.isArray(exported[key]), key)
     assert.equal(exported.appVersion, config.appVersion)
     assert.equal(exported.profile.name, 'Origem')
     assert.deepEqual(
@@ -339,6 +341,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       routineExecutions: 1,
       settings: Object.keys(exported.settings).length
     })
+    assert.deepEqual(Object.keys(summary), [...PROFILE_ENTITY_KEYS, 'settings'])
     const reexported = await call(api, '/profile/export', 'GET', undefined, target.id)
     for (const key of [
       'workspaces',
@@ -401,6 +404,22 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       400
     )
     assert.equal(invalidVersion.code, 'UNSUPPORTED_FORMAT_VERSION')
+    assert.match(invalidVersion.message, /versão mais recente do GuiL \(formato 3\)/)
+    assert.match(invalidVersion.message, /Atualize o aplicativo/)
+    assert.match(invalidVersion.message, /Nenhum dado foi alterado/)
+    const missingVersionPayload = { ...before }
+    delete missingVersionPayload.formatVersion
+    const invalidMissingVersion = await call(
+      api,
+      '/profile/import',
+      'POST',
+      missingVersionPayload,
+      target.id,
+      400
+    )
+    assert.equal(invalidMissingVersion.code, 'UNSUPPORTED_FORMAT_VERSION')
+    assert.match(invalidMissingVersion.message, /Formato de pacote inválido/)
+    assert.doesNotMatch(invalidMissingVersion.message, /Atualize o aplicativo/)
     const invalidTask = await call(
       api,
       '/profile/import',

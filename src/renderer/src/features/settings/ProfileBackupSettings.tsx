@@ -4,6 +4,7 @@ import { Button, ContentSection } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { data } from '../../api/data'
 import type { ProfileImportResult } from '../../../../shared/profileSync'
+import { PROFILE_ENTITIES } from '../../../../shared/profileEntities'
 import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
 
 // Same ceiling as API_JSON_LIMIT in config/api.ts.
@@ -34,15 +35,9 @@ function downloadJson(content: string, fileName: string): void {
 function importSummary(result: ProfileImportResult): string {
   const plural = (count: number, singular: string, pluralForm: string): string =>
     `${count} ${count === 1 ? singular : pluralForm}`
-  return [
-    plural(result.workspaces, 'workspace', 'workspaces'),
-    plural(result.tasks, 'tarefa', 'tarefas'),
-    plural(result.routines, 'rotina', 'rotinas'),
-    plural(result.tags, 'tag', 'tags'),
-    plural(result.taskTemplates, 'modelo', 'modelos'),
-    plural(result.timeEntries, 'sessão de tempo', 'sessões de tempo'),
-    plural(result.timeAdjustments, 'ajuste de tempo', 'ajustes de tempo')
-  ].join(', ')
+  return PROFILE_ENTITIES.map((entity) =>
+    plural(result[entity.key], entity.singular, entity.plural)
+  ).join(', ')
 }
 
 export function ProfileBackupSettings(): React.JSX.Element {
@@ -94,11 +89,13 @@ export function ProfileBackupSettings(): React.JSX.Element {
         message: `Backup importado: ${importSummary(result)}. Os dados da interface foram atualizados.`
       })
     } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : 'erro desconhecido.'
+      const unchanged = /Nenhum dado foi alterado\.?$/.test(detail.trim())
+        ? ''
+        : ' Nenhum dado foi alterado.'
       setFeedback({
         error: true,
-        message: `Não foi possível importar o backup: ${
-          cause instanceof Error ? cause.message : 'erro desconhecido.'
-        } Nenhum dado foi alterado.`
+        message: `Não foi possível importar o backup: ${detail}${unchanged}`
       })
     } finally {
       setOperation(null)

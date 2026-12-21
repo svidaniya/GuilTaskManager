@@ -1,4 +1,5 @@
 import type { WorkspaceIcon } from './workspace'
+import type { ProfileEntityKey } from './profileEntities'
 
 export const PROFILE_JSON_FORMAT_VERSION = 2
 export const GENERAL_WORKSPACE_TIMESTAMP = '1970-01-01T00:00:00.000Z'
@@ -128,16 +129,8 @@ export interface ProfileJson {
   routineExecutions: ProfileRoutineExecution[]
 }
 
-export interface ProfileImportResult {
-  workspaces: number
-  taskStatuses: number
-  tags: number
-  tasks: number
-  taskTags: number
-  timeEntries: number
-  timeAdjustments: number
-  taskTemplates: number
-  routines: number
-  routineExecutions: number
+export type ProfileEntityCounts = Record<ProfileEntityKey, number>
+
+export interface ProfileImportResult extends ProfileEntityCounts {
   settings: number
 }
