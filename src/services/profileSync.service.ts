@@ -60,6 +60,12 @@ export function configure(value: ApiConfig): void {
   config = value
 }
 
+function withoutWorkspaceId<T extends { workspaceId: string }>(record: T): Omit<T, 'workspaceId'> {
+  const copy = { ...record }
+  delete (copy as Partial<T>).workspaceId
+  return copy
+}
+
 export async function buildProfileJson(): Promise<ProfileJson> {
   const [
     taskStatuses,
@@ -93,12 +99,13 @@ export async function buildProfileJson(): Promise<ProfileJson> {
     settings: settingsForExport(settings),
     taskStatuses,
     tags,
-    tasks,
+    // The temporary v1 backup format has no workspace fields yet; phase 07 adds them.
+    tasks: tasks.map((task) => withoutWorkspaceId(task)),
     taskTags,
     timeEntries,
     timeAdjustments,
     taskTemplates,
-    routines,
+    routines: routines.map((routine) => withoutWorkspaceId(routine)),
     routineExecutions
   }
   // Serialize once so the returned object is exactly the document written to the file.

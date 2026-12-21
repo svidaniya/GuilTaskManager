@@ -6,6 +6,8 @@ export const MAX_ROUTINE_DESCRIPTION_LENGTH = MAX_TASK_DESCRIPTION_LENGTH
 export const MAX_TEMPLATE_NAME_LENGTH = 200
 export const MAX_ROUTINE_NAME_LENGTH = 200
 export const MAX_PROFILE_NAME_LENGTH = 40
+export const MAX_WORKSPACE_NAME_LENGTH = 80
+export const MAX_WORKSPACE_DESCRIPTION_LENGTH = 500
 export const MAX_PROFILE_AVATAR_SIZE_MB = 2
 export const MAX_PROFILE_AVATAR_SIZE_BYTES = MAX_PROFILE_AVATAR_SIZE_MB * 1024 * 1024
 // A 2 MB image takes about 2.8 million base64 characters, plus the data URL header.

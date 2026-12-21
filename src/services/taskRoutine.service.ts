@@ -10,6 +10,7 @@ import type { RoutineItem } from '../shared/task'
 import { requireRecord } from '../shared/apiError'
 import { dateRange, rule } from './rules'
 import { checkContent } from './taskTemplate.service'
+import { defaultWorkspaceId } from '../models/workspaceDefaults'
 
 export function findAll(filters: Parameters<typeof model.findAll>[0] = {}): Promise<TaskRoutine[]> {
   return model.findAll(filters)
@@ -82,7 +83,9 @@ function normalize(data: TaskRoutineData, old?: TaskRoutine): TaskRoutineData {
   }
 }
 export function create(data: TaskRoutineData, id?: string): Promise<TaskRoutine> {
-  return atomic(async () => model.create(await check(normalize(data)), id))
+  return atomic(async () =>
+    model.create({ ...(await check(normalize(data))), workspaceId: defaultWorkspaceId() }, id)
+  )
 }
 export function update(id: string, data: Partial<TaskRoutineData>): Promise<TaskRoutine> {
   return atomic(async () => {

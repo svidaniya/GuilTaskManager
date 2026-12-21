@@ -1,5 +1,6 @@
 import { routes as trackerRoutes } from './tracker.routes'
 import { routes as workspaceRoutes } from './workspaceTask.routes'
+import { routes as workspacesRoutes } from './workspace.routes'
 import { routes as profileRoutes } from './profile.routes'
 import { routes as profileSyncRoutes } from './profileSync.routes'
 import { routes as syncRoutes } from './sync.routes'
@@ -30,6 +31,7 @@ routes.use('/time-adjustments', timeAdjustmentRoutes)
 routes.use('/task-templates', taskTemplateRoutes)
 routes.use('/task-routines', taskRoutineRoutes)
 routes.use('/routine-executions', routineExecutionRoutes)
+routes.use('/workspaces', workspacesRoutes)
 
 routes.use('/profiles', profileRoutes)
 routes.use('/profile', profileSyncRoutes)

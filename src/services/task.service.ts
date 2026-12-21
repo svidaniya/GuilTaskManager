@@ -6,6 +6,7 @@ import { atomic } from '../models/database'
 import type { TaskInput, TaskFilters } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { dateRange, rule } from './rules'
+import { defaultWorkspaceId } from '../models/workspaceDefaults'
 
 export function findAll(filters: TaskFilters = {}): Promise<Task[]> {
   return model.findAll(filters)
@@ -53,6 +54,7 @@ export function create(data: TaskInput): Promise<Task> {
     const siblings = await model.findAll({ parentTaskId: data.parentTaskId ?? null })
     const result = await model.create({
       ...data,
+      workspaceId: defaultWorkspaceId(),
       statusName,
       completedAt: status.isCompleted ? new Date() : null,
       position: data.position ?? Math.max(-1, ...siblings.map((task) => task.position)) + 1

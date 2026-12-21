@@ -3,7 +3,7 @@ import type { Task } from '../prisma/generated/client'
 import type { TaskData, TaskFilters } from '../shared/api'
 export type { Task } from '../prisma/generated/client'
 
-export function create(data: TaskData): Promise<Task> {
+export function create(data: TaskData & { workspaceId: string }): Promise<Task> {
   return database().task.create({ data: { ...data } })
 }
 

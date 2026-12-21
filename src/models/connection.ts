@@ -1,5 +1,6 @@
 import { atomic } from './database'
 import { initializeDefaults } from './taskStatus.model'
+import { initializeDefaults as initializeWorkspaceDefaults } from './workspace.model'
 import { getPrismaClient, releasePrismaClient } from '../prisma/client'
 
 export async function connectDatabase(databaseUrl: string): Promise<void> {
@@ -15,5 +16,8 @@ export async function disconnectDatabase(): Promise<void> {
 }
 
 export async function initializeDatabase(): Promise<void> {
-  await atomic(initializeDefaults)
+  await atomic(async () => {
+    await initializeDefaults()
+    await initializeWorkspaceDefaults()
+  })
 }
