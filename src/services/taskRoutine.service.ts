@@ -4,6 +4,7 @@ import { activeProfileId } from './profileSession'
 import * as model from '../models/taskRoutine.model'
 import type { TaskRoutine } from '../models/taskRoutine.model'
 import * as executions from '../models/routineExecution.model'
+import * as workspaces from '../models/workspace.model'
 import { atomic } from '../models/database'
 import type { TaskRoutineData } from '../shared/api'
 import type { RoutineItem } from '../shared/task'
@@ -82,14 +83,28 @@ function normalize(data: TaskRoutineData, old?: TaskRoutine): TaskRoutineData {
     status: data.status === 'waiting' && data.startsAt <= now ? 'active' : data.status
   }
 }
+async function existingWorkspaceId(value: unknown): Promise<string> {
+  rule(typeof value === 'string' && value.length > 0, 'Selecione um workspace válido.')
+  const workspace = await workspaces.findById(value)
+  rule(workspace !== null, 'O workspace informado não existe.')
+  return value
+}
 export function create(data: TaskRoutineData, id?: string): Promise<TaskRoutine> {
-  return atomic(async () =>
-    model.create({ ...(await check(normalize(data))), workspaceId: defaultWorkspaceId() }, id)
-  )
+  return atomic(async () => {
+    const workspaceId = await existingWorkspaceId(
+      data.workspaceId === undefined ? defaultWorkspaceId() : data.workspaceId
+    )
+    const input = await check(normalize(data))
+    return model.create({ ...input, workspaceId }, id)
+  })
 }
 export function update(id: string, data: Partial<TaskRoutineData>): Promise<TaskRoutine> {
   return atomic(async () => {
     const current = await findById(id)
+    const workspaceId =
+      Object.prototype.hasOwnProperty.call(data, 'workspaceId') && data.workspaceId !== undefined
+        ? await existingWorkspaceId(data.workspaceId)
+        : current.workspaceId
     const input = await check(
       normalize(
         {
@@ -97,7 +112,8 @@ export function update(id: string, data: Partial<TaskRoutineData>): Promise<Task
           items: current.items as unknown as RoutineItem[],
           pausedItemStates:
             current.pausedItemStates as unknown as TaskRoutineData['pausedItemStates'],
-          ...data
+          ...data,
+          workspaceId
         },
         current
       ),
@@ -111,6 +127,7 @@ export function update(id: string, data: Partial<TaskRoutineData>): Promise<Task
     )
     return model.update(id, {
       ...data,
+      workspaceId,
       items: input.items,
       pausedItemStates: input.pausedItemStates,
       status: input.status
@@ -257,7 +274,7 @@ export async function processDue(now = new Date()): Promise<RoutineNotice[]> {
         if ((await executions.findById(key))?.taskId) continue
         try {
           const created = await atomic(async () => {
-            const task = await instantiate(item.content, at)
+            const task = await instantiate(item.content, record.workspaceId, at)
             const log = { taskId: task.id, error: null, completedAt: new Date() }
             if (await executions.findById(key)) await executions.update(key, log)
             else await executions.create({ ...key, ...log })

@@ -116,7 +116,14 @@ test('sync token, commit and pull work end-to-end with an external API', async (
       { value: preferences },
       source.id
     )
-    await call(api, '/tasks', 'POST', { title: 'Tarefa sincronizada' }, source.id, 201)
+    await call(
+      api,
+      '/workspaces/general/tasks',
+      'POST',
+      { title: 'Tarefa sincronizada' },
+      source.id,
+      201
+    )
     await call(
       api,
       '/settings',
@@ -170,7 +177,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     )
     const attached = await call(api, '/sync/token', 'PUT', { token }, target.id)
     assert.equal(attached.ok, true)
-    await call(api, '/tasks', 'POST', { title: 'Tarefa local' }, target.id, 201)
+    await call(api, '/workspaces/general/tasks', 'POST', { title: 'Tarefa local' }, target.id, 201)
     const beforeFirstPull = await call(api, '/sync/status', 'GET', undefined, target.id)
     assert.equal(isSyncOutOfDate(beforeFirstPull), true)
 
@@ -196,7 +203,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
       ['sync.custom']
     )
     // A prévia não pode alterar dados nem o estado de sincronização.
-    const stillLocal = await call(api, '/tasks', 'GET', undefined, target.id)
+    const stillLocal = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
     assert.deepEqual(
       stillLocal.map((task) => task.title),
       ['Tarefa local']
@@ -208,7 +215,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(pulled.applied, true)
     assert.equal(pulled.profileName, 'Sync A')
     assert.equal(pulled.summary.tasks, 1)
-    const targetTasks = await call(api, '/tasks', 'GET', undefined, target.id)
+    const targetTasks = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
     assert.equal(targetTasks.length, 1)
     assert.equal(targetTasks[0].title, 'Tarefa sincronizada')
     const selected = await call(api, '/profiles/selected', 'GET', undefined, null)
@@ -261,7 +268,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     )
     const wrong = await call(api, '/sync/pull', 'POST', undefined, target.id, 400)
     assert.equal(wrong.code, 'SYNC_INVALID_PACKAGE')
-    const unchanged = await call(api, '/tasks', 'GET', undefined, target.id)
+    const unchanged = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
     assert.equal(unchanged.length, 1)
 
     requestLog = []
@@ -290,7 +297,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     const emptyPull = await call(api, '/sync/pull', 'POST', undefined, target.id)
     assert.equal(emptyPull.applied, false)
     assert.equal(emptyPull.summary, null)
-    const stillThere = await call(api, '/tasks', 'GET', undefined, target.id)
+    const stillThere = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
     assert.equal(stillThere.length, 1)
     const afterEmptyPull = await call(api, '/sync/status', 'GET', undefined, target.id)
     assert.equal(afterEmptyPull.hasToken, true)

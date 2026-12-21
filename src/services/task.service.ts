@@ -1,12 +1,13 @@
 import * as model from '../models/task.model'
 import type { Task } from '../models/task.model'
 import * as statuses from '../models/taskStatus.model'
+import * as workspaces from '../models/workspace.model'
 import * as sessions from '../models/timeEntry.model'
 import { atomic } from '../models/database'
 import type { TaskInput, TaskFilters } from '../shared/api'
+import type { ReminderTask } from '../shared/taskReminders'
 import { requireRecord } from '../shared/apiError'
 import { dateRange, rule } from './rules'
-import { defaultWorkspaceId } from '../models/workspaceDefaults'
 
 export function findAll(filters: TaskFilters = {}): Promise<Task[]> {
   return model.findAll(filters)
@@ -14,13 +15,33 @@ export function findAll(filters: TaskFilters = {}): Promise<Task[]> {
 export async function findById(id: string): Promise<Task> {
   return requireRecord(await model.findById(id))
 }
-export function findPending(): Promise<Task[]> {
-  return model.findPending()
+export function findPending(workspaceId: string): Promise<Task[]> {
+  return model.findPending(workspaceId)
 }
-async function parentCheck(parentId?: string | null, current?: Task): Promise<void> {
+export async function findForReminders(): Promise<ReminderTask[]> {
+  const [rows, allWorkspaces] = await Promise.all([model.findAll(), workspaces.findAll()])
+  const names = new Map(allWorkspaces.map((workspace) => [workspace.id, workspace.name]))
+  const convert = (row: (typeof rows)[number]): ReminderTask => ({
+    id: row.id,
+    workspaceId: row.workspaceId,
+    workspaceName: names.get(row.workspaceId) ?? '',
+    title: row.title,
+    status: row.statusName,
+    startAt: row.startAt?.toISOString() ?? null,
+    dueAt: row.dueAt?.toISOString() ?? null,
+    subtasks: rows.filter((child) => child.parentTaskId === row.id).map(convert)
+  })
+  return rows.filter((row) => row.parentTaskId === null).map(convert)
+}
+async function parentCheck(
+  parentId?: string | null,
+  workspaceId?: string,
+  current?: Task
+): Promise<void> {
   if (!parentId) return
   rule(parentId !== current?.id, 'Uma tarefa não pode ser sua própria subtarefa.')
   const parent = await findById(parentId)
+  rule(parent.workspaceId === workspaceId, 'A subtarefa deve pertencer ao mesmo workspace do pai.')
   rule(parent.parentTaskId === null, 'Subtarefas não podem conter subtarefas.')
   if (current)
     rule(
@@ -43,18 +64,20 @@ async function syncParent(parentId: string | null): Promise<void> {
     await sessions.stopForTask(parentId, new Date())
   }
 }
-export function create(data: TaskInput): Promise<Task> {
+export function create(data: TaskInput, workspaceId: string): Promise<Task> {
   return atomic(async () => {
-    await parentCheck(data.parentTaskId)
+    requireRecord(await workspaces.findById(workspaceId))
+    await parentCheck(data.parentTaskId, workspaceId)
     dateRange(data.startAt, data.dueAt)
     const statusName =
       data.statusName ??
       requireRecord((await statuses.findAll()).find((status) => status.isInitial) ?? null).name
     const status = requireRecord(await statuses.findById(statusName))
-    const siblings = await model.findAll({ parentTaskId: data.parentTaskId ?? null })
+    const parentTaskId = data.parentTaskId ?? null
+    const siblings = await model.findAll({ workspaceId, parentTaskId })
     const result = await model.create({
       ...data,
-      workspaceId: defaultWorkspaceId(),
+      workspaceId,
       statusName,
       completedAt: status.isCompleted ? new Date() : null,
       position: data.position ?? Math.max(-1, ...siblings.map((task) => task.position)) + 1
@@ -65,9 +88,13 @@ export function create(data: TaskInput): Promise<Task> {
 }
 export function update(id: string, data: Partial<TaskInput>): Promise<Task> {
   return atomic(async () => {
+    rule(
+      !Object.prototype.hasOwnProperty.call(data, 'workspaceId'),
+      'O workspace da tarefa não pode ser alterado.'
+    )
     const current = await findById(id)
     const input = { ...current, ...data }
-    await parentCheck(input.parentTaskId, current)
+    await parentCheck(input.parentTaskId, current.workspaceId, current)
     dateRange(input.startAt, input.dueAt)
     const status = requireRecord(await statuses.findById(input.statusName))
     const result = await model.update(id, {

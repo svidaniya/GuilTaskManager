@@ -110,33 +110,37 @@ export function templateDate(
 }
 export function instantiate(
   content: TaskTemplateContent,
+  workspaceId: string,
   occurrenceAt = new Date()
 ): Promise<WorkspaceTask> {
   return atomic(async () => {
     await checkContent(content)
-    const root = await taskService.create({
-      title: content.title,
-      description: content.description,
-      priority: content.priority,
-      estimatedSeconds: content.estimatedSeconds,
-      startAt: templateDate(
-        content.startScheduleMode,
-        content.startDayOffset,
-        content.startFixedTime,
-        content.startElapsedMinutes,
-        occurrenceAt
-      ),
-      dueAt: templateDate(
-        content.dueScheduleMode,
-        content.dueDayOffset,
-        content.dueFixedTime,
-        content.dueElapsedMinutes,
-        occurrenceAt
-      )
-    })
+    const root = await taskService.create(
+      {
+        title: content.title,
+        description: content.description,
+        priority: content.priority,
+        estimatedSeconds: content.estimatedSeconds,
+        startAt: templateDate(
+          content.startScheduleMode,
+          content.startDayOffset,
+          content.startFixedTime,
+          content.startElapsedMinutes,
+          occurrenceAt
+        ),
+        dueAt: templateDate(
+          content.dueScheduleMode,
+          content.dueDayOffset,
+          content.dueFixedTime,
+          content.dueElapsedMinutes,
+          occurrenceAt
+        )
+      },
+      workspaceId
+    )
     for (const tagId of content.tagIds) await taskLinks.create({ taskId: root.id, tagId })
     for (const child of content.subtasks)
-      await taskService.create({ title: child.title, parentTaskId: root.id })
+      await taskService.create({ title: child.title, parentTaskId: root.id }, workspaceId)
     return workspace.findById(root.id)
   })
 }

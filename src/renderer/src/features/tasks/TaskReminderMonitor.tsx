@@ -19,7 +19,7 @@ export function TaskReminderMonitor(): null {
       const fromTime = lastCheckedAt.current ?? checkedAt
       try {
         const [tasks, statuses] = await Promise.all([
-          apiData.tasks.list(),
+          apiData.tasks.listForReminders(),
           apiData.statuses.list()
         ])
         if (cancelled) return

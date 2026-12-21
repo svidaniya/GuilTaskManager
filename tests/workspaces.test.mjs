@@ -284,23 +284,32 @@ test('workspace API enforces Geral, uniqueness, active selection, routine lock a
     assert.equal((await request('/settings/workspaces.activeId')).value, 'general')
     await request('/workspaces/active', 'PUT', { workspaceId: work.id })
 
-    // Existing task flows keep working and create data in Geral during phase 01.
-    const generalTask = await request('/tasks', 'POST', { title: 'Tarefa geral' }, 201)
+    // Task collections are explicit about their workspace; the old global collection is gone.
+    const generalTask = await request(
+      '/workspaces/general/tasks',
+      'POST',
+      { title: 'Tarefa geral' },
+      201
+    )
     assert.equal(generalTask.workspaceId, 'general')
-    const child = await request(
-      '/tasks',
+    const generalWithChild = await request(
+      '/workspaces/general/tasks',
       'POST',
       { title: 'Subtarefa geral', parentTaskId: generalTask.id },
       201
     )
-    assert.equal(child.workspaceId, 'general')
+    assert.equal(generalWithChild.subtasks[0].workspaceId, 'general')
     const workspaceTask = await request(
-      '/workspace/tasks',
+      '/workspaces/general/tasks',
       'POST',
       { title: 'Outra tarefa geral' },
       201
     )
     assert.equal(workspaceTask.workspaceId, 'general')
+    await request('/tasks', 'GET', undefined, 404)
+    await request('/tasks', 'POST', { title: 'Sem workspace' }, 404)
+    await request('/workspace/tasks', 'GET', undefined, 404)
+    await request('/workspace/tasks', 'POST', { title: 'Sem workspace' }, 404)
 
     const routine = await request(
       '/task-routines',
@@ -313,11 +322,11 @@ test('workspace API enforces Geral, uniqueness, active selection, routine lock a
     assert.equal(listed.workspaces.find((item) => item.id === 'general').taskCount, 3)
     assert.equal(listed.workspaces.find((item) => item.id === 'general').routineCount, 1)
 
-    // Until phase 03 exposes the field, simulate a routine pointing to a custom workspace.
-    await getPrismaClient().taskRoutine.update({
-      where: { id: routine.id },
-      data: { workspaceId: work.id }
+    // The routine API points the routine to a custom workspace and locks it.
+    const redirected = await request(`/task-routines/${routine.id}`, 'PUT', {
+      workspaceId: work.id
     })
+    assert.equal(redirected.workspaceId, work.id)
     listed = await request('/workspaces')
     assert.equal(listed.workspaces.find((item) => item.id === work.id).routineCount, 1)
     const editBlocked = await request(`/workspaces/${work.id}`, 'PUT', { name: 'Bloqueado' }, 409)
@@ -326,10 +335,10 @@ test('workspace API enforces Geral, uniqueness, active selection, routine lock a
     assert.match(deleteBlocked.message, /rotina/)
     assert.ok((await request('/workspaces')).workspaces.some((item) => item.id === work.id))
 
-    await getPrismaClient().taskRoutine.update({
-      where: { id: routine.id },
-      data: { workspaceId: 'general' }
+    const released = await request(`/task-routines/${routine.id}`, 'PUT', {
+      workspaceId: 'general'
     })
+    assert.equal(released.workspaceId, 'general')
     await request(`/workspaces/${work.id}`, 'PUT', { description: 'Liberado' })
     await request(`/workspaces/${work.id}`, 'DELETE')
     listed = await request('/workspaces')

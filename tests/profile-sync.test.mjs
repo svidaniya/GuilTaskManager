@@ -78,7 +78,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     )
     const task = await call(
       api,
-      '/tasks',
+      '/workspaces/general/tasks',
       'POST',
       {
         title: 'Estudar',
@@ -91,14 +91,15 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       source.id,
       201
     )
-    const child = await call(
+    const childView = await call(
       api,
-      '/tasks',
+      '/workspaces/general/tasks',
       'POST',
       { title: 'Ler resumo', parentTaskId: task.id },
       source.id,
       201
     )
+    const child = childView.subtasks[0]
     // PART 2
     await call(api, '/task-tags', 'POST', { taskId: task.id, tagId: tag.id }, source.id, 201)
     await call(

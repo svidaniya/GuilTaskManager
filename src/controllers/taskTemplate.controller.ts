@@ -36,9 +36,11 @@ export async function duplicate(request: Request, response: Response): Promise<v
   response.status(201).json({ data: await service.duplicate(v.param(request)) })
 }
 export async function instantiate(request: Request, response: Response): Promise<void> {
-  response.status(201).json({
-    data: await service.instantiate(
-      v.body<TaskTemplateContent>(request.body, contentFields, Object.keys(contentFields))
-    )
-  })
+  const instantiateFields = { ...contentFields, workspaceId: v.workspaceId }
+  const { workspaceId, ...content } = v.body<TaskTemplateContent & { workspaceId: string }>(
+    request.body,
+    instantiateFields,
+    [...Object.keys(contentFields), 'workspaceId']
+  )
+  response.status(201).json({ data: await service.instantiate(content, workspaceId) })
 }

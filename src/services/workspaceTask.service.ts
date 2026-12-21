@@ -2,6 +2,7 @@ import * as tasks from '../models/task.model'
 import * as links from '../models/taskTag.model'
 import * as tags from '../models/tag.model'
 import * as statuses from '../models/taskStatus.model'
+import * as workspaces from '../models/workspace.model'
 import * as service from './task.service'
 import * as taskTags from './taskTag.service'
 import { atomic } from '../models/database'
@@ -10,12 +11,14 @@ import { requireRecord } from '../shared/apiError'
 import type { TaskInput } from '../shared/api'
 import type { Task } from '../shared/task'
 
-export async function findAll(): Promise<Task[]> {
-  const rows = await tasks.findAll()
-  const assignments = await links.findAll()
-  const allTags = await tags.findAll()
+async function toTaskList(rows: Awaited<ReturnType<typeof tasks.findAll>>): Promise<Task[]> {
+  const [assignments, allTags, allStatuses] = await Promise.all([
+    links.findAll(),
+    tags.findAll(),
+    statuses.findAll()
+  ])
   const completed = new Set(
-    (await statuses.findAll()).filter((status) => status.isCompleted).map((status) => status.name)
+    allStatuses.filter((status) => status.isCompleted).map((status) => status.name)
   )
   const convert = (row: (typeof rows)[number]): Task => {
     const children = rows.filter((child) => child.parentTaskId === row.id).map(convert)
@@ -39,15 +42,19 @@ export async function findAll(): Promise<Task[]> {
   }
   return rows.filter((row) => row.parentTaskId === null).map(convert)
 }
+export async function findAll(workspaceId: string): Promise<Task[]> {
+  requireRecord(await workspaces.findById(workspaceId))
+  return toTaskList(await tasks.findAll({ workspaceId }))
+}
 export async function findById(id: string): Promise<Task> {
-  const all = await findAll()
+  const all = await toTaskList(await tasks.findAll())
   return requireRecord(
     all.flatMap((task) => [task, ...task.subtasks]).find((task) => task.id === id) ?? null
   )
 }
-export function create(data: TaskInput): Promise<Task> {
+export function create(workspaceId: string, data: TaskInput): Promise<Task> {
   return atomic(async () => {
-    const record = await service.create(data)
+    const record = await service.create(data, workspaceId)
     return findById(record.parentTaskId ?? record.id)
   })
 }

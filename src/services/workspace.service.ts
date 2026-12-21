@@ -105,7 +105,9 @@ async function assertUnused(
     conflict(
       `Este workspace está em uso por ${
         routineCount === 1 ? 'uma rotina' : `${routineCount} rotinas`
-      } e não pode ser ${action}.`
+      }. Troque o workspace ${routineCount === 1 ? 'da rotina' : 'das rotinas'} antes de ${
+        action === 'editado' ? 'editá-lo' : 'excluí-lo'
+      }.`
     )
 }
 

@@ -1,5 +1,6 @@
 import type { Request } from 'express'
 import { ApiError } from '../shared/apiError'
+import { GENERAL_WORKSPACE_ID } from '../shared/workspace'
 
 type Parser = (value: unknown) => unknown
 export function invalid(message = 'Entrada inválida.'): never {
@@ -30,6 +31,10 @@ export function uuid(value: unknown): string {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))
     invalid('Identificador inválido.')
   return value
+}
+export function workspaceId(value: unknown): string {
+  if (value === GENERAL_WORKSPACE_ID) return GENERAL_WORKSPACE_ID
+  return uuid(value)
 }
 export function integer(min = 0, max = 2147483647): (value: unknown) => number {
   return (value) => {

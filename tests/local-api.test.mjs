@@ -173,20 +173,34 @@ test('every entity supports REST CRUD against a migrated SQLite database', async
     await request('/task-statuses/Reviewed', 'GET', undefined, 404)
 
     const task = await request(
-      '/tasks',
+      '/workspaces/general/tasks',
       'POST',
       { title: 'Study', completeWhenSubtasksComplete: true },
       201
     )
     await request(`/tasks/${task.id}`, 'PUT', { title: 'Study updated' })
     assert.equal((await request(`/tasks/${task.id}`)).title, 'Study updated')
-    const child = await request('/tasks', 'POST', { title: 'Chapter', parentTaskId: task.id }, 201)
-    await request('/tasks', 'POST', { title: 'Invalid nested child', parentTaskId: child.id }, 400)
+    const childView = await request(
+      '/workspaces/general/tasks',
+      'POST',
+      { title: 'Chapter', parentTaskId: task.id },
+      201
+    )
+    assert.equal(childView.id, task.id)
+    const child = childView.subtasks[0]
+    await request(
+      '/workspaces/general/tasks',
+      'POST',
+      { title: 'Invalid nested child', parentTaskId: child.id },
+      400
+    )
     await request(`/tasks/${child.id}/done`, 'PATCH')
     assert.ok((await request(`/tasks/${task.id}`)).completedAt)
     await request(`/tasks/${task.id}/pending`, 'PATCH')
     assert.equal((await request(`/tasks/${task.id}`)).completedAt, null)
-    assert.ok((await request('/tasks/pending')).some((item) => item.id === task.id))
+    assert.ok(
+      (await request('/tasks/pending?workspaceId=general')).some((item) => item.id === task.id)
+    )
 
     const tag = await request('/tags', 'POST', { name: 'School', color: '#ABCDEF' }, 201)
     await request(`/tags/${tag.id}`, 'PUT', { name: 'School updated' })
@@ -236,7 +250,12 @@ test('every entity supports REST CRUD against a migrated SQLite database', async
     await request(`/tasks/${task.id}/done`, 'PATCH')
     assert.ok((await request(`/time-entries/${started.data.id}`)).endedAt)
     await request(`/time-entries/${started.data.id}`, 'DELETE')
-    await request('/tasks', 'POST', { title: 'Invalid date', startAt: '2026-02-30T00:00:00Z' }, 400)
+    await request(
+      '/workspaces/general/tasks',
+      'POST',
+      { title: 'Invalid date', startAt: '2026-02-30T00:00:00Z' },
+      400
+    )
 
     const content = {
       title: 'Template task',
@@ -298,7 +317,7 @@ test('every entity supports REST CRUD against a migrated SQLite database', async
     await request(executionPath, 'GET', undefined, 404)
 
     for (const path of [
-      '/tasks',
+      '/workspaces/general/tasks',
       '/tags',
       '/time-entries',
       '/time-adjustments',
@@ -310,10 +329,10 @@ test('every entity supports REST CRUD against a migrated SQLite database', async
     }
     await request('/tasks/not-an-id', 'GET', undefined, 400)
     await request(`/tasks/${randomUUID()}`, 'GET', undefined, 404)
-    await request('/tasks', 'POST', { title: '' }, 400)
-    await request('/tasks', 'POST', { title: 'Injection', where: {} }, 400)
+    await request('/workspaces/general/tasks', 'POST', { title: '' }, 400)
+    await request('/workspaces/general/tasks', 'POST', { title: 'Injection', where: {} }, 400)
     await request(
-      '/tasks',
+      '/workspaces/general/tasks',
       'POST',
       { title: 'Bad dates', startAt: '2026-01-02T00:00:00Z', dueAt: '2026-01-01T00:00:00Z' },
       400
@@ -372,7 +391,13 @@ test('profile CRUD preserves isolated databases, pauses timers and rejects stale
     const first = await call('/profiles', 'POST', { name: 'First', avatar: null }, null, 201)
     const second = await call('/profiles', 'POST', { name: 'Second', avatar: null }, null, 201)
     await call(`/profiles/${first.id}/activate`, 'POST')
-    const task = await call('/tasks', 'POST', { title: 'Private' }, first.id, 201)
+    const task = await call(
+      '/workspaces/general/tasks',
+      'POST',
+      { title: 'Private' },
+      first.id,
+      201
+    )
     await call('/settings', 'POST', { key: 'isolated', value: 'first' }, first.id, 201)
     await call(
       '/time-entries',
@@ -382,16 +407,19 @@ test('profile CRUD preserves isolated databases, pauses timers and rejects stale
       201
     )
     await call(`/profiles/${second.id}/activate`, 'POST')
-    await call('/tasks', 'GET', undefined, first.id, 409)
-    assert.equal((await call('/tasks', 'GET', undefined, second.id)).length, 0)
+    await call('/workspaces/general/tasks', 'GET', undefined, first.id, 409)
+    assert.equal((await call('/workspaces/general/tasks', 'GET', undefined, second.id)).length, 0)
     assert.equal((await call('/settings', 'GET', undefined, second.id)).length, 0)
     await call(`/profiles/${second.id}`, 'PUT', { name: 'Renamed', avatar: null })
     await call(`/profiles/${first.id}/activate`, 'POST')
-    assert.equal((await call('/tasks', 'GET', undefined, first.id))[0].title, 'Private')
+    assert.equal(
+      (await call('/workspaces/general/tasks', 'GET', undefined, first.id))[0].title,
+      'Private'
+    )
     assert.equal((await call('/settings/isolated', 'GET', undefined, first.id)).value, 'first')
     assert.ok((await call('/time-entries', 'GET', undefined, first.id))[0].endedAt)
     await call('/profiles/leave', 'POST')
-    await call('/tasks', 'GET', undefined, first.id, 409)
+    await call('/workspaces/general/tasks', 'GET', undefined, first.id, 409)
     assert.equal(await call(`/profiles/${first.id}/tasks`, 'DELETE'), 1)
     await call(`/profiles/${first.id}`, 'DELETE')
     assert.equal(

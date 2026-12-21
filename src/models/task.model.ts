@@ -28,9 +28,9 @@ export function remove(id: string): Promise<Task> {
 
 import { ApiError } from '../shared/apiError'
 
-export function findPending(): Promise<Task[]> {
+export function findPending(workspaceId: string): Promise<Task[]> {
   return database().task.findMany({
-    where: { status: { isCompleted: false, isCancelled: false } },
+    where: { workspaceId, status: { isCompleted: false, isCancelled: false } },
     orderBy: { position: 'asc' }
   })
 }

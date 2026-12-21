@@ -35,6 +35,7 @@ export type TaskPriority = (typeof taskPriorities)[number]
 
 export interface Task {
   id: string
+  workspaceId: string
   title: string
   status: TaskStatus
   position: number
@@ -151,6 +152,7 @@ export interface RoutineItem {
 
 export interface TaskRoutine {
   id: string
+  workspaceId: string
   name: string
   icon?: string
   description: string

@@ -1,5 +1,7 @@
 import { request, HttpError, setProfileContext, profileContext } from './client'
 import type { Profile } from '../../../shared/profile'
+import type { ReminderTask } from '../../../shared/taskReminders'
+import { GENERAL_WORKSPACE_ID } from '../../../shared/workspace'
 import type { ProfileImportResult, ProfileJson } from '../../../shared/profileSync'
 import type {
   SyncActionResult,
@@ -122,9 +124,12 @@ export const data = {
     remove: (id: string): Promise<boolean> => remove(`/settings/${key(id)}`)
   },
   tasks: {
-    list: (): Promise<Task[]> => value('/workspace/tasks'),
-    create: (input: CreateTaskInput): Promise<Task> =>
-      value('/workspace/tasks', send('POST', input)),
+    // Phase 04 replaces these defaults with the active workspace.
+    list: (workspaceId = GENERAL_WORKSPACE_ID): Promise<Task[]> =>
+      value(`/workspaces/${key(workspaceId)}/tasks`),
+    listForReminders: (): Promise<ReminderTask[]> => value('/tasks/reminders'),
+    create: (input: CreateTaskInput, workspaceId = GENERAL_WORKSPACE_ID): Promise<Task> =>
+      value(`/workspaces/${key(workspaceId)}/tasks`, send('POST', input)),
     update: (id: string, input: UpdateTaskInput): Promise<Task> => {
       const { status, ...fields } = input
       return value(
@@ -217,14 +222,17 @@ export const data = {
     duplicate: (id: string): Promise<TaskTemplate> =>
       value(`/task-templates/${key(id)}/duplicate`, send('POST')),
     delete: (id: string): Promise<boolean> => remove(`/task-templates/${key(id)}`),
-    createTask: (content: TaskTemplateContent): Promise<Task> =>
-      value('/task-templates/instantiate', send('POST', content))
+    createTask: (content: TaskTemplateContent, workspaceId = GENERAL_WORKSPACE_ID): Promise<Task> =>
+      value('/task-templates/instantiate', send('POST', { ...content, workspaceId }))
   },
   routines: {
     list: (): Promise<TaskRoutine[]> => value('/task-routines'),
-    save: (routine: TaskRoutine): Promise<TaskRoutine> => {
+    save: (
+      routine: Omit<TaskRoutine, 'workspaceId'> & { workspaceId?: string }
+    ): Promise<TaskRoutine> => {
       const {
         id,
+        workspaceId,
         name,
         icon,
         description,
@@ -240,6 +248,7 @@ export const data = {
         '/task-routines/save',
         send('POST', {
           id,
+          ...(workspaceId === undefined ? {} : { workspaceId }),
           name,
           icon,
           description,

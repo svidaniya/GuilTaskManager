@@ -7,6 +7,7 @@ import * as v from './validation'
 import { routineItems, pausedItemStates } from './taskTemplate.validation'
 
 const fields = {
+  workspaceId: v.workspaceId,
   name: v.text(MAX_ROUTINE_NAME_LENGTH),
   icon: v.nullable(v.text(100)),
   description: v.text(MAX_ROUTINE_DESCRIPTION_LENGTH, true),

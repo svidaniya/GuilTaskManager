@@ -53,6 +53,7 @@ export interface TimeAdjustmentData {
 }
 export type TaskTemplateData = Partial<TaskTemplateContent> & { name: string; title: string }
 export interface TaskRoutineData {
+  workspaceId?: string
   name: string
   icon?: string | null
   description?: string
@@ -72,6 +73,7 @@ export interface RoutineExecutionData {
   completedAt?: Date | null
 }
 export interface TaskFilters {
+  workspaceId?: string
   statusName?: string
   parentTaskId?: string | null
   priority?: TaskPriority

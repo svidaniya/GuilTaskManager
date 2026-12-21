@@ -18,25 +18,12 @@ const fields = {
   completeWhenSubtasksComplete: v.boolean
 }
 
-export async function findAll(request: Request, response: Response): Promise<void> {
-  response.json({
-    data: await service.findAll(
-      v.query(request, {
-        statusName: v.text(40),
-        parentTaskId: (value: unknown) => (value === 'null' ? null : v.uuid(value)),
-        priority: v.choice(taskPriorities)
-      })
-    )
-  })
+export async function findForReminders(_request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.findForReminders() })
 }
 
 export async function findById(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.findById(v.param(request)) })
-}
-
-export async function create(request: Request, response: Response): Promise<void> {
-  const data = v.body<TaskInput>(request.body, fields, ['title'])
-  response.status(201).json({ data: await service.create(data) })
 }
 
 export async function update(request: Request, response: Response): Promise<void> {
@@ -48,8 +35,9 @@ export async function remove(request: Request, response: Response): Promise<void
   response.json({ data: await service.remove(v.param(request)) })
 }
 
-export async function findPending(_request: Request, response: Response): Promise<void> {
-  response.json({ data: await service.findPending() })
+export async function findPending(request: Request, response: Response): Promise<void> {
+  const query = v.query<{ workspaceId: string }>(request, { workspaceId: v.workspaceId })
+  response.json({ data: await service.findPending(query.workspaceId) })
 }
 export async function markAsDone(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.markAsDone(v.param(request)) })

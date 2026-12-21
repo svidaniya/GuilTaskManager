@@ -116,7 +116,7 @@ const request = async (path, body) => {
 }
 
 test('HTTP controllers preserve name, title, description and avatar boundaries', async () => {
-  for (const path of ['/tasks', '/workspace/tasks']) {
+  for (const path of ['/workspaces/general/tasks']) {
     const good = await request(path, {
       title: 't'.repeat(config.MAX_TASK_TITLE_LENGTH),
       description: 'd'.repeat(config.MAX_TASK_DESCRIPTION_LENGTH)

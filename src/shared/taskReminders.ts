@@ -1,5 +1,16 @@
-import type { TaskStatusDefinition, Task } from './task'
+import type { TaskStatusDefinition } from './task'
 import type { TaskReminderOption, TaskReminderPreferences } from './preferences'
+
+export interface ReminderTask {
+  id: string
+  workspaceId: string
+  workspaceName: string
+  title: string
+  status: TaskStatusDefinition['name']
+  startAt: string | null
+  dueAt: string | null
+  subtasks: ReminderTask[]
+}
 
 export interface DueTaskReminder {
   taskId: string
@@ -18,7 +29,7 @@ function formatDuration(minutes: number): string {
   return parts.join(' e ')
 }
 
-function flattenTasks(tasks: readonly Task[]): Task[] {
+function flattenTasks(tasks: readonly ReminderTask[]): ReminderTask[] {
   return tasks.flatMap((task) => [task, ...flattenTasks(task.subtasks)])
 }
 
@@ -27,7 +38,7 @@ function enabledIntervals(options: readonly TaskReminderOption[]): number[] {
 }
 
 export function getDueTaskReminders(
-  tasks: readonly Task[],
+  tasks: readonly ReminderTask[],
   statuses: readonly TaskStatusDefinition[],
   preferences: TaskReminderPreferences,
   fromTime: number,

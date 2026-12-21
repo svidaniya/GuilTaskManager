@@ -20,16 +20,22 @@ const fields = {
   completeWhenSubtasksComplete: v.boolean,
   tagIds
 }
-export async function findAll(_request: Request, response: Response): Promise<void> {
-  response.json({ data: await service.findAll() })
+function workspaceId(request: Request): string {
+  return v.param(request, 'workspaceId', v.workspaceId)
+}
+export async function findAll(request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.findAll(workspaceId(request)) })
 }
 export async function findById(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.findById(v.param(request)) })
 }
 export async function create(request: Request, response: Response): Promise<void> {
-  response
-    .status(201)
-    .json({ data: await service.create(v.body<TaskInput>(request.body, fields, ['title'])) })
+  response.status(201).json({
+    data: await service.create(
+      workspaceId(request),
+      v.body<TaskInput>(request.body, fields, ['title'])
+    )
+  })
 }
 export async function update(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.update(v.param(request), v.body(request.body, fields)) })

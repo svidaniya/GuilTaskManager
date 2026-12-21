@@ -27,12 +27,16 @@ export function findById(id: string): Promise<TaskRoutine | null> {
   return database().taskRoutine.findUnique({ where: { id } })
 }
 
-export function update(id: string, data: Partial<TaskRoutineData>): Promise<TaskRoutine> {
-  const { items, pausedItemStates, ...rest } = data
+export function update(
+  id: string,
+  data: Partial<TaskRoutineData> & { workspaceId?: string }
+): Promise<TaskRoutine> {
+  const { items, pausedItemStates, workspaceId, ...rest } = data
   return database().taskRoutine.update({
     where: { id },
     data: {
       ...rest,
+      ...(workspaceId !== undefined ? { workspaceId } : {}),
       ...(items !== undefined ? { items: jsonInput(items) } : {}),
       ...(pausedItemStates !== undefined ? { pausedItemStates: jsonInput(pausedItemStates) } : {})
     }
