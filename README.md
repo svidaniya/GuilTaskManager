@@ -67,6 +67,19 @@ Personalize também o nome e o avatar de cada perfil.
  
 Electron, React e TypeScript.
  
+## Versionamento
+
+```
+x . y . z - estado
+│   │   │ └─ -beta = pré-release · vazio = estável
+│   │   └──── correções de bugs
+│   └──────── pequenas mudanças
+└──────────── grandes mudanças
+
+2.0.0-beta → 2.0.1-beta → 2.0.1 → 2.1.0 → 3.0.0-beta
+  grande       correção estável   pequena nova grande
+```
+
 ## Use e modifique à vontade
  
 - Baixe e use sem pagar nada e sem criar conta.
