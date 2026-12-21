@@ -41,7 +41,14 @@ import {
 import { TaskTable } from './TaskTable'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { TaskTemplatesDialog } from './TaskTemplatesDialog'
-import { useActiveWorkspace } from '../workspaces/workspaceContext'
+import { useContentWorkspace } from '../workspaces/workspaceContext'
+import {
+  getCachedWorkspaceData,
+  setCachedStatuses,
+  setCachedTags,
+  setCachedTasks,
+  setCachedTracker
+} from '../workspaces/workspaceDataCache'
 
 // main.css: task-created 280ms + 40ms cleanup margin; task-removed 180ms + 10ms.
 const TASK_ENTER_CLEANUP_MS = 320
@@ -71,13 +78,24 @@ export function TaskWorkspace({
   }) => React.ReactNode
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
-  const { id: workspaceId } = useActiveWorkspace()
+  const { id: workspaceId } = useContentWorkspace()
   const priorityLabel = usePriorityLabel()
-  const [tasks, setTasks] = useState<Task[]>([])
+  const [initialCache] = useState(() => getCachedWorkspaceData(workspaceId))
+  const [tasks, setTasks] = useState<Task[]>(() => initialCache?.tasks ?? [])
   const tasksRef = useRef(tasks)
+  const mutationVersionRef = useRef(0)
   useEffect(() => {
     tasksRef.current = tasks
   }, [tasks])
+  function commitTasks(next: Task[]): void {
+    mutationVersionRef.current += 1
+    tasksRef.current = next
+    setCachedTasks(workspaceId, next)
+    setTasks(next)
+  }
+  function updateTasks(updater: (current: Task[]) => Task[]): void {
+    commitTasks(updater(tasksRef.current))
+  }
   const [enteringTaskIds, setEnteringTaskIds] = useState<Set<string>>(() => new Set())
   const [exitingTaskIds, setExitingTaskIds] = useState<Set<string>>(() => new Set())
   const [localView, setLocalView] = useState(view)
@@ -107,7 +125,7 @@ export function TaskWorkspace({
       reducedMotion.removeEventListener('change', cancelForReducedMotion)
     }
   }, [activeView, preferences.reduceMotion])
-  const [isLoading, setIsLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(!initialCache)
   const [newTitle, setNewTitle] = useState('')
   const [error, setError] = useState('')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
@@ -136,9 +154,19 @@ export function TaskWorkspace({
   const [showTemplates, setShowTemplates] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<PendingTaskDeletion | null>(null)
   const [currentTime, setCurrentTime] = useState(Date.now)
-  const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
-  const [tags, setTags] = useState<Tag[]>([])
-  const [tracker, setTracker] = useState<TimeTrackerState>({ active: null, totals: {} })
+  const [statuses, setStatuses] = useState<TaskStatusDefinition[]>(
+    () => initialCache?.statuses ?? []
+  )
+  const [tags, setTags] = useState<Tag[]>(() => initialCache?.tags ?? [])
+  const [tracker, setTracker] = useState<TimeTrackerState>(
+    () => initialCache?.tracker ?? { active: null, totals: {} }
+  )
+  const trackerMutationRef = useRef(0)
+  function commitTracker(next: TimeTrackerState): void {
+    trackerMutationRef.current += 1
+    setCachedTracker(next)
+    setTracker(next)
+  }
   const [trackerBusy, setTrackerBusy] = useState(false)
   const [filters, setFilters] = useState<TaskFiltersState>({ ...EMPTY_TASK_FILTERS })
   const [organization, setOrganization] = useState<TaskOrganization>(
@@ -164,10 +192,25 @@ export function TaskWorkspace({
 
   useEffect(() => {
     let alive = true
-    void apiData.storage.get(TASK_COLLAPSED_GROUPS_STORAGE_KEY).then((value) => {
-      if (alive && Array.isArray(value)) setCollapsedGroups(new Set(value.filter((item): item is string => typeof item === 'string')))
-    }).catch((cause) => { if (alive) setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o estado dos agrupamentos.') })
-    return () => { alive = false }
+    void apiData.storage
+      .get(TASK_COLLAPSED_GROUPS_STORAGE_KEY)
+      .then((value) => {
+        if (alive && Array.isArray(value))
+          setCollapsedGroups(
+            new Set(value.filter((item): item is string => typeof item === 'string'))
+          )
+      })
+      .catch((cause) => {
+        if (alive)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Não foi possível salvar o estado dos agrupamentos.'
+          )
+      })
+    return () => {
+      alive = false
+    }
   }, [])
 
   function markTasksEntering(ids: string[]): void {
@@ -207,18 +250,33 @@ export function TaskWorkspace({
   }
 
   useEffect(() => {
+    let cancelled = false
     apiData.statuses
       .list()
-      .then(setStatuses)
-      .catch(() => setStatuses([]))
+      .then((nextStatuses) => {
+        if (cancelled) return
+        setCachedStatuses(nextStatuses)
+        setStatuses(nextStatuses)
+      })
+      .catch(() => {
+        if (!cancelled) setStatuses([])
+      })
     apiData.tags
       .list()
-      .then(setTags)
-      .catch((loadError: unknown) =>
-        setError(
-          loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tags.'
-        )
-      )
+      .then((nextTags) => {
+        if (cancelled) return
+        setCachedTags(nextTags)
+        setTags(nextTags)
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled)
+          setError(
+            loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tags.'
+          )
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
@@ -227,14 +285,26 @@ export function TaskWorkspace({
   }, [])
 
   useEffect(() => {
+    let cancelled = false
+    const trackerVersion = trackerMutationRef.current
     apiData.tracker
       .get()
-      .then(setTracker)
-      .catch((loadError: unknown) =>
-        setError(
-          loadError instanceof Error ? loadError.message : 'Não foi possível carregar o cronômetro.'
-        )
-      )
+      .then((nextTracker) => {
+        if (cancelled || trackerVersion !== trackerMutationRef.current) return
+        setCachedTracker(nextTracker)
+        setTracker(nextTracker)
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled)
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Não foi possível carregar o cronômetro.'
+          )
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   function updateOrganization(next: TaskOrganization): void {
@@ -262,9 +332,7 @@ export function TaskWorkspace({
     if (trackerBusy) return
     setTrackerBusy(true)
     try {
-      setTracker(
-        await (active ? apiData.tracker.pause(taskId) : apiData.tracker.start(taskId))
-      )
+      commitTracker(await (active ? apiData.tracker.pause(taskId) : apiData.tracker.start(taskId)))
       setCurrentTime(Date.now())
       setError('')
     } catch (trackerError) {
@@ -283,10 +351,12 @@ export function TaskWorkspace({
     let version = 0
     function refreshTasks(announceNewTasks = false): void {
       const requestVersion = ++version
+      const mutationVersion = mutationVersionRef.current
       void apiData.tasks
         .list(workspaceId)
         .then((loadedTasks) => {
           if (ignore || requestVersion !== version) return
+          if (mutationVersion !== mutationVersionRef.current) return
           if (announceNewTasks) {
             const existingIds = new Set(tasksRef.current.map((task) => task.id))
             const addedIds = loadedTasks
@@ -297,8 +367,7 @@ export function TaskWorkspace({
               playUiSound('newTask')
             }
           }
-          tasksRef.current = loadedTasks
-          setTasks(loadedTasks)
+          commitTasks(loadedTasks)
           setCurrentTime(Date.now())
           setError('')
         })
@@ -324,7 +393,7 @@ export function TaskWorkspace({
     event.preventDefault()
     try {
       const task = await apiData.tasks.create({ title: newTitle }, workspaceId)
-      setTasks((current) => [...current, task])
+      updateTasks((current) => [...current, task])
       markTasksEntering([task.id])
       setNewTitle('')
       setError('')
@@ -339,7 +408,7 @@ export function TaskWorkspace({
   async function updateTask(task: Task, operation: () => Promise<Task>): Promise<boolean> {
     try {
       const updatedTask = await operation()
-      setTasks((current) => current.map((item) => (item.id === task.id ? updatedTask : item)))
+      updateTasks((current) => current.map((item) => (item.id === task.id ? updatedTask : item)))
       setError('')
       return true
     } catch (updateError) {
@@ -354,7 +423,7 @@ export function TaskWorkspace({
     await animateTaskRemoval([task.id])
     try {
       await apiData.tasks.delete(task.id)
-      setTasks((current) => current.filter((item) => item.id !== task.id))
+      updateTasks((current) => current.filter((item) => item.id !== task.id))
       setError('')
     } catch (deleteError) {
       setError(
@@ -377,7 +446,7 @@ export function TaskWorkspace({
       else failures.push(result.reason)
     })
     if (deletedIds.size) {
-      setTasks((current) => current.filter((task) => !deletedIds.has(task.id)))
+      updateTasks((current) => current.filter((task) => !deletedIds.has(task.id)))
     }
     if (failures.length) {
       const firstError = failures[0]
@@ -630,9 +699,7 @@ export function TaskWorkspace({
             tasks={organizedTasks}
             statuses={statuses}
             onUpdateTask={(task, dates) =>
-              updateTask(task, () =>
-                apiData.tasks.update(task.id, { title: task.title, ...dates })
-              )
+              updateTask(task, () => apiData.tasks.update(task.id, { title: task.title, ...dates }))
             }
             onUpdateStatus={(task, status) =>
               updateTask(task, () => apiData.tasks.setStatus(task.id, status))
@@ -707,7 +774,7 @@ export function TaskWorkspace({
           onTimeMutation={async (operation) => {
             setTrackerBusy(true)
             try {
-              setTracker(await operation())
+              commitTracker(await operation())
               setCurrentTime(Date.now())
             } finally {
               setTrackerBusy(false)
@@ -718,7 +785,7 @@ export function TaskWorkspace({
           onOpenAppearance={onOpenAppearance}
           onRefresh={async () => {
             const refreshed = await apiData.tasks.list(workspaceId)
-            setTasks(refreshed)
+            commitTasks(refreshed)
             setSelectedTask(refreshed.find((item) => item.id === selectedTask.id) ?? null)
           }}
           onClose={() => setSelectedTask(null)}
@@ -740,7 +807,7 @@ export function TaskWorkspace({
           tags={tags}
           onClose={() => setShowTemplates(false)}
           onCreated={(task) => {
-            setTasks((current) => [...current, task])
+            updateTasks((current) => [...current, task])
             markTasksEntering([task.id])
             setShowTemplates(false)
             setError('')

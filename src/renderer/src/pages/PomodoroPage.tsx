@@ -17,7 +17,24 @@ import {
 } from '../../../shared/pomodoro'
 import { Button, ContentSection, NumberInput, SelectPicker } from '../components/ui'
 import { notify } from '../services/notifications'
-import { useActiveWorkspace } from '../features/workspaces/workspaceContext'
+import { useActiveWorkspace, useWorkspaces } from '../features/workspaces/workspaceContext'
+import { getCachedWorkspaceData } from '../features/workspaces/workspaceDataCache'
+import type { Task } from '../../../shared/task'
+
+function containsTask(tasks: readonly Task[], taskId: string): boolean {
+  return tasks.some((task) => task.id === taskId || containsTask(task.subtasks, taskId))
+}
+
+function collectTaskLabels(
+  tasks: readonly Task[],
+  labels: Record<string, string> = {}
+): Record<string, string> {
+  for (const task of tasks) {
+    labels[task.id] = task.title
+    collectTaskLabels(task.subtasks, labels)
+  }
+  return labels
+}
 
 const phaseOptions: { id: PomodoroPhase; label: string; shortLabel: string }[] = [
   { id: 'focus', label: 'Foco', shortLabel: 'Sessão de foco' },
@@ -33,6 +50,7 @@ export function PomodoroPage({
   onNotify: (message: string) => void
 }): React.JSX.Element | null {
   const { id: workspaceId } = useActiveWorkspace()
+  const { setPomodoroRunning, registerPomodoroReset } = useWorkspaces()
   const [state, setState] = useState<PomodoroState>(DEFAULT_POMODORO_STATE)
   const [loaded, setLoaded] = useState(false)
   const [loadingError, setLoadingError] = useState('')
@@ -41,42 +59,79 @@ export function PomodoroPage({
   const [saving, setSaving] = useState(false)
   const [completionMessage, setCompletionMessage] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [taskOptions, setTaskOptions] = useState<{ value: string; label: string }[]>([])
+  const [initialTaskSnapshot] = useState(() => {
+    const cached = getCachedWorkspaceData(workspaceId)
+    if (!cached) return null
+    const terminalStatuses = new Set(
+      cached.statuses
+        .filter((status) => status.isCompleted || status.isCancelled)
+        .map(({ name }) => name)
+    )
+    return {
+      workspaceId,
+      options: cached.tasks
+        .filter((task) => !terminalStatuses.has(task.status))
+        .map((task) => ({ value: task.id, label: task.title })),
+      labels: collectTaskLabels(cached.tasks)
+    }
+  })
+  const [taskOptions, setTaskOptions] = useState<{ value: string; label: string }[]>(
+    () => initialTaskSnapshot?.options ?? []
+  )
+  const [taskLabels, setTaskLabels] = useState<Record<string, string>>(
+    () => initialTaskSnapshot?.labels ?? {}
+  )
+  const [taskDataWorkspaceId, setTaskDataWorkspaceId] = useState<string | null>(
+    () => initialTaskSnapshot?.workspaceId ?? null
+  )
   const [taskLoadError, setTaskLoadError] = useState('')
   const [taskAttempt, setTaskAttempt] = useState(0)
   const stateRef = useRef(state)
+  const previousWorkspaceRef = useRef(workspaceId)
   const finishing = useRef(false)
   const operationBusy = useRef(false)
+  const workspaceTaskOptions = taskDataWorkspaceId === workspaceId ? taskOptions : []
+  const workspaceTaskLabels = taskDataWorkspaceId === workspaceId ? taskLabels : {}
 
   useEffect(() => {
     let cancelled = false
     apiData.storage
       .get(POMODORO_STORAGE_KEY)
       .then((stored) => {
-        const next = clearGeneralPomodoroCycles(
+        let next = clearGeneralPomodoroCycles(
           stored === null ? DEFAULT_POMODORO_STATE : validatePomodoroState(stored)
         )
+        const cached = getCachedWorkspaceData(workspaceId)
+        if (cached && next.taskId !== null && !containsTask(cached.tasks, next.taskId)) {
+          next = { ...next, taskId: null }
+          void apiData.storage
+            .set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
+            .catch(() => undefined)
+        }
         if (!cancelled) {
           stateRef.current = next
           setState(next)
           setLoaded(true)
+          setPomodoroRunning(next.endsAt !== null)
           setLoadingError('')
           setNow(Date.now())
         }
       })
       .catch((cause: unknown) => {
-        if (!cancelled)
+        if (!cancelled) {
+          setPomodoroRunning(false)
           setLoadingError(
             cause instanceof Error ? cause.message : 'Não foi possível carregar o Pomodoro.'
           )
+        }
       })
     return () => {
       cancelled = true
     }
-  }, [attempt])
+  }, [attempt, setPomodoroRunning])
 
   useEffect(() => {
-    if (!active) return
+    if (!loaded) return
     let cancelled = false
     Promise.all([apiData.tasks.list(workspaceId), apiData.statuses.list()])
       .then(([tasks, statuses]) => {
@@ -92,7 +147,24 @@ export function PomodoroPage({
           options.push({ value: task.id, label: task.title })
         }
         setTaskOptions(options)
+        setTaskLabels(collectTaskLabels(tasks))
+        setTaskDataWorkspaceId(workspaceId)
         setTaskLoadError('')
+        const current = stateRef.current
+        if (current.taskId !== null && !containsTask(tasks, current.taskId)) {
+          const normalized = { ...current, taskId: null }
+          stateRef.current = normalized
+          setState(normalized)
+          void apiData.storage
+            .set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(normalized))
+            .catch((cause: unknown) =>
+              setError(
+                cause instanceof Error
+                  ? cause.message
+                  : 'Não foi possível salvar a alteração do Pomodoro.'
+              )
+            )
+        }
       })
       .catch((cause: unknown) => {
         if (!cancelled)
@@ -103,15 +175,33 @@ export function PomodoroPage({
     return () => {
       cancelled = true
     }
-  }, [active, taskAttempt, workspaceId])
+  }, [loaded, taskAttempt, workspaceId])
 
-  const saveState = useCallback(async (next: PomodoroState): Promise<void> => {
-    await apiData.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
-    stateRef.current = next
-    setState(next)
-    setError('')
-    setCompletionMessage('')
-  }, [])
+  const saveState = useCallback(
+    async (next: PomodoroState): Promise<void> => {
+      await apiData.storage.set(POMODORO_STORAGE_KEY, clearGeneralPomodoroCycles(next))
+      stateRef.current = next
+      setState(next)
+      setPomodoroRunning(next.endsAt !== null)
+      setError('')
+      setCompletionMessage('')
+    },
+    [setPomodoroRunning]
+  )
+
+  useEffect(() => {
+    if (!loaded || previousWorkspaceRef.current === workspaceId) return
+    previousWorkspaceRef.current = workspaceId
+    const current = stateRef.current
+    if (current.taskId === null) return
+    void saveState({ ...current, taskId: null }).catch((cause: unknown) => {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível remover o vínculo da tarefa com o Pomodoro.'
+      )
+    })
+  }, [loaded, workspaceId, saveState])
 
   const runOperation = useCallback(async (operation: () => Promise<void>): Promise<boolean> => {
     if (operationBusy.current) return false
@@ -150,6 +240,37 @@ export function PomodoroPage({
     if (tracker.active?.taskId === taskId) await apiData.tracker.pause(taskId)
     await apiData.tracker.start(taskId)
   }, [])
+
+  const resetForWorkspaceSwitch = useCallback(async (): Promise<void> => {
+    const current = stateRef.current
+    const wasRunning = current.endsAt !== null
+    if (wasRunning && current.phase === 'focus') await pauseLinkedTracker(current.taskId)
+    try {
+      await saveState({
+        ...current,
+        phase: 'focus',
+        remainingSeconds: getPomodoroDurationSeconds('focus', current.durations),
+        endsAt: null,
+        taskId: null,
+        pendingCycle: null
+      })
+      finishing.current = false
+    } catch (cause) {
+      if (wasRunning && current.phase === 'focus') {
+        try {
+          await startLinkedTracker(current.taskId)
+        } catch {
+          // Preserve the original reset failure for the confirmation dialog.
+        }
+      }
+      throw cause
+    }
+  }, [pauseLinkedTracker, saveState, startLinkedTracker])
+
+  useEffect(() => {
+    if (!loaded) return
+    return registerPomodoroReset(resetForWorkspaceSwitch)
+  }, [loaded, registerPomodoroReset, resetForWorkspaceSwitch])
 
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {
     try {
@@ -229,10 +350,17 @@ export function PomodoroPage({
         return
       }
       if (current.phase === 'focus' && current.taskId) {
-        if (!taskOptions.some((option) => option.value === current.taskId))
+        if (!workspaceTaskOptions.some((option) => option.value === current.taskId)) {
+          if (workspaceTaskLabels[current.taskId] === undefined) {
+            await saveState({ ...current, taskId: null })
+            throw new Error(
+              'O vínculo com a tarefa não está mais disponível. Escolha outra tarefa ou deixe sem vínculo.'
+            )
+          }
           throw new Error(
             'A tarefa vinculada não está disponível. Escolha outra tarefa ou remova o vínculo.'
           )
+        }
         await startLinkedTracker(current.taskId)
       }
       try {
@@ -355,16 +483,15 @@ export function PomodoroPage({
   const visiblePhaseOptions = phaseOptions.filter(
     ({ id }) => id === 'focus' || id === visibleBreakPhase
   )
-  const taskOptionsWithCurrent =
-    state.taskId && !taskOptions.some(({ value }) => value === state.taskId)
-      ? [...taskOptions, { value: state.taskId, label: 'Tarefa não disponível' }]
-      : taskOptions
+  const linkedTaskLabel = state.taskId ? (workspaceTaskLabels[state.taskId] ?? null) : null
+  const linkedTaskSelectLabel = state.taskId
+    ? (workspaceTaskOptions.find(({ value }) => value === state.taskId)?.label ??
+      linkedTaskLabel ??
+      'Sem tarefa vinculada')
+    : undefined
   const completedCycles = getCompletedPomodoroCycles(state)
   const cycleScopeLabel =
-    state.taskId === null
-      ? 'geral'
-      : (taskOptionsWithCurrent.find(({ value }) => value === state.taskId)?.label ??
-        'atividade vinculada')
+    state.taskId === null ? 'geral' : (linkedTaskLabel ?? 'atividade vinculada')
 
   if (!active) return null
 
@@ -545,12 +672,8 @@ export function PomodoroPage({
           <SelectPicker
             label="Tarefa vinculada ao Pomodoro"
             value={state.taskId ?? ''}
-            options={[{ value: '', label: 'Sem tarefa vinculada' }, ...taskOptions]}
-            selectedLabel={
-              state.taskId && !taskOptions.some(({ value }) => value === state.taskId)
-                ? 'Tarefa não disponível'
-                : undefined
-            }
+            options={[{ value: '', label: 'Sem tarefa vinculada' }, ...workspaceTaskOptions]}
+            selectedLabel={linkedTaskSelectLabel}
             disabled={!loaded || saving || state.endsAt !== null || state.pendingCycle !== null}
             onChange={(taskId) => void updateTask(taskId)}
           />

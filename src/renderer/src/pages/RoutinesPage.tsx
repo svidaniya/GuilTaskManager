@@ -7,7 +7,7 @@ import {
   DEFAULT_SCHEDULE_TIME
 } from '../../../shared/config'
 import { data as apiData } from '../api/data'
-﻿import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   ArrowDown,
@@ -74,6 +74,9 @@ import { PRIORITIES } from '../../../shared/preferences'
 import { MarkdownDescription } from '../features/tasks/MarkdownDescription'
 import { TemplateDateFields } from '../features/tasks/TemplateDateFields'
 import { toLocalDateTime, formatDateTime, formatEstimate, parseDuration } from '../features/tasks/taskUtils'
+import { useWorkspaces } from '../features/workspaces/workspaceContext'
+import { WorkspaceIconGlyph } from '../features/workspaces/workspaceIcons'
+import type { WorkspaceSummary } from '../../../shared/workspace'
 
 const unitOptions = [
   { value: 'minutes', label: 'Minutos' },
@@ -192,6 +195,7 @@ function itemStatusLabel(status: RoutineItem['status']): string {
 
 export function RoutinesPage(): React.JSX.Element {
   const { preferences } = usePreferences()
+  const { workspaces, activeWorkspaceId, refreshWorkspaces } = useWorkspaces()
   const humanDateOptions = {
     enabled: preferences.humanDateLabels,
     range: preferences.humanDateRange
@@ -210,6 +214,7 @@ export function RoutinesPage(): React.JSX.Element {
   const [selectedRoutineIds, setSelectedRoutineIds] = useState<string[]>([])
   const [draftItems, setDraftItems] = useState<RoutineItem[]>([])
   const [routineName, setRoutineName] = useState('')
+  const [routineWorkspaceId, setRoutineWorkspaceId] = useState('')
   const [routineIcon, setRoutineIcon] = useState('CalendarDays')
   const [routineDescription, setRoutineDescription] = useState('')
   const [startsAt, setStartsAt] = useState('')
@@ -222,16 +227,22 @@ export function RoutinesPage(): React.JSX.Element {
     const [nextRoutines, nextTemplates, nextTags] = await Promise.all([
       apiData.routines.list(),
       apiData.templates.list(),
-      apiData.tags.list()
+      apiData.tags.list(),
+      refreshWorkspaces()
     ])
     setRoutines(nextRoutines)
     setTemplates(nextTemplates)
     setTags(nextTags)
-  }, [])
+  }, [refreshWorkspaces])
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([apiData.routines.list(), apiData.templates.list(), apiData.tags.list()])
+    Promise.all([
+      apiData.routines.list(),
+      apiData.templates.list(),
+      apiData.tags.list(),
+      refreshWorkspaces()
+    ])
       .then(([nextRoutines, nextTemplates, nextTags]) => {
         if (cancelled) return
         setRoutines(nextRoutines)
@@ -245,7 +256,7 @@ export function RoutinesPage(): React.JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [refreshWorkspaces])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -299,6 +310,7 @@ export function RoutinesPage(): React.JSX.Element {
   function openNewRoutine(): void {
     setRoutineTarget(null)
     setRoutineName('')
+    setRoutineWorkspaceId(activeWorkspaceId)
     setRoutineIcon('CalendarDays')
     setRoutineDescription('')
     setStartsAt(toLocalDateTime(new Date().toISOString()))
@@ -312,6 +324,7 @@ export function RoutinesPage(): React.JSX.Element {
   function openRoutine(routine: TaskRoutine, nextView: 'routine' | 'items' = 'routine'): void {
     setRoutineTarget(routine)
     setRoutineName(routine.name)
+    setRoutineWorkspaceId(routine.workspaceId)
     setRoutineIcon(routine.icon && routineIconMap.has(routine.icon) ? routine.icon : 'CalendarDays')
     setRoutineDescription(routine.description)
     setStartsAt(toLocalDateTime(routine.startsAt))
@@ -338,6 +351,10 @@ export function RoutinesPage(): React.JSX.Element {
       setError('Informe a data e a hora de início da rotina.')
       return
     }
+    if (!workspaces.some((workspace) => workspace.id === routineWorkspaceId)) {
+      setError('Selecione um workspace disponível para as tarefas desta rotina.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -346,6 +363,7 @@ export function RoutinesPage(): React.JSX.Element {
       const isNew = routineTarget === null
       const saved = await apiData.routines.save({
         id: routineTarget?.id ?? crypto.randomUUID(),
+        workspaceId: routineWorkspaceId,
         name: routineName,
         icon: routineIcon,
         description: routineDescription.trim(),
@@ -374,6 +392,7 @@ export function RoutinesPage(): React.JSX.Element {
 
   function applySavedRoutine(saved: TaskRoutine): void {
     setRoutineTarget(saved)
+    setRoutineWorkspaceId(saved.workspaceId)
     setDraftItems(saved.items)
   }
 
@@ -578,7 +597,7 @@ export function RoutinesPage(): React.JSX.Element {
             <span>2</span>
           </div>
         </header>
-        <RoutineDetailsForm routineName={routineName} setRoutineName={setRoutineName} routineDescription={routineDescription} setRoutineDescription={setRoutineDescription} routineIcon={routineIcon} setRoutineIcon={setRoutineIcon} startsAt={startsAt} setStartsAt={setStartsAt} endsAt={endsAt} setEndsAt={setEndsAt} runImmediately={runImmediately} setRunImmediately={setRunImmediately} routineTarget={routineTarget} error={error} busy={busy} saveRoutineDetails={saveRoutineDetails} onCancel={() => setView('list')} />
+        <RoutineDetailsForm routineName={routineName} setRoutineName={setRoutineName} routineDescription={routineDescription} setRoutineDescription={setRoutineDescription} routineIcon={routineIcon} setRoutineIcon={setRoutineIcon} workspaces={workspaces} routineWorkspaceId={routineWorkspaceId} setRoutineWorkspaceId={setRoutineWorkspaceId} startsAt={startsAt} setStartsAt={setStartsAt} endsAt={endsAt} setEndsAt={setEndsAt} runImmediately={runImmediately} setRunImmediately={setRunImmediately} routineTarget={routineTarget} error={error} busy={busy} saveRoutineDetails={saveRoutineDetails} onCancel={() => setView('list')} />
       </section>
     )
   }
@@ -909,6 +928,7 @@ export function RoutinesPage(): React.JSX.Element {
             <RoutineCard
               key={routine.id}
               routine={routine}
+              workspace={workspaces.find((workspace) => workspace.id === routine.workspaceId)}
               humanDateOptions={humanDateOptions}
               busy={busy}
               selected={selectedRoutineIds.includes(routine.id)}
@@ -946,6 +966,7 @@ export function RoutinesPage(): React.JSX.Element {
 
 function RoutineCard({
   routine,
+  workspace,
   humanDateOptions,
   busy,
   selected,
@@ -956,6 +977,7 @@ function RoutineCard({
   onPause
 }: {
   routine: TaskRoutine
+  workspace?: WorkspaceSummary
   humanDateOptions: { enabled: boolean; range: number }
   busy: boolean
   selected: boolean
@@ -988,6 +1010,21 @@ function RoutineCard({
           </span>
         </div>
         {routine.description && <p className="routine-context">{routine.description}</p>}
+        {workspace && (
+          <div
+            className="routine-workspace-badge"
+            title={
+              workspace.description
+                ? `${workspace.name} — ${workspace.description}`
+                : workspace.name
+            }
+          >
+            <WorkspaceIconGlyph icon={workspace.icon} size={13} />
+            <span>
+              Workspace: <strong>{workspace.name}</strong>
+            </span>
+          </div>
+        )}
         <div className="routine-validity">
           <CalendarClock size={14} />
           <span>
@@ -1444,13 +1481,16 @@ function RoutineItemEditor({
   )
 }
 
-function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, setRoutineDescription, routineIcon, setRoutineIcon, startsAt, setStartsAt, endsAt, setEndsAt, runImmediately, setRunImmediately, routineTarget, error, busy, saveRoutineDetails, onCancel }: {
+function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, setRoutineDescription, routineIcon, setRoutineIcon, workspaces, routineWorkspaceId, setRoutineWorkspaceId, startsAt, setStartsAt, endsAt, setEndsAt, runImmediately, setRunImmediately, routineTarget, error, busy, saveRoutineDetails, onCancel }: {
   routineName: string
   setRoutineName: (value: string) => void
   routineDescription: string
   setRoutineDescription: (value: string) => void
   routineIcon: string
   setRoutineIcon: (value: string) => void
+  workspaces: WorkspaceSummary[]
+  routineWorkspaceId: string
+  setRoutineWorkspaceId: (value: string) => void
   startsAt: string
   setStartsAt: (value: string) => void
   endsAt: string
@@ -1496,6 +1536,23 @@ function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, s
                     placeholder="Explique o objetivo deste grupo de tarefas."
                   />
                 </label>
+                <div className="form-field">
+                  <span>
+                    Workspace das tarefas <small>(obrigatório)</small>
+                  </span>
+                  <SelectPicker
+                    label="Workspace das tarefas"
+                    value={routineWorkspaceId}
+                    options={workspaces.map((workspace) => ({
+                      value: workspace.id,
+                      label: workspace.name
+                    }))}
+                    onChange={setRoutineWorkspaceId}
+                  />
+                  <small className="routine-workspace-hint">
+                    As tarefas criadas por esta rotina serão adicionadas a este workspace.
+                  </small>
+                </div>
               </div>
               <IconPicker
                 label="Ícone da rotina"

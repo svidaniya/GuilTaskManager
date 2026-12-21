@@ -8,7 +8,8 @@ module.exports = function rendererDataBootstrap() {
     }).outputText
   return `(() => {
     const client = (() => { const exports = {}; ${compile('src/renderer/src/api/client.ts')}; return exports })();
-    const module = (() => { const exports = {}; const require = () => client; ${compile('src/renderer/src/api/data.ts')}; return exports })();
+    const workspace = (() => { const exports = {}; ${compile('src/shared/workspace.ts')}; return exports })();
+    const module = (() => { const exports = {}; const require = (id) => String(id).includes('shared/workspace') ? workspace : client; ${compile('src/renderer/src/api/data.ts')}; return exports })();
     window.__testData = module.data; window.__testClient = client;
   })()`
 }

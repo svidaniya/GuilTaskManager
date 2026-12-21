@@ -111,7 +111,8 @@ function AppContent({
   onSwitchProfile: () => void
 }): React.JSX.Element {
   const { preferences, saving, error, save } = usePreferences()
-  const { activeWorkspaceId, persistenceError, dismissPersistenceError } = useWorkspaces()
+  const { activeWorkspaceId, contentWorkspaceId, persistenceError, dismissPersistenceError } =
+    useWorkspaces()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>('home')
   const pageContentRef = useRef<HTMLDivElement>(null)
@@ -307,7 +308,7 @@ function AppContent({
                 <AlertTriangle size={17} />
               </span>
               <div className="pomodoro-toast-copy">
-                <strong>Não foi possível salvar o workspace</strong>
+                <strong>Não foi possível concluir a ação</strong>
                 <p>{persistenceError}</p>
               </div>
               <Button
@@ -359,7 +360,7 @@ function AppContent({
           )}
           {section === 'home' ? (
             <HomePage
-              key={activeWorkspaceId}
+              key={contentWorkspaceId}
               notificationTaskId={notificationTaskId}
               onNotificationTaskOpened={handleNotificationTaskOpened}
               profile={profile}
