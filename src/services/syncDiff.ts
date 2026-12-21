@@ -123,6 +123,16 @@ export function diffProfileJson(
   }
 
   addGroup(
+    'workspaces',
+    'Workspaces',
+    diffList(
+      current.workspaces,
+      incoming.workspaces,
+      (workspace) => workspace.id,
+      (workspace) => workspace.name
+    )
+  )
+  addGroup(
     'tasks',
     'Tarefas',
     diffList(

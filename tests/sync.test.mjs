@@ -188,6 +188,10 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(preview.totals.added, 2)
     assert.equal(preview.totals.removed, 1)
     assert.equal(preview.totals.updated, 0)
+    const previewWorkspaces = preview.groups.find((group) => group.key === 'workspaces')
+    assert.equal(previewWorkspaces.label, 'Workspaces')
+    assert.equal(previewWorkspaces.unchanged, 1)
+    assert.deepEqual(previewWorkspaces.added, [])
     const previewTasks = preview.groups.find((group) => group.key === 'tasks')
     assert.deepEqual(
       previewTasks.added.map((item) => item.label),
@@ -214,6 +218,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     const pulled = await call(api, '/sync/pull', 'POST', undefined, target.id)
     assert.equal(pulled.applied, true)
     assert.equal(pulled.profileName, 'Sync A')
+    assert.equal(pulled.summary.workspaces, 1)
     assert.equal(pulled.summary.tasks, 1)
     const targetTasks = await call(api, '/workspaces/general/tasks', 'GET', undefined, target.id)
     assert.equal(targetTasks.length, 1)
@@ -235,7 +240,18 @@ test('sync token, commit and pull work end-to-end with an external API', async (
 
     const exported = await call(api, '/profile/export', 'GET', undefined, target.id)
     const changed = JSON.parse(JSON.stringify(exported))
+    const changedWorkspace = {
+      id: randomUUID(),
+      name: 'Workspace novo',
+      icon: 'Briefcase',
+      description: '',
+      isDefault: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }
+    changed.workspaces.push(changedWorkspace)
     changed.tasks[0].title = 'Tarefa atualizada'
+    changed.tasks[0].workspaceId = changedWorkspace.id
     changed.tags.push({ id: randomUUID(), name: 'Tag nova', color: '#123456' })
     changed.settings['app.preferences'].theme =
       exported.settings['app.preferences'].theme === 'dark' ? 'light' : 'dark'
@@ -246,6 +262,12 @@ test('sync token, commit and pull work end-to-end with an external API', async (
       ['Tarefa atualizada']
     )
     assert.ok(changedTasks.updated[0].fields.includes('title'))
+    assert.ok(changedTasks.updated[0].fields.includes('workspaceId'))
+    const changedWorkspaces = diff.groups.find((group) => group.key === 'workspaces')
+    assert.deepEqual(
+      changedWorkspaces.added.map((item) => item.label),
+      ['Workspace novo']
+    )
     const changedTags = diff.groups.find((group) => group.key === 'tags')
     assert.deepEqual(
       changedTags.added.map((item) => item.label),

@@ -68,6 +68,22 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     const source = await call(api, '/profiles', 'POST', { name: 'Origem', avatar }, null, 201)
     await call(api, `/profiles/${source.id}/activate`, 'POST')
     const statuses = await call(api, '/task-statuses', 'GET', undefined, source.id)
+    const work = await call(
+      api,
+      '/workspaces',
+      'POST',
+      { name: 'Trabalho', icon: 'Briefcase', description: 'Projetos' },
+      source.id,
+      201
+    )
+    const school = await call(
+      api,
+      '/workspaces',
+      'POST',
+      { name: 'Escola', icon: 'GraduationCap', description: 'Estudos' },
+      source.id,
+      201
+    )
     const tag = await call(
       api,
       '/tags',
@@ -100,6 +116,31 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       201
     )
     const child = childView.subtasks[0]
+    const workTask = await call(
+      api,
+      `/workspaces/${work.id}/tasks`,
+      'POST',
+      { title: 'Projeto' },
+      source.id,
+      201
+    )
+    const workChildView = await call(
+      api,
+      `/workspaces/${work.id}/tasks`,
+      'POST',
+      { title: 'Subtarefa do projeto', parentTaskId: workTask.id },
+      source.id,
+      201
+    )
+    const workChild = workChildView.subtasks[0]
+    const schoolTask = await call(
+      api,
+      `/workspaces/${school.id}/tasks`,
+      'POST',
+      { title: 'Prova' },
+      source.id,
+      201
+    )
     // PART 2
     await call(api, '/task-tags', 'POST', { taskId: task.id, tagId: tag.id }, source.id, 201)
     await call(
@@ -164,6 +205,21 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       source.id,
       201
     )
+    await call(
+      api,
+      '/task-routines',
+      'POST',
+      {
+        workspaceId: school.id,
+        name: 'Rotina escolar',
+        startsAt: '2026-01-01T09:00:00Z',
+        status: 'paused',
+        items: []
+      },
+      source.id,
+      201
+    )
+    await call(api, '/workspaces/active', 'PUT', { workspaceId: school.id }, source.id)
     const sourcePreferences = preferencesWithFiles('fonte.mp3', 'fundo.png')
     await call(
       api,
@@ -182,20 +238,46 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     )
     // PART 3
     const exported = await call(api, '/profile/export', 'GET', undefined, source.id)
-    assert.equal(exported.formatVersion, 1)
+    assert.equal(exported.formatVersion, 2)
     assert.equal(exported.appVersion, config.appVersion)
     assert.equal(exported.profile.name, 'Origem')
+    assert.deepEqual(
+      exported.workspaces.map((workspace) => workspace.id),
+      ['general', work.id, school.id]
+    )
+    assert.equal(exported.workspaces[0].createdAt, '1970-01-01T00:00:00.000Z')
+    assert.equal(exported.workspaces.find((item) => item.id === work.id).isDefault, false)
     assert.equal(exported.taskStatuses.length, statuses.length)
     assert.equal(exported.tags.length, 1)
-    assert.deepEqual(exported.tasks.map((item) => item.title).sort(), ['Estudar', 'Ler resumo'])
+    assert.deepEqual(exported.tasks.map((item) => item.title).sort(), [
+      'Estudar',
+      'Ler resumo',
+      'Projeto',
+      'Prova',
+      'Subtarefa do projeto'
+    ])
+    assert.equal(exported.tasks.find((item) => item.id === task.id).workspaceId, 'general')
     assert.equal(exported.tasks.find((item) => item.id === child.id).parentTaskId, task.id)
+    assert.equal(exported.tasks.find((item) => item.id === child.id).workspaceId, 'general')
+    assert.equal(exported.tasks.find((item) => item.id === workTask.id).workspaceId, work.id)
+    assert.equal(exported.tasks.find((item) => item.id === workChild.id).workspaceId, work.id)
+    assert.equal(exported.tasks.find((item) => item.id === schoolTask.id).workspaceId, school.id)
     assert.deepEqual(exported.taskTags, [{ taskId: task.id, tagId: tag.id }])
     assert.equal(exported.timeEntries.length, 1)
     assert.equal(exported.timeAdjustments.length, 1)
     assert.equal(exported.taskTemplates.length, 1)
     assert.deepEqual(exported.taskTemplates[0].tagIds, [tag.id])
-    assert.equal(exported.routines.length, 1)
-    assert.deepEqual(exported.routines[0].items[0].content.tagIds, [tag.id])
+    assert.equal(exported.routines.length, 2)
+    assert.equal(exported.routines.find((item) => item.name === 'Diária').workspaceId, 'general')
+    assert.equal(
+      exported.routines.find((item) => item.name === 'Rotina escolar').workspaceId,
+      school.id
+    )
+    assert.deepEqual(
+      exported.routines.find((item) => item.name === 'Diária').items[0].content.tagIds,
+      [tag.id]
+    )
+    assert.equal(exported.settings['workspaces.activeId'], school.id)
     assert.equal(exported.routineExecutions.length, 1)
     assert.equal(exported.settings['app.custom'].enabled, true)
     assert.equal(exported.settings['app.preferences'].workspaceMusicCustomUrl, undefined)
@@ -245,19 +327,21 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     // PART 4
     const summary = await call(api, '/profile/import', 'POST', exported, target.id)
     assert.deepEqual(summary, {
+      workspaces: 3,
       taskStatuses: exported.taskStatuses.length,
       tags: 1,
-      tasks: 2,
+      tasks: 5,
       taskTags: 1,
       timeEntries: 1,
       timeAdjustments: 1,
       taskTemplates: 1,
-      routines: 1,
+      routines: 2,
       routineExecutions: 1,
       settings: Object.keys(exported.settings).length
     })
     const reexported = await call(api, '/profile/export', 'GET', undefined, target.id)
     for (const key of [
+      'workspaces',
       'taskStatuses',
       'tags',
       'tasks',
@@ -295,6 +379,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     await call(api, '/profile/import', 'POST', exported, target.id)
     const before = await call(api, '/profile/export', 'GET', undefined, target.id)
     for (const key of [
+      'workspaces',
       'taskStatuses',
       'tags',
       'tasks',
@@ -311,7 +396,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       api,
       '/profile/import',
       'POST',
-      { ...before, formatVersion: 2 },
+      { ...before, formatVersion: 3 },
       target.id,
       400
     )
@@ -353,8 +438,76 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     )
     assert.equal(invalidFileSetting.code, 'VALIDATION_ERROR')
 
+    const missingWorkspaces = { ...before }
+    delete missingWorkspaces.workspaces
+    for (const [label, invalidPackage] of [
+      ['sem workspaces', missingWorkspaces],
+      [
+        'sem Geral',
+        { ...before, workspaces: before.workspaces.filter((item) => item.id !== 'general') }
+      ],
+      [
+        'dois padrões',
+        {
+          ...before,
+          workspaces: before.workspaces.map((item) =>
+            item.id === work.id ? { ...item, isDefault: true } : item
+          )
+        }
+      ],
+      [
+        'Geral renomeado',
+        {
+          ...before,
+          workspaces: before.workspaces.map((item) =>
+            item.id === 'general' ? { ...item, name: 'Outro' } : item
+          )
+        }
+      ],
+      [
+        'nome duplicado',
+        {
+          ...before,
+          workspaces: before.workspaces.map((item) =>
+            item.id === school.id ? { ...item, name: 'trabalho' } : item
+          )
+        }
+      ],
+      [
+        'tarefa com workspace inexistente',
+        {
+          ...before,
+          tasks: before.tasks.map((item, index) =>
+            index === 0 ? { ...item, workspaceId: randomUUID() } : item
+          )
+        }
+      ],
+      [
+        'rotina com workspace inexistente',
+        {
+          ...before,
+          routines: before.routines.map((item, index) =>
+            index === 0 ? { ...item, workspaceId: randomUUID() } : item
+          )
+        }
+      ],
+      [
+        'subtarefa em outro workspace',
+        {
+          ...before,
+          tasks: before.tasks.map((item) =>
+            item.id === child.id ? { ...item, workspaceId: work.id } : item
+          )
+        }
+      ]
+    ]) {
+      const rejected = await call(api, '/profile/import', 'POST', invalidPackage, target.id, 400)
+      assert.equal(rejected.code, 'VALIDATION_ERROR', label)
+    }
+
     const after = await call(api, '/profile/export', 'GET', undefined, target.id)
     for (const key of [
+      'workspaces',
       'taskStatuses',
       'tags',
       'tasks',
@@ -380,6 +533,43 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       targetPreferences.workspaceMusicCustomUrl
     )
     assert.equal(unchangedPreferences.value.workspaceMusicCustomName, 'local.ogg')
+
+    const invalidActivePackage = {
+      ...before,
+      settings: { ...before.settings, 'workspaces.activeId': randomUUID() }
+    }
+    await call(api, '/profile/import', 'POST', invalidActivePackage, target.id)
+    const normalizedActive = await call(api, '/profile/export', 'GET', undefined, target.id)
+    assert.equal(normalizedActive.settings['workspaces.activeId'], 'general')
+
+    const v1 = {
+      ...before,
+      formatVersion: 1,
+      settings: { ...before.settings, 'workspaces.activeId': school.id },
+      tasks: before.tasks.map(({ workspaceId, ...task }) => task),
+      routines: before.routines.map(({ workspaceId, ...routine }) => routine)
+    }
+    delete v1.workspaces
+    const invalidV1 = await call(
+      api,
+      '/profile/import',
+      'POST',
+      { ...v1, workspaces: before.workspaces },
+      target.id,
+      400
+    )
+    assert.equal(invalidV1.code, 'VALIDATION_ERROR')
+    const v1Summary = await call(api, '/profile/import', 'POST', v1, target.id)
+    assert.equal(v1Summary.workspaces, 1)
+    assert.equal(v1Summary.tasks, 5)
+    assert.equal(v1Summary.routines, 2)
+    const migratedV1 = await call(api, '/profile/export', 'GET', undefined, target.id)
+    assert.equal(migratedV1.formatVersion, 2)
+    assert.equal(migratedV1.workspaces.length, 1)
+    assert.equal(migratedV1.workspaces[0].id, 'general')
+    assert.ok(migratedV1.tasks.every((item) => item.workspaceId === 'general'))
+    assert.ok(migratedV1.routines.every((item) => item.workspaceId === 'general'))
+    assert.equal(migratedV1.settings['workspaces.activeId'], 'general')
   } finally {
     await api.close()
   }

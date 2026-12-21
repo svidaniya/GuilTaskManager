@@ -27,6 +27,7 @@ import {
 import { Button, ContentSection, NumberInput, SelectPicker } from '../components/ui'
 import { notify } from '../services/notifications'
 import { useWorkspaces } from '../features/workspaces/workspaceContext'
+import { PROFILE_DATA_CHANGED_EVENT } from '../features/workspaces/profileDataEvent'
 import {
   getCachedWorkspaceData,
   setCachedTracker,
@@ -187,6 +188,12 @@ export function PomodoroPage({
   useEffect(() => {
     workspaceIdRef.current = workspaceId
   }, [workspaceId])
+
+  useEffect(() => {
+    const handleProfileDataChanged = (): void => setAttempt((value) => value + 1)
+    window.addEventListener(PROFILE_DATA_CHANGED_EVENT, handleProfileDataChanged)
+    return () => window.removeEventListener(PROFILE_DATA_CHANGED_EVENT, handleProfileDataChanged)
+  }, [])
 
   useEffect(() => {
     let cancelled = false

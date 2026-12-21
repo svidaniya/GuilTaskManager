@@ -25,6 +25,7 @@ import { Modal } from '../../components/Modal'
 import { AppToast } from '../../components/AppToast'
 import { playUiSound } from '../../components/uiSounds'
 import { data } from '../../api/data'
+import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
 import { HttpError } from '../../api/client'
 import { usePreferences } from './preferencesContext'
 import {
@@ -406,12 +407,10 @@ export function SyncSettings(): React.JSX.Element {
   const [copyNotice, setCopyNotice] = useState(0)
   const [operation, setOperation] = useState<Operation>(null)
   const [confirm, setConfirm] = useState<ConfirmKind>(null)
-  const [pullApplied, setPullApplied] = useState(false)
   const [pullPreview, setPullPreview] = useState<SyncPullPreview | null>(null)
   const [tokenExpanded, setTokenExpanded] = useState<boolean | null>(null)
   const tokenContentId = useId()
   const pullPreviewMessageId = useId()
-  const pullRestartMessageId = useId()
   const busy = operation !== null
 
   const refreshStatus = useCallback(async (reportError = true): Promise<void> => {
@@ -475,7 +474,6 @@ export function SyncSettings(): React.JSX.Element {
       setAttachOpen(false)
       setTokenExpanded(null)
       setConfirm(null)
-      setPullApplied(false)
       setPullPreview(null)
     }
   }
@@ -487,7 +485,6 @@ export function SyncSettings(): React.JSX.Element {
   ): Promise<boolean> {
     setOperation(op)
     setFeedback(null)
-    if (op !== 'pull') setPullApplied(false)
     try {
       await task()
       return true
@@ -730,9 +727,12 @@ export function SyncSettings(): React.JSX.Element {
           error: false,
           message: 'Ainda não há dados no servidor. Nada foi alterado.'
         })
-        setPullApplied(false)
       } else {
-        setPullApplied(true)
+        notifyProfileDataChanged()
+        setFeedback({
+          error: false,
+          message: 'Dados do servidor aplicados. A interface foi atualizada.'
+        })
       }
       await refreshStatus(false)
     })
@@ -1141,30 +1141,6 @@ export function SyncSettings(): React.JSX.Element {
                 Fechar
               </Button>
             )}
-          </div>
-        </Modal>
-      )}
-
-      {pullApplied && (
-        <Modal
-          title="Reiniciar aplicativo?"
-          descriptionId={pullRestartMessageId}
-          closable={false}
-          onClose={() => undefined}
-        >
-          <div className="confirmation-dialog-body">
-            <span className="confirmation-dialog-icon" aria-hidden="true">
-              <RefreshCw size={17} />
-            </span>
-            <p className="confirmation-dialog-message" id={pullRestartMessageId}>
-              Os dados do servidor foram importados. Reinicie o aplicativo para ver as mudanças.
-            </p>
-          </div>
-          <div className="confirmation-dialog-actions">
-            <Button type="button" variant="primary" onClick={() => window.location.reload()}>
-              <RefreshCw size={16} />
-              Reiniciar
-            </Button>
           </div>
         </Modal>
       )}

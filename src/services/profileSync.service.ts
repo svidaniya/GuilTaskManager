@@ -14,8 +14,11 @@ import * as taskTagsModel from '../models/taskTag.model'
 import * as templatesModel from '../models/taskTemplate.model'
 import * as adjustmentsModel from '../models/timeAdjustment.model'
 import * as entriesModel from '../models/timeEntry.model'
+import * as workspacesModel from '../models/workspace.model'
 import {
   MAX_PROFILE_NAME_LENGTH,
+  MAX_WORKSPACE_DESCRIPTION_LENGTH,
+  MAX_WORKSPACE_NAME_LENGTH,
   MAX_ROUTINE_DESCRIPTION_LENGTH,
   MAX_ROUTINE_NAME_LENGTH,
   MAX_SCHEDULE_DAY_OFFSET,
@@ -30,8 +33,10 @@ import { PREFERENCES_KEY, validatePreferences, DEFAULT_PREFERENCES } from '../sh
 import { SYNC_STATE_KEY } from '../shared/sync'
 import {
   PROFILE_JSON_FORMAT_VERSION,
+  GENERAL_WORKSPACE_TIMESTAMP,
   type ProfileImportResult,
   type ProfileJson,
+  type ProfileWorkspace,
   type ProfileRoutine,
   type ProfileRoutineExecution,
   type ProfileTag,
@@ -43,6 +48,13 @@ import {
   type ProfileTimeEntry
 } from '../shared/profileSync'
 import type { JsonValue } from '../shared/api'
+import {
+  ACTIVE_WORKSPACE_SETTING_KEY,
+  GENERAL_WORKSPACE,
+  GENERAL_WORKSPACE_ID,
+  workspaceIcons,
+  type WorkspaceIcon
+} from '../shared/workspace'
 import {
   routineFrequencies,
   routineFrequencyUnits,
@@ -60,14 +72,9 @@ export function configure(value: ApiConfig): void {
   config = value
 }
 
-function withoutWorkspaceId<T extends { workspaceId: string }>(record: T): Omit<T, 'workspaceId'> {
-  const copy = { ...record }
-  delete (copy as Partial<T>).workspaceId
-  return copy
-}
-
 export async function buildProfileJson(): Promise<ProfileJson> {
   const [
+    workspaces,
     taskStatuses,
     tags,
     tasks,
@@ -79,6 +86,7 @@ export async function buildProfileJson(): Promise<ProfileJson> {
     routineExecutions,
     settings
   ] = await Promise.all([
+    workspacesModel.findAll(),
     statusesModel.findAll(),
     tagsModel.findAll(),
     tasksModel.findAll(),
@@ -97,15 +105,23 @@ export async function buildProfileJson(): Promise<ProfileJson> {
     appVersion: config.appVersion,
     profile: { name: profile.name },
     settings: settingsForExport(settings),
+    workspaces: workspaces.map((workspace) =>
+      workspace.isDefault
+        ? {
+            ...workspace,
+            createdAt: GENERAL_WORKSPACE_TIMESTAMP,
+            updatedAt: GENERAL_WORKSPACE_TIMESTAMP
+          }
+        : workspace
+    ),
     taskStatuses,
     tags,
-    // The temporary v1 backup format has no workspace fields yet; phase 07 adds them.
-    tasks: tasks.map((task) => withoutWorkspaceId(task)),
+    tasks,
     taskTags,
     timeEntries,
     timeAdjustments,
     taskTemplates,
-    routines: routines.map((routine) => withoutWorkspaceId(routine)),
+    routines,
     routineExecutions
   }
   // Serialize once so the returned object is exactly the document written to the file.
@@ -167,6 +183,7 @@ export async function applyProfileJson(value: unknown): Promise<ProfileImportRes
   const { json, settings } = await prepareProfileImport(value)
   await profileSyncModel.replaceAll({ ...json, settings })
   return {
+    workspaces: json.workspaces.length,
     taskStatuses: json.taskStatuses.length,
     tags: json.tags.length,
     tasks: json.tasks.length,
@@ -263,6 +280,11 @@ function asUuid(value: unknown, message: string): string {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))
     invalid(message)
   return value
+}
+
+function asWorkspaceId(value: unknown, message: string): string {
+  if (value === GENERAL_WORKSPACE_ID) return GENERAL_WORKSPACE_ID
+  return asUuid(value, message)
 }
 
 function asColor(value: unknown, message: string): string {
@@ -367,7 +389,17 @@ const ROOT_KEYS = [
   'routines',
   'routineExecutions'
 ] as const
+const ROOT_KEYS_V2 = [...ROOT_KEYS, 'workspaces'] as const
 
+const WORKSPACE_KEYS = [
+  'id',
+  'name',
+  'icon',
+  'description',
+  'isDefault',
+  'createdAt',
+  'updatedAt'
+] as const
 const STATUS_KEYS = [
   'name',
   'color',
@@ -393,6 +425,7 @@ const TASK_KEYS = [
   'completeWhenSubtasksComplete',
   'parentTaskId'
 ] as const
+const TASK_KEYS_V2 = [...TASK_KEYS, 'workspaceId'] as const
 const TASK_TAG_KEYS = ['taskId', 'tagId'] as const
 const TIME_ENTRY_KEYS = ['id', 'taskId', 'startedAt', 'endedAt'] as const
 const TIME_ADJUSTMENT_KEYS = ['id', 'taskId', 'seconds', 'createdAt'] as const
@@ -430,6 +463,7 @@ const ROUTINE_KEYS = [
   'setupPending',
   'updatedAt'
 ] as const
+const ROUTINE_KEYS_V2 = [...ROUTINE_KEYS, 'workspaceId'] as const
 const ROUTINE_ITEM_KEYS = [
   'id',
   'content',
@@ -495,6 +529,61 @@ function validateStatuses(value: unknown): ProfileTaskStatus[] {
   return statuses
 }
 
+function validateWorkspaces(value: unknown): ProfileWorkspace[] {
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  const workspaces = asList(value, 'A lista "workspaces" é obrigatória.').map((raw, index) => {
+    const item = asRecord(raw, `Workspace ${index + 1} inválido.`)
+    onlyKeys(item, WORKSPACE_KEYS, `workspaces[${index}]`)
+    const id = asWorkspaceId(item.id, 'Identificador de workspace inválido.')
+    if (ids.has(id)) invalid(`O workspace ${id} aparece mais de uma vez.`)
+    ids.add(id)
+    const name = asText(item.name, MAX_WORKSPACE_NAME_LENGTH, 'O nome do workspace é inválido.')
+    const normalizedName = name.toLocaleLowerCase('pt-BR')
+    if (names.has(normalizedName)) invalid(`O workspace "${name}" aparece mais de uma vez.`)
+    names.add(normalizedName)
+    const icon = asChoice(
+      item.icon,
+      workspaceIcons,
+      'O ícone do workspace é inválido.'
+    ) as WorkspaceIcon
+    const description = asText(
+      item.description,
+      MAX_WORKSPACE_DESCRIPTION_LENGTH,
+      'A descrição do workspace é inválida.',
+      true
+    )
+    const isDefault = asBoolean(item.isDefault, 'O campo isDefault do workspace é inválido.')
+    const createdAt = asDate(item.createdAt, 'A data de criação do workspace é inválida.')
+    const updatedAt = asDate(item.updatedAt, 'A data de atualização do workspace é inválida.')
+    if (id === GENERAL_WORKSPACE_ID) {
+      if (
+        !isDefault ||
+        name !== GENERAL_WORKSPACE.name ||
+        icon !== GENERAL_WORKSPACE.icon ||
+        description !== GENERAL_WORKSPACE.description
+      )
+        invalid('O workspace Geral deve manter os dados padrão do GuiL.')
+      return {
+        id,
+        name: GENERAL_WORKSPACE.name,
+        icon,
+        description: GENERAL_WORKSPACE.description,
+        isDefault: true,
+        createdAt: GENERAL_WORKSPACE_TIMESTAMP,
+        updatedAt: GENERAL_WORKSPACE_TIMESTAMP
+      }
+    }
+    if (isDefault) invalid('Apenas o workspace Geral pode ser padrão.')
+    if (normalizedName === GENERAL_WORKSPACE.name.toLocaleLowerCase('pt-BR'))
+      invalid('O nome "Geral" é reservado para o workspace padrão.')
+    return { id, name, icon, description, isDefault: false, createdAt, updatedAt }
+  })
+  if (!workspaces.some((workspace) => workspace.id === GENERAL_WORKSPACE_ID))
+    invalid('O JSON precisa conter o workspace Geral.')
+  return workspaces
+}
+
 function validateTags(value: unknown): ProfileTag[] {
   const ids = new Set<string>()
   const names = new Set<string>()
@@ -520,14 +609,23 @@ function validateTags(value: unknown): ProfileTag[] {
   })
 }
 
-function validateTasks(value: unknown, statusNames: Set<string>): ProfileTask[] {
+function validateTasks(
+  value: unknown,
+  statusNames: Set<string>,
+  workspaceIds?: Set<string>
+): ProfileTask[] {
   const ids = new Set<string>()
   const tasks = asList(value, 'A lista "tasks" é obrigatória.').map((raw, index) => {
     const item = asRecord(raw, `Tarefa ${index + 1} inválida.`)
-    onlyKeys(item, TASK_KEYS, `tasks[${index}]`)
+    onlyKeys(item, workspaceIds ? TASK_KEYS_V2 : TASK_KEYS, `tasks[${index}]`)
     const id = asUuid(item.id, 'Identificador de tarefa inválido.')
     if (ids.has(id)) invalid(`A tarefa ${id} aparece mais de uma vez.`)
     ids.add(id)
+    const workspaceId = workspaceIds
+      ? asWorkspaceId(item.workspaceId, 'O workspace da tarefa é inválido.')
+      : GENERAL_WORKSPACE_ID
+    if (workspaceIds && !workspaceIds.has(workspaceId))
+      invalid(`A tarefa ${index + 1} referencia um workspace inexistente.`)
     const statusName = asText(
       item.statusName,
       MAX_STATUS_NAME_LENGTH,
@@ -541,6 +639,7 @@ function validateTasks(value: unknown, statusNames: Set<string>): ProfileTask[] 
       invalid('O término da tarefa deve ser posterior ou igual ao início.')
     return {
       id,
+      workspaceId,
       title: asText(item.title, MAX_TASK_TITLE_LENGTH, 'O título da tarefa é inválido.'),
       statusName,
       position: asInteger(item.position, 0, MAX_INT, 'A posição da tarefa é inválida.'),
@@ -579,6 +678,8 @@ function validateTasks(value: unknown, statusNames: Set<string>): ProfileTask[] 
     const parent = tasks.find((candidate) => candidate.id === task.parentTaskId)
     if (!parent) invalid(`A tarefa ${task.id} referencia uma tarefa pai inexistente.`)
     if (parent.parentTaskId !== null) invalid('Subtarefas não podem conter subtarefas.')
+    if (parent.workspaceId !== task.workspaceId)
+      invalid('A subtarefa deve pertencer ao mesmo workspace da tarefa pai.')
   }
   return tasks
 }
@@ -803,16 +904,22 @@ function validateRoutineItems(value: unknown, tagIds: Set<string>, where: string
 
 function validateRoutines(
   value: unknown,
-  tagIds: Set<string>
+  tagIds: Set<string>,
+  workspaceIds?: Set<string>
 ): { routines: ProfileRoutine[]; itemIds: Set<string> } {
   const ids = new Set<string>()
   const itemIds = new Set<string>()
   const routines = asList(value, 'A lista "routines" é obrigatória.').map((raw, index) => {
     const item = asRecord(raw, `Rotina ${index + 1} inválida.`)
-    onlyKeys(item, ROUTINE_KEYS, `routines[${index}]`)
+    onlyKeys(item, workspaceIds ? ROUTINE_KEYS_V2 : ROUTINE_KEYS, `routines[${index}]`)
     const id = asUuid(item.id, 'Identificador de rotina inválido.')
     if (ids.has(id)) invalid(`A rotina ${id} aparece mais de uma vez.`)
     ids.add(id)
+    const workspaceId = workspaceIds
+      ? asWorkspaceId(item.workspaceId, 'O workspace da rotina é inválido.')
+      : GENERAL_WORKSPACE_ID
+    if (workspaceIds && !workspaceIds.has(workspaceId))
+      invalid(`A rotina ${index + 1} referencia um workspace inexistente.`)
     const items = validateRoutineItems(item.items, tagIds, `da rotina ${index + 1}`)
     for (const routineItem of items) {
       if (itemIds.has(routineItem.id))
@@ -837,6 +944,7 @@ function validateRoutines(
       invalid('O término da rotina deve ser posterior ou igual ao início.')
     return {
       id,
+      workspaceId,
       name: asText(
         item.name,
         MAX_ROUTINE_NAME_LENGTH,
@@ -917,32 +1025,56 @@ function validateSettings(value: unknown): Record<string, JsonValue> {
   return result
 }
 
-export function validateProfileJson(value: unknown): ProfileJson {
-  const root = asRecord(value, 'Envie o JSON do perfil no corpo da requisição.')
-  onlyKeys(root, ROOT_KEYS, 'JSON do perfil')
-  if (root.formatVersion !== PROFILE_JSON_FORMAT_VERSION)
-    throw new ApiError(
-      400,
-      'UNSUPPORTED_FORMAT_VERSION',
-      `Formato de JSON incompatível (recebido ${String(root.formatVersion)}, esperado ${PROFILE_JSON_FORMAT_VERSION}).`
-    )
+function normalizeActiveWorkspace(
+  settings: Record<string, JsonValue>,
+  workspaces: ProfileWorkspace[]
+): Record<string, JsonValue> {
+  if (!(ACTIVE_WORKSPACE_SETTING_KEY in settings)) return settings
+  const activeId = settings[ACTIVE_WORKSPACE_SETTING_KEY]
+  if (typeof activeId === 'string' && workspaces.some((workspace) => workspace.id === activeId))
+    return settings
+  return { ...settings, [ACTIVE_WORKSPACE_SETTING_KEY]: GENERAL_WORKSPACE_ID }
+}
+
+function validateProfileJsonVersion(root: Record<string, unknown>, version: 1 | 2): ProfileJson {
+  const v2 = version === 2
+  onlyKeys(root, v2 ? ROOT_KEYS_V2 : ROOT_KEYS, 'JSON do perfil')
   const profile = asRecord(root.profile, 'O campo "profile" deve ser um objeto.')
   onlyKeys(profile, ['name'], 'profile')
-  const settings = validateSettings(root.settings)
+  const exportedAt = asDate(root.exportedAt, 'A data de exportação é inválida.')
+  const workspaces: ProfileWorkspace[] = v2
+    ? validateWorkspaces(root.workspaces)
+    : [
+        {
+          id: GENERAL_WORKSPACE_ID,
+          name: GENERAL_WORKSPACE.name,
+          icon: GENERAL_WORKSPACE.icon,
+          description: GENERAL_WORKSPACE.description,
+          isDefault: true,
+          createdAt: GENERAL_WORKSPACE_TIMESTAMP,
+          updatedAt: GENERAL_WORKSPACE_TIMESTAMP
+        }
+      ]
+  const workspaceIds = v2 ? new Set(workspaces.map((workspace) => workspace.id)) : undefined
+  const settings = normalizeActiveWorkspace(validateSettings(root.settings), workspaces)
   const taskStatuses = validateStatuses(root.taskStatuses)
   const tags = validateTags(root.tags)
   const tagIds = new Set(tags.map((tag) => tag.id))
-  const tasks = validateTasks(root.tasks, new Set(taskStatuses.map((status) => status.name)))
+  const tasks = validateTasks(
+    root.tasks,
+    new Set(taskStatuses.map((status) => status.name)),
+    workspaceIds
+  )
   const taskIds = new Set(tasks.map((task) => task.id))
   const taskTags = validateTaskTags(root.taskTags, taskIds, tagIds)
   const timeEntries = validateTimeEntries(root.timeEntries, taskIds)
   const timeAdjustments = validateTimeAdjustments(root.timeAdjustments, taskIds)
   const taskTemplates = validateTaskTemplates(root.taskTemplates, tagIds)
-  const { routines, itemIds } = validateRoutines(root.routines, tagIds)
+  const { routines, itemIds } = validateRoutines(root.routines, tagIds, workspaceIds)
   const routineExecutions = validateRoutineExecutions(root.routineExecutions, taskIds, itemIds)
   return {
     formatVersion: PROFILE_JSON_FORMAT_VERSION,
-    exportedAt: asDate(root.exportedAt, 'A data de exportação é inválida.'),
+    exportedAt,
     appVersion: asText(root.appVersion, 40, 'A versão do aplicativo no JSON é inválida.'),
     profile: {
       name: asText(
@@ -952,6 +1084,7 @@ export function validateProfileJson(value: unknown): ProfileJson {
       )
     },
     settings,
+    workspaces,
     taskStatuses,
     tags,
     tasks,
@@ -962,4 +1095,16 @@ export function validateProfileJson(value: unknown): ProfileJson {
     routines,
     routineExecutions
   }
+}
+
+export function validateProfileJson(value: unknown): ProfileJson {
+  const root = asRecord(value, 'Envie o JSON do perfil no corpo da requisição.')
+  const version = root.formatVersion
+  if (version !== 1 && version !== 2)
+    throw new ApiError(
+      400,
+      'UNSUPPORTED_FORMAT_VERSION',
+      `Formato de JSON incompatível (recebido ${String(version)}, esperado 1 ou 2).`
+    )
+  return validateProfileJsonVersion(root, version)
 }

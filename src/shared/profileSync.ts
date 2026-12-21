@@ -1,4 +1,17 @@
-export const PROFILE_JSON_FORMAT_VERSION = 1
+import type { WorkspaceIcon } from './workspace'
+
+export const PROFILE_JSON_FORMAT_VERSION = 2
+export const GENERAL_WORKSPACE_TIMESTAMP = '1970-01-01T00:00:00.000Z'
+
+export interface ProfileWorkspace {
+  id: string
+  name: string
+  icon: WorkspaceIcon
+  description: string
+  isDefault: boolean
+  createdAt: string
+  updatedAt: string
+}
 
 export interface ProfileTaskStatus {
   name: string
@@ -17,6 +30,7 @@ export interface ProfileTag {
 
 export interface ProfileTask {
   id: string
+  workspaceId: string
   title: string
   statusName: string
   position: number
@@ -74,6 +88,7 @@ export interface ProfileTaskTemplate {
 
 export interface ProfileRoutine {
   id: string
+  workspaceId: string
   name: string
   icon: string | null
   description: string
@@ -101,6 +116,7 @@ export interface ProfileJson {
   appVersion: string
   profile: { name: string }
   settings: Record<string, import('./api').JsonValue>
+  workspaces: ProfileWorkspace[]
   taskStatuses: ProfileTaskStatus[]
   tags: ProfileTag[]
   tasks: ProfileTask[]
@@ -113,6 +129,7 @@ export interface ProfileJson {
 }
 
 export interface ProfileImportResult {
+  workspaces: number
   taskStatuses: number
   tags: number
   tasks: number

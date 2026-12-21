@@ -4,6 +4,7 @@ import { Button, ContentSection } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { data } from '../../api/data'
 import type { ProfileImportResult } from '../../../../shared/profileSync'
+import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
 
 // Same ceiling as API_JSON_LIMIT in config/api.ts.
 const MAX_BACKUP_FILE_BYTES = 4 * 1024 * 1024
@@ -34,6 +35,7 @@ function importSummary(result: ProfileImportResult): string {
   const plural = (count: number, singular: string, pluralForm: string): string =>
     `${count} ${count === 1 ? singular : pluralForm}`
   return [
+    plural(result.workspaces, 'workspace', 'workspaces'),
     plural(result.tasks, 'tarefa', 'tarefas'),
     plural(result.routines, 'rotina', 'rotinas'),
     plural(result.tags, 'tag', 'tags'),
@@ -86,11 +88,10 @@ export function ProfileBackupSettings(): React.JSX.Element {
       if (!content.trim()) throw new Error('O arquivo selecionado está vazio.')
       const result = await data.profile.importJson(content)
       setImported(result)
+      notifyProfileDataChanged()
       setFeedback({
         error: false,
-        message: `Backup importado: ${importSummary(
-          result
-        )}. Recarregue o aplicativo para ver os dados novos.`
+        message: `Backup importado: ${importSummary(result)}. Os dados da interface foram atualizados.`
       })
     } catch (cause) {
       setFeedback({

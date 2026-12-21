@@ -52,6 +52,7 @@ export interface SyncPullResult {
 }
 
 export type SyncDiffGroupKey =
+  | 'workspaces'
   | 'tasks'
   | 'tags'
   | 'taskStatuses'

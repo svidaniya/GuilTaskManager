@@ -13,6 +13,7 @@ import type {
 } from '../../../../shared/workspace'
 import { data as apiData } from '../../api/data'
 import { WorkspaceContext, type WorkspaceContextValue } from './workspaceContext'
+import { PROFILE_DATA_CHANGED_EVENT } from './profileDataEvent'
 import {
   ensureWorkspaceData,
   findCachedTaskWorkspaceId,
@@ -327,6 +328,44 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
     runningPomodoroWorkspaceRef.current = workspaceId
     setRunningPomodoroWorkspaceIdState(workspaceId)
   }, [])
+
+  const reloadProfileData = useCallback(async (): Promise<void> => {
+    const version = ++loadVersionRef.current
+    resetWorkspaceDataCache()
+    prefetchQueueRef.current = []
+    contentSwitchSeqRef.current += 1
+    clearSwitchTimers()
+    pendingContentRef.current = null
+    setLoadingWorkspaceId(null)
+    try {
+      const result = await apiData.workspaces.list()
+      if (!mountedRef.current || version !== loadVersionRef.current) return
+      setProtectedWorkspaceIds([result.activeWorkspaceId])
+      await ensureWorkspaceData(result.activeWorkspaceId)
+      if (!mountedRef.current || version !== loadVersionRef.current) return
+      setWorkspaces(result.workspaces)
+      activeIdRef.current = result.activeWorkspaceId
+      contentIdRef.current = result.activeWorkspaceId
+      setProtectedWorkspaceIds([result.activeWorkspaceId])
+      setActiveWorkspaceId(result.activeWorkspaceId)
+      setContentWorkspaceId(result.activeWorkspaceId)
+      setRunningPomodoroWorkspaceId(null)
+      setPersistenceError(null)
+      setError('')
+    } catch (cause) {
+      if (!mountedRef.current || version !== loadVersionRef.current) return
+      const detail = cause instanceof Error ? ` ${cause.message}` : ''
+      setPersistenceError(`Não foi possível atualizar os workspaces após a restauração.${detail}`)
+    }
+  }, [clearSwitchTimers, setRunningPomodoroWorkspaceId])
+
+  useEffect(() => {
+    const handleProfileDataChanged = (): void => {
+      void reloadProfileData()
+    }
+    window.addEventListener(PROFILE_DATA_CHANGED_EVENT, handleProfileDataChanged)
+    return () => window.removeEventListener(PROFILE_DATA_CHANGED_EVENT, handleProfileDataChanged)
+  }, [reloadProfileData])
 
   const selectWorkspace = useCallback(
     (id: string): boolean => {
