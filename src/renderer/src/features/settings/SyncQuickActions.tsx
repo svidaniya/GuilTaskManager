@@ -1,0 +1,255 @@
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Check, CloudDownload, CloudUpload, LoaderCircle, X } from 'lucide-react'
+import type { SyncPullPreview, SyncStatus } from '../../../../shared/sync'
+import { data } from '../../api/data'
+import { AppToast } from '../../components/AppToast'
+import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { Button } from '../../components/ui'
+import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
+import { usePreferences } from './preferencesContext'
+
+type Operation = 'commit' | 'preview-pull' | 'pull' | null
+
+interface QuickToast {
+  id: number
+  kind: 'success' | 'info' | 'error'
+  message: string
+}
+
+function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : 'Não foi possível concluir a sincronização.'
+}
+
+function pullConfirmMessage(preview: SyncPullPreview): string {
+  const { added, removed, updated } = preview.totals
+  return `O pull vai substituir os dados locais pelos dados do servidor: ${added} ${
+    added === 1 ? 'item entra' : 'itens entram'
+  }, ${removed} ${removed === 1 ? 'sai' : 'saem'} e ${updated} ${
+    updated === 1 ? 'atualiza' : 'atualizam'
+  }. O nome deste perfil não será alterado. Esta ação não pode ser desfeita.`
+}
+
+export function SyncQuickActions({ profileId }: { profileId: string }): React.JSX.Element | null {
+  const { preferences } = usePreferences()
+  const { syncEnabled, syncApiUrl } = preferences
+  const [snapshot, setSnapshot] = useState<{
+    profileId: string
+    apiUrl: string
+    status: SyncStatus | null
+  } | null>(null)
+  const [operation, setOperation] = useState<Operation>(null)
+  const [confirmCommit, setConfirmCommit] = useState(false)
+  const [pullPreview, setPullPreview] = useState<SyncPullPreview | null>(null)
+  const [toast, setToast] = useState<QuickToast | null>(null)
+  const toastIdRef = useRef(0)
+
+  useEffect(() => {
+    if (!syncEnabled) return
+    let cancelled = false
+    const apply = (status: SyncStatus): void => {
+      if (!cancelled) setSnapshot({ profileId, apiUrl: syncApiUrl, status })
+    }
+    const unsubscribe = data.sync.onStatusChange((updatedProfileId, next) => {
+      if (!cancelled && updatedProfileId === profileId && next.apiUrl === syncApiUrl) apply(next)
+    })
+    void data.sync
+      .status()
+      .then(apply)
+      .catch(() => {
+        if (!cancelled) setSnapshot({ profileId, apiUrl: syncApiUrl, status: null })
+      })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [profileId, syncApiUrl, syncEnabled])
+
+  function showToast(kind: QuickToast['kind'], message: string): void {
+    toastIdRef.current += 1
+    setToast({ id: toastIdRef.current, kind, message })
+  }
+
+  function refreshStatus(): void {
+    void data.sync.status().catch(() => undefined)
+  }
+
+  async function commit(): Promise<void> {
+    if (operation) return
+    setOperation('commit')
+    try {
+      await data.sync.commit()
+      setConfirmCommit(false)
+      showToast('success', 'Dados enviados para o servidor.')
+      refreshStatus()
+    } catch (cause) {
+      setConfirmCommit(false)
+      showToast('error', errorMessage(cause))
+      refreshStatus()
+    } finally {
+      setOperation(null)
+    }
+  }
+
+  async function previewPull(): Promise<void> {
+    if (operation) return
+    setOperation('preview-pull')
+    try {
+      const preview = await data.sync.previewPull()
+      if (!preview.hasRemoteData) {
+        showToast('info', 'Ainda não há dados no servidor. Nada foi alterado.')
+        return
+      }
+      if (!preview.hasChanges) {
+        showToast('info', 'Os dados locais já estão iguais aos do servidor.')
+        return
+      }
+      setPullPreview(preview)
+    } catch (cause) {
+      showToast('error', errorMessage(cause))
+    } finally {
+      setOperation(null)
+    }
+  }
+
+  async function applyPull(): Promise<void> {
+    if (operation || !pullPreview) return
+    setOperation('pull')
+    try {
+      const result = await data.sync.pull()
+      setPullPreview(null)
+      if (result.applied) {
+        notifyProfileDataChanged()
+        showToast('success', 'Dados do servidor aplicados. A interface foi atualizada.')
+      } else {
+        showToast('info', 'Ainda não há dados no servidor. Nada foi alterado.')
+      }
+      refreshStatus()
+    } catch (cause) {
+      setPullPreview(null)
+      showToast('error', errorMessage(cause))
+      refreshStatus()
+    } finally {
+      setOperation(null)
+    }
+  }
+
+  const status =
+    snapshot?.profileId === profileId && snapshot.apiUrl === syncApiUrl ? snapshot.status : null
+  const hasToken = syncEnabled && status?.hasToken === true && !status.tokenStorageError
+  if (!hasToken) return null
+
+  const busy = operation !== null
+  const commitBusy = operation === 'commit'
+  const pullBusy = operation === 'preview-pull' || operation === 'pull'
+  const pullLabel = pullBusy
+    ? operation === 'preview-pull'
+      ? 'Analisando servidor…'
+      : 'Baixando dados…'
+    : 'Receber dados (pull)'
+
+  return (
+    <>
+      <div className="sync-quick-actions" role="group" aria-label="Atalhos de sincronização">
+        <button
+          type="button"
+          className={`sync-shortcut${commitBusy ? ' is-busy' : ''}`}
+          aria-label={commitBusy ? 'Enviando dados…' : 'Enviar dados (commit)'}
+          title={commitBusy ? 'Enviando dados…' : 'Enviar dados (commit)'}
+          disabled={busy}
+          onClick={() => setConfirmCommit(true)}
+        >
+          {commitBusy ? (
+            <LoaderCircle size={15} aria-hidden="true" />
+          ) : (
+            <CloudUpload size={15} aria-hidden="true" />
+          )}
+        </button>
+        <button
+          type="button"
+          className={`sync-shortcut${pullBusy ? ' is-busy' : ''}`}
+          aria-label={pullLabel}
+          title={pullLabel}
+          disabled={busy}
+          onClick={() => void previewPull()}
+        >
+          {pullBusy ? (
+            <LoaderCircle size={15} aria-hidden="true" />
+          ) : (
+            <CloudDownload size={15} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {confirmCommit && (
+        <ConfirmationDialog
+          title="Enviar dados (commit)?"
+          message="O último dado salvo no servidor será sobrescrito. Se outra máquina tiver uma versão mais recente, ela será perdida. Esta ação não pode ser desfeita."
+          confirmLabel="Enviar dados"
+          busy={operation === 'commit'}
+          busyLabel="Enviando dados…"
+          onCancel={() => {
+            if (!operation) setConfirmCommit(false)
+          }}
+          onConfirm={() => void commit()}
+        />
+      )}
+      {pullPreview && (
+        <ConfirmationDialog
+          title="Baixar e substituir dados (pull)?"
+          message={pullConfirmMessage(pullPreview)}
+          confirmLabel="Baixar e substituir"
+          busy={operation === 'pull'}
+          busyLabel="Baixando dados…"
+          onCancel={() => {
+            if (!operation) setPullPreview(null)
+          }}
+          onConfirm={() => void applyPull()}
+        />
+      )}
+
+      {toast && toast.kind !== 'error' && (
+        <AppToast key={toast.id} className="sync-copy-toast" onClose={() => setToast(null)}>
+          <Check size={17} aria-hidden="true" />
+          <span>{toast.message}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            iconOnly
+            aria-label="Fechar aviso"
+            onClick={() => setToast(null)}
+          >
+            <X size={15} />
+          </Button>
+        </AppToast>
+      )}
+      {toast?.kind === 'error' && (
+        <AppToast
+          key={toast.id}
+          className="pomodoro-toast workspace-error-toast"
+          role="alert"
+          autoCloseSeconds={8}
+          onClose={() => setToast(null)}
+        >
+          <span className="pomodoro-toast-icon" aria-hidden="true">
+            <AlertTriangle size={17} />
+          </span>
+          <div className="pomodoro-toast-copy">
+            <strong>Não foi possível sincronizar</strong>
+            <p>{toast.message}</p>
+          </div>
+          <Button
+            data-sound="back"
+            variant="ghost"
+            className="pomodoro-toast-close"
+            type="button"
+            iconOnly
+            aria-label="Fechar aviso"
+            onClick={() => setToast(null)}
+          >
+            <X size={15} />
+          </Button>
+        </AppToast>
+      )}
+    </>
+  )
+}

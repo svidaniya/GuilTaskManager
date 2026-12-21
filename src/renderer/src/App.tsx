@@ -23,6 +23,7 @@ import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
 import { AppToast } from './components/AppToast'
 import { SyncConnectionIndicator } from './components/SyncConnectionIndicator'
+import { SyncQuickActions } from './features/settings/SyncQuickActions'
 import { usePreferences } from './features/settings/preferencesContext'
 import { TaskReminderMonitor } from './features/tasks/TaskReminderMonitor'
 import { RoutinesPage } from './pages/RoutinesPage'
@@ -302,7 +303,10 @@ function AppContent({
           </div>
           <div className="topbar-actions">
             {version && <span className="version-badge topbar-version">v{version}</span>}
-            <SyncConnectionIndicator key={profile.id} profileId={profile.id} />
+            <div className="topbar-sync-group">
+              <SyncConnectionIndicator key={profile.id} profileId={profile.id} />
+              <SyncQuickActions profileId={profile.id} />
+            </div>
             <button
               disabled={saving}
               className="icon-button theme-quick-toggle"
