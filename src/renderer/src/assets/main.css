@@ -815,6 +815,14 @@ button:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.workspace-tab-running {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
 .workspace-tab-menu-trigger {
   display: grid;
   width: 22px;

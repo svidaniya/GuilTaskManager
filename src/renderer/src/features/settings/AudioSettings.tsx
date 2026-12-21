@@ -86,13 +86,13 @@ export function AudioSettings(): React.JSX.Element {
           checked={preferences.workspaceMusicEnabled}
           onChange={(workspaceMusicEnabled) => void save({ ...preferences, workspaceMusicEnabled })}
         >
-          <strong className="preference-label">Música de fundo do workspace</strong>
+          <strong className="preference-label">Música de fundo da aplicação</strong>
           <span className="setting-description">
             O volume define o limite do fade ao voltar à janela.
           </span>
         </Switch>
         <VolumeSlider
-          label="Volume máximo da música do workspace"
+          label="Volume máximo da música da aplicação"
           icon={<Music2 size={16} />}
           value={preferences.workspaceMusicVolume}
           disabled={!preferences.workspaceMusicEnabled}
@@ -113,7 +113,7 @@ export function AudioSettings(): React.JSX.Element {
           </span>
           <div className="audio-track-details">
             <div className="audio-track-name" aria-live="polite">
-              {preferences.workspaceMusicCustomName ?? 'Faixa padrão do GuiL'}
+              {preferences.workspaceMusicCustomName ?? 'Faixa padrão da aplicação'}
             </div>
             <p className="setting-description">MP3, WAV, OGG, M4A, AAC ou FLAC</p>
           </div>

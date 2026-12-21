@@ -14,6 +14,8 @@ export interface ReminderTask {
 
 export interface DueTaskReminder {
   taskId: string
+  workspaceId: string
+  workspaceName: string
   title: string
   description: string
   scheduledAt: number
@@ -76,6 +78,8 @@ export function getDueTaskReminders(
               : `Prazo da atividade vence em ${formatDuration(minutes)}`
         reminders.push({
           taskId: task.id,
+          workspaceId: task.workspaceId,
+          workspaceName: task.workspaceName,
           title,
           description: task.title,
           scheduledAt

@@ -144,7 +144,7 @@ const DIFF_FIELD_LABELS: Record<string, string> = {
   reduceMotion: 'reduzir animações',
   uiSoundsEnabled: 'sons da interface',
   uiSoundsVolume: 'volume dos sons',
-  workspaceMusicEnabled: 'música do espaço',
+  workspaceMusicEnabled: 'música da aplicação',
   workspaceMusicVolume: 'volume da música',
   workspaceMusicEffects: 'efeitos da música',
   workspaceBackgroundOpacity: 'opacidade do fundo',

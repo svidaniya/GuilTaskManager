@@ -146,6 +146,8 @@ export const data = {
     list: (workspaceId = GENERAL_WORKSPACE_ID): Promise<Task[]> =>
       value(`/workspaces/${key(workspaceId)}/tasks`),
     listForReminders: (): Promise<ReminderTask[]> => value('/tasks/reminders'),
+    getLocation: (id: string): Promise<{ id: string; workspaceId: string }> =>
+      value(`/tasks/${key(id)}`),
     create: (input: CreateTaskInput, workspaceId = GENERAL_WORKSPACE_ID): Promise<Task> =>
       value(`/workspaces/${key(workspaceId)}/tasks`, send('POST', input)),
     update: (id: string, input: UpdateTaskInput): Promise<Task> => {

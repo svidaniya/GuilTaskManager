@@ -29,6 +29,7 @@ import { notify } from '../services/notifications'
 import { useWorkspaces } from '../features/workspaces/workspaceContext'
 import {
   getCachedWorkspaceData,
+  setCachedTracker,
   subscribeWorkspaceData
 } from '../features/workspaces/workspaceDataCache'
 import type { Task, TaskStatusDefinition } from '../../../shared/task'
@@ -332,7 +333,7 @@ export function PomodoroPage({
         tracker.active?.taskId === taskId &&
         (!endedAt || new Date(tracker.active.startedAt).getTime() < new Date(endedAt).getTime())
       )
-        await apiData.tracker.pause(taskId, endedAt)
+        setCachedTracker(await apiData.tracker.pause(taskId, endedAt))
     },
     []
   )
@@ -342,8 +343,8 @@ export function PomodoroPage({
     const tracker = await apiData.tracker.get()
     if (tracker.active && tracker.active.taskId !== taskId)
       throw new Error('Pause o rastreamento de outra tarefa antes de iniciar este Pomodoro.')
-    if (tracker.active?.taskId === taskId) await apiData.tracker.pause(taskId)
-    await apiData.tracker.start(taskId)
+    if (tracker.active?.taskId === taskId) setCachedTracker(await apiData.tracker.pause(taskId))
+    setCachedTracker(await apiData.tracker.start(taskId))
   }, [])
 
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {

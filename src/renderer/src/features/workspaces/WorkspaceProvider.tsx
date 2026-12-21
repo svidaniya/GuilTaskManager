@@ -15,11 +15,13 @@ import { data as apiData } from '../../api/data'
 import { WorkspaceContext, type WorkspaceContextValue } from './workspaceContext'
 import {
   ensureWorkspaceData,
+  findCachedTaskWorkspaceId,
   hasCachedWorkspaceData,
   removeCachedWorkspace,
   resetWorkspaceDataCache,
   seedWorkspaceData,
-  setProtectedWorkspaceIds
+  setProtectedWorkspaceIds,
+  subscribeWorkspaceData
 } from './workspaceDataCache'
 
 const SPINNER_DELAY_MS = 150
@@ -39,6 +41,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
     null
   )
   const runningPomodoroWorkspaceRef = useRef<string | null>(null)
+  const [activeTrackerWorkspaceId, setActiveTrackerWorkspaceId] = useState<string | null>(null)
+  const trackerCheckRef = useRef(false)
   const activeIdRef = useRef('')
   const contentIdRef = useRef('')
   const loadVersionRef = useRef(0)
@@ -76,6 +80,40 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
       runPrefetchQueue()
     },
     [runPrefetchQueue]
+  )
+
+  const refreshActiveTrackerWorkspace = useCallback(async (): Promise<void> => {
+    if (trackerCheckRef.current) return
+    trackerCheckRef.current = true
+    try {
+      const tracker = await apiData.tracker.get()
+      const taskId = tracker.active?.taskId ?? null
+      if (!taskId) {
+        if (mountedRef.current) setActiveTrackerWorkspaceId(null)
+        return
+      }
+      let workspaceId = findCachedTaskWorkspaceId(taskId)
+      if (!workspaceId) workspaceId = (await apiData.tasks.getLocation(taskId)).workspaceId
+      if (mountedRef.current) setActiveTrackerWorkspaceId(workspaceId)
+    } catch {
+      if (mountedRef.current) setActiveTrackerWorkspaceId(null)
+    } finally {
+      trackerCheckRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshActiveTrackerWorkspace()
+    const interval = window.setInterval(() => void refreshActiveTrackerWorkspace(), 1500)
+    return () => window.clearInterval(interval)
+  }, [refreshActiveTrackerWorkspace])
+
+  useEffect(
+    () =>
+      subscribeWorkspaceData((change) => {
+        if (change.trackerChanged) void refreshActiveTrackerWorkspace()
+      }),
+    [refreshActiveTrackerWorkspace]
   )
 
   const clearSwitchTimers = useCallback((): void => {
@@ -394,6 +432,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
       persistenceError,
       runningPomodoroWorkspaceId,
       setRunningPomodoroWorkspaceId,
+      activeTrackerWorkspaceId,
       selectWorkspace,
       prefetchWorkspace,
       refresh,
@@ -413,6 +452,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
       persistenceError,
       runningPomodoroWorkspaceId,
       setRunningPomodoroWorkspaceId,
+      activeTrackerWorkspaceId,
       selectWorkspace,
       prefetchWorkspace,
       refresh,

@@ -149,6 +149,7 @@ export function WorkspaceTabs(): React.JSX.Element {
     activeWorkspaceId,
     loadingWorkspaceId,
     runningPomodoroWorkspaceId,
+    activeTrackerWorkspaceId,
     selectWorkspace,
     prefetchWorkspace,
     refreshWorkspaces,
@@ -409,6 +410,14 @@ export function WorkspaceTabs(): React.JSX.Element {
                     <WorkspaceIconGlyph icon={workspace.icon} />
                   )}
                   <span className="workspace-tab-label">{workspace.name}</span>
+                  {activeTrackerWorkspaceId === workspace.id && (
+                    <span
+                      className="workspace-tab-running"
+                      role="img"
+                      aria-label="Tempo em execução neste workspace"
+                      title="Tempo em execução neste workspace"
+                    />
+                  )}
                 </button>
                 {!workspace.isDefault && (
                   <button

@@ -35,9 +35,14 @@ export function TaskReminderMonitor(): null {
           reminders.map(async (reminder) => {
             try {
               await notify({
-                title: reminder.title,
+                title: `${reminder.workspaceName} · ${reminder.title}`,
                 description: reminder.description,
-                sound: 'attention'
+                sound: 'attention',
+                target: {
+                  section: 'home',
+                  taskId: reminder.taskId,
+                  workspaceId: reminder.workspaceId
+                }
               })
             } catch (error) {
               console.error(`Falha ao notificar sobre a atividade ${reminder.taskId}:`, error)

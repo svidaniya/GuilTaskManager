@@ -59,6 +59,7 @@ type PendingTaskDeletion =
 
 export function TaskWorkspace({
   notificationTaskId,
+  notificationWorkspaceId,
   onNotificationTaskOpened,
   onOpenAppearance,
   view,
@@ -66,6 +67,7 @@ export function TaskWorkspace({
   renderHeader
 }: {
   notificationTaskId?: string | null
+  notificationWorkspaceId?: string | null
   onNotificationTaskOpened?: () => void
   onOpenAppearance: () => void
   view: 'list' | 'table' | 'kanban' | 'gantt'
@@ -131,6 +133,7 @@ export function TaskWorkspace({
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   useEffect(() => {
     if (!notificationTaskId || isLoading) return
+    if (notificationWorkspaceId && notificationWorkspaceId !== workspaceId) return
     let cancelled = false
     void apiData.tasks
       .list(workspaceId)
@@ -150,7 +153,13 @@ export function TaskWorkspace({
     return () => {
       cancelled = true
     }
-  }, [notificationTaskId, onNotificationTaskOpened, isLoading, workspaceId])
+  }, [
+    notificationTaskId,
+    notificationWorkspaceId,
+    onNotificationTaskOpened,
+    isLoading,
+    workspaceId
+  ])
   const [showTemplates, setShowTemplates] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<PendingTaskDeletion | null>(null)
   const [currentTime, setCurrentTime] = useState(Date.now)

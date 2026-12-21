@@ -111,8 +111,14 @@ function AppContent({
   onSwitchProfile: () => void
 }): React.JSX.Element {
   const { preferences, saving, error, save } = usePreferences()
-  const { activeWorkspaceId, contentWorkspaceId, persistenceError, dismissPersistenceError } =
-    useWorkspaces()
+  const {
+    workspaces,
+    activeWorkspaceId,
+    contentWorkspaceId,
+    selectWorkspace,
+    persistenceError,
+    dismissPersistenceError
+  } = useWorkspaces()
   const theme = preferences.theme
   const [section, setSection] = useState<Section>('home')
   const pageContentRef = useRef<HTMLDivElement>(null)
@@ -138,14 +144,44 @@ function AppContent({
     }
   }, [section, preferences.reduceMotion])
   const [notificationTaskId, setNotificationTaskId] = useState<string | null>(null)
-  const handleNotificationTaskOpened = useCallback(() => setNotificationTaskId(null), [])
+  const [notificationWorkspaceId, setNotificationWorkspaceId] = useState<string | null>(null)
+  const [navigationNotice, setNavigationNotice] = useState<string | null>(null)
+  const handleNotificationTaskOpened = useCallback(() => {
+    setNotificationTaskId(null)
+    setNotificationWorkspaceId(null)
+  }, [])
   useEffect(
     () =>
       window.api.notifications.onNavigate((target) => {
-        setSection(target.section)
-        setNotificationTaskId(target.section === 'home' ? target.taskId ?? null : null)
+        if (target.section !== 'home') {
+          setSection(target.section)
+          setNotificationTaskId(null)
+          setNotificationWorkspaceId(null)
+          return
+        }
+        const taskId = target.taskId ?? null
+        if (!taskId) {
+          setSection('home')
+          setNotificationTaskId(null)
+          setNotificationWorkspaceId(null)
+          return
+        }
+        const targetWorkspaceId = target.workspaceId ?? activeWorkspaceId
+        if (targetWorkspaceId !== activeWorkspaceId) {
+          if (!workspaces.some((workspace) => workspace.id === targetWorkspaceId)) {
+            setNavigationNotice('A tarefa deste lembrete não está mais disponível.')
+            return
+          }
+          if (!selectWorkspace(targetWorkspaceId)) {
+            setNavigationNotice('Não foi possível abrir o workspace desta tarefa.')
+            return
+          }
+        }
+        setSection('home')
+        setNotificationTaskId(taskId)
+        setNotificationWorkspaceId(targetWorkspaceId)
       }),
-    []
+    [activeWorkspaceId, selectWorkspace, workspaces]
   )
   const [version, setVersion] = useState('')
   const [pomodoroToast, setPomodoroToast] = useState('')
@@ -166,15 +202,19 @@ function AppContent({
   const backgroundImage =
     preferences.workspaceBackgroundImageIndex === null
       ? null
-      : preferences.workspaceBackgroundImages[preferences.workspaceBackgroundImageIndex]?.source ?? null
+      : (preferences.workspaceBackgroundImages[preferences.workspaceBackgroundImageIndex]?.source ??
+        null)
   const workspaceStyle = {
     '--workspace-background-opacity': `${preferences.workspaceBackgroundOpacity}%`,
     '--workspace-background-blur': `${preferences.workspaceBackgroundBlur}px`
   } as React.CSSProperties
 
   return (
-    <div className="app-shell" style={workspaceStyle}
-      data-background-scope={backgroundImage ? preferences.workspaceBackgroundScope : undefined}>
+    <div
+      className="app-shell"
+      style={workspaceStyle}
+      data-background-scope={backgroundImage ? preferences.workspaceBackgroundScope : undefined}
+    >
       {backgroundImage && (
         <div className="workspace-background" aria-hidden="true">
           <img src={backgroundImage} alt="" decoding="async" />
@@ -205,23 +245,22 @@ function AppContent({
 
         <div className="sidebar-section-label">ESPAÇO DE TRABALHO</div>
         <nav className="primary-nav">
-          {sections
-            .map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                className={`nav-item${section === id ? ' active' : ''}`}
-                type="button"
-                aria-label={label}
-                title={label}
-                aria-current={section === id ? 'page' : undefined}
-                onClick={() => {
-                  setSection(id)
-                }}
-              >
-                <Icon size={17} strokeWidth={1.8} />
-                <span>{label}</span>
-              </button>
-            ))}
+          {sections.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              className={`nav-item${section === id ? ' active' : ''}`}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => {
+                setSection(id)
+              }}
+            >
+              <Icon size={17} strokeWidth={1.8} />
+              <span>{label}</span>
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-bottom">
@@ -277,11 +316,22 @@ function AppContent({
             <button
               className="icon-button music-toggle"
               type="button"
-              aria-label={preferences.workspaceMusicEnabled ? 'Silenciar música do workspace' : 'Tocar música do workspace'}
-              title={preferences.workspaceMusicEnabled ? 'Silenciar música do workspace' : 'Tocar música do workspace'}
+              aria-label={
+                preferences.workspaceMusicEnabled
+                  ? 'Silenciar música da aplicação'
+                  : 'Tocar música da aplicação'
+              }
+              title={
+                preferences.workspaceMusicEnabled
+                  ? 'Silenciar música da aplicação'
+                  : 'Tocar música da aplicação'
+              }
               aria-pressed={preferences.workspaceMusicEnabled}
               onClick={() =>
-                void save({ ...preferences, workspaceMusicEnabled: !preferences.workspaceMusicEnabled })
+                void save({
+                  ...preferences,
+                  workspaceMusicEnabled: !preferences.workspaceMusicEnabled
+                })
               }
             >
               <Music2 size={17} />
@@ -298,6 +348,33 @@ function AppContent({
           aria-labelledby={`workspace-tab-${activeWorkspaceId}`}
           ref={pageContentRef}
         >
+          {navigationNotice && (
+            <AppToast
+              className="pomodoro-toast workspace-error-toast"
+              role="alert"
+              autoCloseSeconds={6}
+              onClose={() => setNavigationNotice(null)}
+            >
+              <span className="pomodoro-toast-icon" aria-hidden="true">
+                <AlertTriangle size={17} />
+              </span>
+              <div className="pomodoro-toast-copy">
+                <strong>Não foi possível abrir o lembrete</strong>
+                <p>{navigationNotice}</p>
+              </div>
+              <Button
+                data-sound="back"
+                variant="ghost"
+                className="pomodoro-toast-close"
+                type="button"
+                iconOnly
+                aria-label="Fechar aviso de lembrete"
+                onClick={() => setNavigationNotice(null)}
+              >
+                <X size={15} />
+              </Button>
+            </AppToast>
+          )}
           {persistenceError && (
             <AppToast
               className="pomodoro-toast workspace-persistence-toast"
@@ -341,7 +418,8 @@ function AppContent({
                   Abrir Pomodoro
                 </Button>
               </div>
-              <Button data-sound="back"
+              <Button
+                data-sound="back"
                 variant="ghost"
                 className="pomodoro-toast-close"
                 type="button"
@@ -362,6 +440,7 @@ function AppContent({
             <HomePage
               key={contentWorkspaceId}
               notificationTaskId={notificationTaskId}
+              notificationWorkspaceId={notificationWorkspaceId}
               onNotificationTaskOpened={handleNotificationTaskOpened}
               profile={profile}
               onOpenAppearance={() => setSection('appearance')}
@@ -372,7 +451,9 @@ function AppContent({
             />
           ) : section === 'ai' ? (
             <section className="page-section" aria-labelledby="page-title">
-              <div className="page-heading"><h1 id="page-title">Assistente GuiL</h1></div>
+              <div className="page-heading">
+                <h1 id="page-title">Assistente GuiL</h1>
+              </div>
               <FeatureUnavailable />
             </section>
           ) : section === 'routines' ? (
@@ -629,7 +710,9 @@ function WorkspaceBackgroundMusic({
     return disposePlayback
   }, [sourceUrl])
 
-  useEffect(() => { updateEffectsRef.current() }, [effects])
+  useEffect(() => {
+    updateEffectsRef.current()
+  }, [effects])
 
   useEffect(() => {
     previewVolumePercentRef.current = null

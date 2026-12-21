@@ -25,6 +25,7 @@ interface WorkspaceMetrics {
 
 interface WorkspaceDataChange {
   workspaceId?: string
+  trackerChanged?: boolean
 }
 
 type WorkspaceDataListener = (change: WorkspaceDataChange) => void
@@ -184,5 +185,14 @@ export function setCachedTags(tags: Tag[]): void {
 
 export function setCachedTracker(tracker: TimeTrackerState): void {
   if (shared) shared = { ...shared, tracker }
-  notifyWorkspaceData({})
+  notifyWorkspaceData({ trackerChanged: true })
+}
+
+export function findCachedTaskWorkspaceId(taskId: string): string | null {
+  const contains = (tasks: readonly Task[]): boolean =>
+    tasks.some((task) => task.id === taskId || contains(task.subtasks))
+  for (const [workspaceId, tasks] of taskCache) {
+    if (contains(tasks)) return workspaceId
+  }
+  return null
 }

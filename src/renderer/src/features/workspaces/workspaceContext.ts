@@ -17,6 +17,7 @@ export interface WorkspaceContextValue {
   persistenceError: string | null
   runningPomodoroWorkspaceId: string | null
   setRunningPomodoroWorkspaceId: (workspaceId: string | null) => void
+  activeTrackerWorkspaceId: string | null
   selectWorkspace: (id: string) => boolean
   prefetchWorkspace: (id: string) => void
   refresh: () => Promise<void>

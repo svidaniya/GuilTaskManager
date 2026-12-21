@@ -204,7 +204,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
         <div>
           <span className="preference-label">Imagem de fundo</span>
           <p className="setting-description">
-            A imagem aparece suavizada atrás do workspace para manter o texto legível.
+            A imagem aparece suavizada atrás da aplicação para manter o texto legível.
           </p>
         </div>
         {source && (opacity !== defaultOpacity || blur !== defaultBlur) && (

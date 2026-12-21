@@ -4,6 +4,7 @@ import type { Profile } from '../../../shared/profile'
 
 export function HomePage({
   notificationTaskId,
+  notificationWorkspaceId,
   onNotificationTaskOpened,
   profile,
   onOpenAppearance,
@@ -11,6 +12,7 @@ export function HomePage({
   onTaskViewChange
 }: {
   notificationTaskId?: string | null
+  notificationWorkspaceId?: string | null
   onNotificationTaskOpened?: () => void
   profile: Profile
   onOpenAppearance: () => void
@@ -21,6 +23,7 @@ export function HomePage({
     <section className="page-section" aria-label="Tarefas">
       <TaskWorkspace
         notificationTaskId={notificationTaskId}
+        notificationWorkspaceId={notificationWorkspaceId}
         onNotificationTaskOpened={onNotificationTaskOpened}
         onOpenAppearance={onOpenAppearance}
         view={taskView}

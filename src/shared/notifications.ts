@@ -1,7 +1,8 @@
 export type NotificationSound = 'none' | 'generic' | 'pomodoro' | 'attention'
 
 export type NotificationTarget =
-  { section: 'home'; taskId?: string } | { section: 'routines' | 'pomodoro' | 'appearance' | 'ai' }
+  | { section: 'home'; taskId?: string; workspaceId?: string }
+  | { section: 'routines' | 'pomodoro' | 'appearance' | 'ai' }
 
 export type NotificationOptions = {
   title: string
@@ -43,7 +44,13 @@ export function validateNotificationOptions(options: NotificationOptions): void 
       !target ||
       !['home', 'routines', 'pomodoro', 'appearance', 'ai'].includes(target.section) ||
       ('taskId' in target &&
-        (target.section !== 'home' || typeof target.taskId !== 'string' || !target.taskId.trim()))
+        (target.section !== 'home' ||
+          typeof target.taskId !== 'string' ||
+          !target.taskId.trim())) ||
+      ('workspaceId' in target &&
+        (target.section !== 'home' ||
+          typeof target.workspaceId !== 'string' ||
+          !target.workspaceId.trim()))
     )
       throw new Error('Destino da notificação inválido.')
   }
