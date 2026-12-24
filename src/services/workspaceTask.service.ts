@@ -46,6 +46,10 @@ export async function findAll(workspaceId: string): Promise<Task[]> {
   requireRecord(await workspaces.findById(workspaceId))
   return toTaskList(await tasks.findAll({ workspaceId }))
 }
+/** Visão do Geral: tarefas de todos os workspaces, cada uma com o seu workspaceId. */
+export async function findEverywhere(): Promise<Task[]> {
+  return toTaskList(await tasks.findAll())
+}
 export async function findById(id: string): Promise<Task> {
   const all = await toTaskList(await tasks.findAll())
   return requireRecord(

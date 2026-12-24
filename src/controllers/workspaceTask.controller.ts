@@ -27,6 +27,9 @@ function workspaceId(request: Request): string {
 export async function findAll(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.findAll(workspaceId(request)) })
 }
+export async function findEverywhere(_request: Request, response: Response): Promise<void> {
+  response.json({ data: await service.findEverywhere() })
+}
 export async function findById(request: Request, response: Response): Promise<void> {
   response.json({ data: await service.findById(v.param(request)) })
 }

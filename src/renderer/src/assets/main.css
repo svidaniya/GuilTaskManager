@@ -8968,3 +8968,85 @@ html[data-screen-transition='reveal']::after {
 .titlebar-controls button:focus-visible {
   outline-offset: -2px;
 }
+
+.task-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.task-row-subtitle .task-origin {
+  font-size: 9px;
+  color: inherit;
+}
+
+.gantt-group-heading {
+  display: flex;
+  grid-column: 1 / -1;
+  width: calc(var(--gantt-label-width) + var(--gantt-total-width));
+  margin: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface);
+}
+.gantt-group-heading .task-status-group-toggle {
+  position: sticky;
+  left: 0;
+  flex: 0 0 auto;
+  padding: 7px 12px;
+}
+
+.kanban-board.with-lanes {
+  grid-auto-flow: row;
+  row-gap: 8px;
+}
+.kanban-lane-column-header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+}
+.kanban-lane-column-header .kanban-column-header {
+  border-bottom: 0;
+}
+.kanban-lane-heading {
+  display: flex;
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.kanban-lane-cell {
+  max-height: none;
+  align-self: stretch;
+  border-color: transparent;
+  background: transparent;
+}
+.kanban-lane-cell .kanban-column-cards {
+  min-height: 56px;
+  padding: 0;
+  overflow: visible;
+}
+
+/* A faixa já diz o workspace. */
+.kanban-board.by-workspace .task-origin {
+  display: none;
+}
+
+button.task-origin {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.task-origin:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+button.task-origin:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

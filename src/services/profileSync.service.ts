@@ -55,6 +55,11 @@ export async function buildProfileJson(): Promise<ProfileJson> {
   return JSON.parse(JSON.stringify(document)) as ProfileJson
 }
 
+function groupsByWorkspace(preferences: Record<string, unknown>): boolean {
+  const organization = preferences.taskOrganization
+  return isRecord(organization) && organization.groupBy === 'workspace'
+}
+
 function comparisonSettings(settings: Record<string, JsonValue>): Record<string, JsonValue> {
   const result: Record<string, JsonValue> = {}
   for (const [key, value] of Object.entries(settings)) {
@@ -73,6 +78,8 @@ function comparisonSettings(settings: Record<string, JsonValue>): Record<string,
       delete preferences.syncEnabled
       // The backup folder and schedule belong to this installation.
       delete preferences.autoBackup
+      // Versões anteriores recusam o agrupamento por workspace, então ele não vai no pacote.
+      if (groupsByWorkspace(preferences)) delete preferences.taskOrganization
       result[key] = preferences as JsonValue
     } else {
       result[key] = value
@@ -168,7 +175,8 @@ async function mergedSettings(
         typeof local.syncEnabled === 'boolean'
           ? local.syncEnabled
           : DEFAULT_PREFERENCES.syncEnabled,
-      autoBackup: local.autoBackup ?? DEFAULT_PREFERENCES.autoBackup
+      autoBackup: local.autoBackup ?? DEFAULT_PREFERENCES.autoBackup,
+      ...(groupsByWorkspace(local) ? { taskOrganization: local.taskOrganization } : {})
     }
     try {
       result[PREFERENCES_KEY] = validatePreferences(merged) as unknown as JsonValue

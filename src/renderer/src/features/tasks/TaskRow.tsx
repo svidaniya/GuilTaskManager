@@ -1,3 +1,6 @@
+import { TaskOrigin } from './TaskOrigin'
+import { TaskOriginContext } from './originContext'
+import { useContext } from 'react'
 import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import {
@@ -51,7 +54,9 @@ export function TaskRow({
   const isClosed = Boolean(statusDefinition?.isCompleted || statusDefinition?.isCancelled)
   const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : Number.NaN
   const isOverdue = Boolean(task.dueAt && !isClosed && dueTime < currentTime)
+  const hasOrigin = useContext(TaskOriginContext).has(task.workspaceId)
   const hasMetadata = Boolean(
+    hasOrigin ||
     task.startAt || task.dueAt || task.estimatedSeconds !== null || task.subtaskProgress.total > 0
   )
 
@@ -91,6 +96,7 @@ export function TaskRow({
             )}
           </div>
           <div className="task-row-subtitle">
+            <TaskOrigin task={task} />
             {task.startAt && (
               <span className="task-meta-item">
                 Início: {formatDateTime(task.startAt, humanDateOptions)}

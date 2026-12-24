@@ -156,6 +156,13 @@ export const data = {
     // Phase 04 replaces these defaults with the active workspace.
     list: (workspaceId = GENERAL_WORKSPACE_ID): Promise<Task[]> =>
       value(`/workspaces/${key(workspaceId)}/tasks`),
+    /** O que a tela de tarefas mostra: no Geral, as tarefas de todos os workspaces. */
+    listView: (workspaceId: string): Promise<Task[]> =>
+      value(
+        workspaceId === GENERAL_WORKSPACE_ID
+          ? '/tasks/all'
+          : `/workspaces/${key(workspaceId)}/tasks`
+      ),
     listForReminders: (): Promise<ReminderTask[]> => value('/tasks/reminders'),
     getLocation: (id: string): Promise<{ id: string; workspaceId: string }> =>
       value(`/tasks/${key(id)}`),

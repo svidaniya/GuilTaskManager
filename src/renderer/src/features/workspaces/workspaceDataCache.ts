@@ -1,5 +1,6 @@
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { data as apiData } from '../../api/data'
+import { GENERAL_WORKSPACE_ID } from '../../../../shared/workspace'
 import { resetWorkspaceFilters } from '../tasks/workspaceFilters'
 
 export const MAX_CACHED_WORKSPACES = 8
@@ -146,7 +147,7 @@ export function ensureWorkspaceData(workspaceId: string): Promise<void> {
   const requestGeneration = generation
   const requestVersion = versions.get(workspaceId) ?? 0
   const promise = Promise.all([
-    apiData.tasks.list(workspaceId),
+    apiData.tasks.listView(workspaceId),
     shared ? Promise.resolve(shared.statuses) : apiData.statuses.list(),
     shared ? Promise.resolve(shared.tags) : apiData.tags.list(),
     shared ? Promise.resolve(shared.tracker) : apiData.tracker.get()
@@ -179,6 +180,8 @@ export function setCachedTasks(workspaceId: string, tasks: Task[]): void {
 export function removeCachedWorkspace(workspaceId: string): void {
   taskCache.delete(workspaceId)
   metrics.delete(workspaceId)
+  // O Geral agrega os demais, então a cópia dele também fica velha.
+  if (workspaceId !== GENERAL_WORKSPACE_ID) invalidateCachedWorkspace(GENERAL_WORKSPACE_ID)
 }
 
 export function invalidateCachedWorkspace(workspaceId: string): void {
@@ -204,8 +207,9 @@ export function setCachedTracker(tracker: TimeTrackerState): void {
 export function findCachedTaskWorkspaceId(taskId: string): string | null {
   const contains = (tasks: readonly Task[]): boolean =>
     tasks.some((task) => task.id === taskId || contains(task.subtasks))
-  for (const [workspaceId, tasks] of taskCache) {
-    if (contains(tasks)) return workspaceId
+  for (const tasks of taskCache.values()) {
+    const found = tasks.find((task) => contains([task]))
+    if (found) return found.workspaceId
   }
   return null
 }

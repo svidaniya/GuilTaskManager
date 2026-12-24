@@ -56,6 +56,17 @@ const phaseOptions: { id: PomodoroPhase; label: string; shortLabel: string }[] =
   { id: 'longBreak', label: 'Pausa longa', shortLabel: 'Pausa longa' }
 ]
 
+// O cache do Geral agrega todos os workspaces; o Pomodoro continua separado por workspace.
+function getOwnCachedData(workspaceId: string): ReturnType<typeof getCachedWorkspaceData> {
+  const cached = getCachedWorkspaceData(workspaceId)
+  return (
+    cached && {
+      ...cached,
+      tasks: cached.tasks.filter((task) => task.workspaceId === workspaceId)
+    }
+  )
+}
+
 export function PomodoroPage({
   active,
   onNotify
@@ -79,7 +90,7 @@ export function PomodoroPage({
   const [completionMessage, setCompletionMessage] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [initialTaskSnapshot] = useState(() => {
-    const cached = getCachedWorkspaceData(workspaceId)
+    const cached = getOwnCachedData(workspaceId)
     if (!cached) return null
     const terminalStatuses = new Set(
       cached.statuses
@@ -216,7 +227,7 @@ export function PomodoroPage({
           needsPersist = true
           migratedFromLegacy = legacyState !== null
         }
-        const cached = getCachedWorkspaceData(workspaceIdRef.current)
+        const cached = getOwnCachedData(workspaceIdRef.current)
         const current = getPomodoroStoreState(nextStore, workspaceIdRef.current)
         if (cached && current.taskId !== null && !containsTask(cached.tasks, current.taskId)) {
           nextStore = setPomodoroStoreState(
@@ -283,7 +294,7 @@ export function PomodoroPage({
     () =>
       subscribeWorkspaceData((change) => {
         if (change.workspaceId !== workspaceId) return
-        const cached = getCachedWorkspaceData(workspaceId)
+        const cached = getOwnCachedData(workspaceId)
         if (cached) applyWorkspaceTaskData(cached.tasks, cached.statuses, workspaceId)
       }),
     [applyWorkspaceTaskData, workspaceId]

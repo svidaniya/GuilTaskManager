@@ -75,8 +75,18 @@ export function groupTasks(
   groupBy: TaskGroupBy,
   statuses: TaskStatusDefinition[],
   tags: Tag[],
-  priorityLabel: (priority: TaskPriority | null) => string
+  priorityLabel: (priority: TaskPriority | null) => string,
+  workspaces: { id: string; name: string }[] = []
 ): TaskGroup[] {
+  if (groupBy === 'workspace')
+    return workspaces
+      .map((workspace) => ({
+        id: `workspace:${workspace.id}`,
+        name: workspace.name,
+        tasks: tasks.filter((task) => task.workspaceId === workspace.id)
+      }))
+      .filter((group) => group.tasks.length > 0)
+
   if (groupBy === 'status') {
     const names = [...statuses].sort((a, b) => a.position - b.position).map((status) => status.name)
     for (const task of tasks) if (!names.includes(task.status)) names.push(task.status)

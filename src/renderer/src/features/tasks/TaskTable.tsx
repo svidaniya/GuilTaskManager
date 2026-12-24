@@ -1,3 +1,4 @@
+import { TaskOrigin } from './TaskOrigin'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import {
   AlertTriangle,
@@ -106,6 +107,7 @@ export function TaskTable({
           >
             <span className="task-title-text">{task.title}</span>
           </Button>
+          <TaskOrigin task={task} />
         </td>
         <td>
           <div className="task-table-status">

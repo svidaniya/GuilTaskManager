@@ -27,7 +27,7 @@ export type TaskSortField =
 export type SortDirection = 'asc' | 'desc'
 /** Configuração com os filtros de tarefas de cada workspace; é local, não sincroniza. */
 export const TASK_FILTERS_KEY = 'guil.taskFilters'
-export type TaskGroupBy = 'none' | 'status' | 'tag' | 'priority'
+export type TaskGroupBy = 'none' | 'status' | 'tag' | 'priority' | 'workspace'
 export interface TaskOrganization {
   field: TaskSortField
   direction: SortDirection
@@ -232,7 +232,13 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
         ? 'status'
         : 'none'
       : value.groupBy
-  if (groupBy !== 'none' && groupBy !== 'status' && groupBy !== 'tag' && groupBy !== 'priority')
+  if (
+    groupBy !== 'none' &&
+    groupBy !== 'status' &&
+    groupBy !== 'tag' &&
+    groupBy !== 'priority' &&
+    groupBy !== 'workspace'
+  )
     throw new Error('Preferência de agrupamento inválida.')
   return {
     field: value.field as TaskSortField,

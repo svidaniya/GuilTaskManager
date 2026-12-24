@@ -1,6 +1,7 @@
+import type { TaskGroup } from './organizeTasks'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil, X, ChevronDown } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { Button, DateTimePicker, SelectPicker } from '../../components/ui'
 import { playUiSound } from '../../components/uiSounds'
@@ -120,9 +121,16 @@ export function GanttBoard({
   statuses,
   onUpdateTask,
   onUpdateStatus,
-  onOpenDetails
+  onOpenDetails,
+  groups,
+  collapsedGroups,
+  onToggleGroup
 }: {
   tasks: Task[]
+  /** Com grupos, as linhas saem sob um cabeçalho recolhível por grupo. */
+  groups?: TaskGroup[]
+  collapsedGroups: Set<string>
+  onToggleGroup: (id: string) => void
   statuses: TaskStatusDefinition[]
   onUpdateTask: (
     task: Task,
@@ -569,7 +577,8 @@ export function GanttBoard({
               quickDates={getTaskDateQuickOptions('due')}
             />
           </label>
-          <Button data-sound="back"
+          <Button
+            data-sound="back"
             variant="ghost"
             className="gantt-date-editor-close"
             type="button"
@@ -634,7 +643,31 @@ export function GanttBoard({
             })}
           </div>
           {chartTasks.length ? (
-            chartTasks.map(renderTask)
+            groups ? (
+              groups.map((group) => (
+                <Fragment key={group.id}>
+                  <h3 className="gantt-group-heading">
+                    <button
+                      type="button"
+                      className="task-status-group-toggle"
+                      aria-expanded={!collapsedGroups.has(group.id)}
+                      onClick={() => onToggleGroup(group.id)}
+                    >
+                      {collapsedGroups.has(group.id) ? (
+                        <ChevronRight size={14} aria-hidden="true" />
+                      ) : (
+                        <ChevronDown size={14} aria-hidden="true" />
+                      )}
+                      <span>{group.name}</span>
+                      <span className="task-status-group-count">{group.tasks.length}</span>
+                    </button>
+                  </h3>
+                  {!collapsedGroups.has(group.id) && group.tasks.map(renderTask)}
+                </Fragment>
+              ))
+            ) : (
+              chartTasks.map(renderTask)
+            )
           ) : (
             <div className="gantt-empty" style={{ width: totalWidth }}>
               Nenhuma tarefa nos resultados atuais.

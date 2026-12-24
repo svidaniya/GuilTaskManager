@@ -1,6 +1,6 @@
 import { MAX_TASK_TITLE_LENGTH } from '../../../../shared/config'
 import { data as apiData } from '../../api/data'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
@@ -52,6 +52,8 @@ import {
   setCachedTasks,
   setCachedTracker
 } from '../workspaces/workspaceDataCache'
+import { GENERAL_WORKSPACE_ID } from '../../../../shared/workspace'
+import { TaskOriginContext } from './originContext'
 import {
   getWorkspaceFilters,
   loadWorkspaceFilters,
@@ -104,8 +106,17 @@ export function TaskWorkspace({
     setCachedTasks(workspaceId, next)
     setTasks(next)
   }
+  const isGeneral = workspaceId === GENERAL_WORKSPACE_ID
+  // Uma alteração aqui deixa velha a cópia em cache das outras visões que têm a tarefa.
+  function invalidateOtherViews(): void {
+    if (!isGeneral) invalidateCachedWorkspace(GENERAL_WORKSPACE_ID)
+    else
+      for (const workspace of workspaces)
+        if (workspace.id !== GENERAL_WORKSPACE_ID) invalidateCachedWorkspace(workspace.id)
+  }
   function updateTasks(updater: (current: Task[]) => Task[]): void {
     commitTasks(updater(tasksRef.current))
+    invalidateOtherViews()
   }
   const [enteringTaskIds, setEnteringTaskIds] = useState<Set<string>>(() => new Set())
   const [exitingTaskIds, setExitingTaskIds] = useState<Set<string>>(() => new Set())
@@ -147,7 +158,7 @@ export function TaskWorkspace({
     if (notificationWorkspaceId && notificationWorkspaceId !== workspaceId) return
     let cancelled = false
     void apiData.tasks
-      .list(workspaceId)
+      .listView(workspaceId)
       .then((loadedTasks) => {
         if (cancelled) return
         const task = loadedTasks.find((item) => item.id === notificationTaskId)
@@ -218,7 +229,28 @@ export function TaskWorkspace({
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
   const organizedTasks = sortTasks(filteredTasks, organization, tracker, currentTime)
-  const taskGroups = groupTasks(organizedTasks, organization.groupBy, statuses, tags, priorityLabel)
+  // A preferência é global, mas agrupar por workspace só faz sentido no Geral.
+  const groupBy =
+    organization.groupBy === 'workspace' && !isGeneral ? 'none' : organization.groupBy
+  const taskGroups = groupTasks(
+    organizedTasks,
+    groupBy,
+    statuses,
+    tags,
+    priorityLabel,
+    workspaces
+  )
+  const originNames = useMemo(
+    () =>
+      new Map(
+        isGeneral
+          ? workspaces
+              .filter((workspace) => workspace.id !== GENERAL_WORKSPACE_ID)
+              .map((workspace) => [workspace.id, workspace])
+          : []
+      ),
+    [isGeneral, workspaces]
+  )
   const hasFilters = Boolean(
     filters.query.trim() ||
     filters.statuses.length ||
@@ -396,7 +428,7 @@ export function TaskWorkspace({
       const requestVersion = ++version
       const mutationVersion = mutationVersionRef.current
       void apiData.tasks
-        .list(workspaceId)
+        .listView(workspaceId)
         .then((loadedTasks) => {
           if (ignore || requestVersion !== version) return
           if (mutationVersion !== mutationVersionRef.current) return
@@ -464,7 +496,13 @@ export function TaskWorkspace({
 
   async function moveTask(task: Task, destinationWorkspaceId: string): Promise<void> {
     await apiData.tasks.move(task.id, destinationWorkspaceId)
-    updateTasks((current) => current.filter((item) => item.id !== task.id))
+    updateTasks((current) =>
+      isGeneral
+        ? current.map((item) =>
+            item.id === task.id ? { ...item, workspaceId: destinationWorkspaceId } : item
+          )
+        : current.filter((item) => item.id !== task.id)
+    )
     invalidateCachedWorkspace(destinationWorkspaceId)
     prefetchWorkspace(destinationWorkspaceId)
     setCachedTracker(tracker)
@@ -618,12 +656,13 @@ export function TaskWorkspace({
             </Button>
             <SelectPicker
               label="Agrupar tarefas"
-              value={organization.groupBy}
+              value={groupBy}
               options={[
                 { value: 'none', label: 'Sem agrupamento' },
                 { value: 'status', label: 'Status' },
                 { value: 'tag', label: 'Tag' },
-                { value: 'priority', label: 'Prioridade' }
+                { value: 'priority', label: 'Prioridade' },
+                ...(isGeneral ? [{ value: 'workspace', label: 'Workspace' }] : [])
               ]}
               onChange={(value) =>
                 updateOrganization({
@@ -711,7 +750,7 @@ export function TaskWorkspace({
             enteringTaskIds={enteringTaskIds}
             exitingTaskIds={exitingTaskIds}
             groups={taskGroups}
-            grouped={organization.groupBy !== 'none'}
+            grouped={groupBy !== 'none'}
             field={organization.field}
             direction={organization.direction}
             onSort={(field) =>
@@ -745,6 +784,9 @@ export function TaskWorkspace({
         ) : activeView === 'kanban' ? (
           <KanbanBoard
             tasks={organizedTasks}
+            groups={groupBy === 'none' || groupBy === 'status' ? undefined : taskGroups}
+            collapsedGroups={collapsedGroups}
+            onToggleGroup={toggleTaskGroup}
             enteringTaskIds={enteringTaskIds}
             statuses={statuses}
             currentTime={currentTime}
@@ -756,6 +798,9 @@ export function TaskWorkspace({
         ) : activeView === 'gantt' ? (
           <GanttBoard
             tasks={organizedTasks}
+            groups={groupBy === 'none' ? undefined : taskGroups}
+            collapsedGroups={collapsedGroups}
+            onToggleGroup={toggleTaskGroup}
             statuses={statuses}
             onUpdateTask={(task, dates) =>
               updateTask(task, () => apiData.tasks.update(task.id, { title: task.title, ...dates }))
@@ -765,7 +810,7 @@ export function TaskWorkspace({
             }
             onOpenDetails={(task) => setSelectedTask(task)}
           />
-        ) : organization.groupBy !== 'none' ? (
+        ) : groupBy !== 'none' ? (
           taskGroups.map((group) => (
             <section
               className="task-status-group"
@@ -814,7 +859,7 @@ export function TaskWorkspace({
       </div>
       {selectedTask && (
         <TaskDetailsDialog
-          workspaceId={workspaceId}
+          workspaceId={selectedTask.workspaceId}
           workspaces={workspaces}
           task={selectedTask}
           statuses={statuses}
@@ -844,8 +889,9 @@ export function TaskWorkspace({
           error={error}
           onOpenAppearance={onOpenAppearance}
           onRefresh={async () => {
-            const refreshed = await apiData.tasks.list(workspaceId)
+            const refreshed = await apiData.tasks.listView(workspaceId)
             commitTasks(refreshed)
+            invalidateOtherViews()
             setSelectedTask(refreshed.find((item) => item.id === selectedTask.id) ?? null)
           }}
           onClose={() => setSelectedTask(null)}
@@ -898,7 +944,7 @@ export function TaskWorkspace({
   )
 
   return (
-    <>
+    <TaskOriginContext.Provider value={originNames}>
       {renderHeader?.({ tasks, statuses, currentTime, isLoading })}
       {workspace}
       {moveNotice && (
@@ -920,6 +966,6 @@ export function TaskWorkspace({
           </Button>
         </AppToast>
       )}
-    </>
+    </TaskOriginContext.Provider>
   )
 }
