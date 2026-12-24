@@ -3159,49 +3159,6 @@ button:focus-visible {
   background: var(--primary);
   transition: width 0.2s ease;
 }
-.kanban-card-footer {
-  display: flex;
-  min-height: 25px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border-soft);
-}
-.kanban-keyboard-move {
-  display: flex;
-  gap: 3px;
-}
-.kanban-keyboard-move > span {
-  align-self: center;
-  margin-right: 2px;
-  color: var(--subtle);
-  font-size: 9px;
-}
-.kanban-keyboard-move button {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  color: var(--muted);
-  background: transparent;
-  cursor: pointer;
-}
-.kanban-keyboard-move button:hover:not(:disabled) {
-  border-color: var(--border);
-  color: var(--foreground);
-  background: var(--surface-raised);
-}
-.kanban-keyboard-move button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-.kanban-keyboard-move button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
 .gantt-view {
   display: grid;
   min-width: 0;

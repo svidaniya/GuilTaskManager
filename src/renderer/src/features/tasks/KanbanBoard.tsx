@@ -1,6 +1,6 @@
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import { useMemo, useState } from 'react'
-import { AlertTriangle, ChevronLeft, ChevronRight, Flag, GripVertical } from 'lucide-react'
+import { AlertTriangle, Flag, GripVertical } from 'lucide-react'
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
 import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
@@ -206,38 +206,6 @@ export function KanbanBoard({
                           </span>
                         </div>
                       )}
-                      <div className="kanban-card-footer">
-                        <div
-                          className="kanban-keyboard-move"
-                          aria-label="Mover tarefa entre status"
-                        >
-                          <span>Mover</span>
-                          <button
-                            type="button"
-                            title="Mover para o status anterior"
-                            aria-label={`Mover ${task.title} para ${columns[columns.findIndex((column) => column.status.name === task.status) - 1]?.status.name ?? 'o status anterior'}`}
-                            disabled={
-                              columns.findIndex((column) => column.status.name === task.status) ===
-                              0
-                            }
-                            onClick={() => moveByKeyboard(task, -1)}
-                          >
-                            <ChevronLeft size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            title="Mover para o próximo status"
-                            aria-label={`Mover ${task.title} para ${columns[columns.findIndex((column) => column.status.name === task.status) + 1]?.status.name ?? 'o próximo status'}`}
-                            disabled={
-                              columns.findIndex((column) => column.status.name === task.status) ===
-                              columns.length - 1
-                            }
-                            onClick={() => moveByKeyboard(task, 1)}
-                          >
-                            <ChevronRight size={13} />
-                          </button>
-                        </div>
-                      </div>
                     </article>
                   )
                 })
