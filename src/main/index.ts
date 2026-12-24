@@ -413,6 +413,17 @@ function registerBackupHandlers(): void {
   })
 }
 
+function registerWindowHandlers(): void {
+  ipcMain.on('window:minimize', () => mainWindow?.minimize())
+  ipcMain.on('window:toggle-maximize', () => {
+    if (mainWindow?.isMaximized()) mainWindow.unmaximize()
+    else mainWindow?.maximize()
+  })
+  // close() mantém o comportamento atual de esconder na bandeja no Windows.
+  ipcMain.on('window:close', () => mainWindow?.close())
+  ipcMain.handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false)
+}
+
 function createWindow(): void {
   // Create the browser window.
   const window = new BrowserWindow({
@@ -422,6 +433,8 @@ function createWindow(): void {
     minHeight: 500,
     show: false,
     autoHideMenuBar: true,
+    // No Windows a barra de título é desenhada pelo renderer (TitleBar.tsx).
+    ...(process.platform === 'win32' ? { titleBarStyle: 'hidden' as const } : {}),
     icon: icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -444,6 +457,12 @@ function createWindow(): void {
   window.on('restore', () => notifyVisibility(true))
   window.on('blur', () => notifyVisibility(false))
   window.on('focus', () => notifyVisibility(true))
+
+  const notifyMaximized = (): void => {
+    if (!window.isDestroyed()) window.webContents.send('window:maximized', window.isMaximized())
+  }
+  window.on('maximize', notifyMaximized)
+  window.on('unmaximize', notifyMaximized)
 
   if (process.platform === 'win32') {
     window.on('close', (event) => {
@@ -601,6 +620,7 @@ app
     )
     registerStartupHandlers()
     registerBackupHandlers()
+    registerWindowHandlers()
     registerNotificationHandlers()
 
     createTray()

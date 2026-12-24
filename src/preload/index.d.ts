@@ -25,6 +25,14 @@ declare global {
         isWindowVisible: () => Promise<boolean>
         onWindowVisibilityChange: (callback: (visible: boolean) => void) => () => void
       }
+      window: {
+        hasCustomTitleBar: boolean
+        minimize: () => void
+        toggleMaximize: () => void
+        close: () => void
+        isMaximized: () => Promise<boolean>
+        onMaximizedChange: (callback: (maximized: boolean) => void) => () => void
+      }
       notifications: {
         isMinimized: () => Promise<boolean>
         onNavigate: (callback: (target: NotificationTarget) => void) => () => void

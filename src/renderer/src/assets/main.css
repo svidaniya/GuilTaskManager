@@ -386,7 +386,7 @@
 }
 body {
   min-width: 320px;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
   margin: 0;
 }
 button {
@@ -398,7 +398,7 @@ button:focus-visible {
   outline-offset: 2px;
 }
 #root {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
 }
 
 .app-shell {
@@ -412,7 +412,7 @@ button:focus-visible {
   );
   isolation: isolate;
   display: flex;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
   background: var(--background);
 }
 .workspace-background {
@@ -577,7 +577,7 @@ button:focus-visible {
   position: relative;
   z-index: 1;
   width: calc(100% - 246px);
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
   margin-left: 246px;
 }
 .topbar {
@@ -6638,7 +6638,7 @@ button:focus-visible {
 }
 .preferences-loading {
   display: grid;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
   align-content: center;
   justify-items: center;
   gap: var(--space-3);
@@ -6689,7 +6689,7 @@ button:focus-visible {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
   padding: 32px;
   display: flex;
   flex-direction: column;
@@ -6715,7 +6715,7 @@ button:focus-visible {
   animation: profile-picker-ambience 12s ease-in-out infinite alternate;
 }
 .profile-picker-initializing {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--titlebar-height, 0px));
   background: var(--background);
 }
 .profile-picker > * {
@@ -8933,4 +8933,81 @@ html[data-screen-transition='reveal']::after {
   gap: var(--space-2);
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border-soft);
+}
+
+/* Barra de título própria: o conteúdo rola abaixo dela, dentro de #root. */
+:root[data-titlebar='custom'] {
+  --titlebar-height: 34px;
+}
+:root[data-titlebar='custom'] body {
+  min-height: 0;
+  overflow: hidden;
+}
+:root[data-titlebar='custom'] #root {
+  height: calc(100vh - var(--titlebar-height));
+  min-height: 0;
+  margin-top: var(--titlebar-height);
+  overflow-y: auto;
+}
+:root[data-titlebar='custom'] :is(.sidebar, .dialog-backdrop, .profile-modal-backdrop) {
+  top: var(--titlebar-height);
+}
+:root[data-titlebar='custom'] .app-toast {
+  top: calc(62px + var(--titlebar-height));
+}
+.titlebar {
+  position: fixed;
+  z-index: 15000;
+  inset: 0 0 auto;
+  display: flex;
+  height: var(--titlebar-height);
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--sidebar);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.titlebar-brand img {
+  width: 16px;
+  height: 16px;
+}
+.titlebar-controls {
+  display: flex;
+  height: 100%;
+  -webkit-app-region: no-drag;
+}
+.titlebar-controls button {
+  display: grid;
+  width: 44px;
+  height: 100%;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+.titlebar-controls button:hover {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+.titlebar-controls button.titlebar-close:hover {
+  background: var(--danger);
+  color: #fff;
+}
+.titlebar-controls button:focus-visible {
+  outline-offset: -2px;
 }

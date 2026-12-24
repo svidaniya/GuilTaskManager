@@ -50,6 +50,19 @@ const api = {
       return () => ipcRenderer.removeListener('app:window-visibility', listener)
     }
   },
+  window: {
+    hasCustomTitleBar: process.platform === 'win32',
+    minimize: (): void => ipcRenderer.send('window:minimize'),
+    toggleMaximize: (): void => ipcRenderer.send('window:toggle-maximize'),
+    close: (): void => ipcRenderer.send('window:close'),
+    isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:is-maximized'),
+    onMaximizedChange: (callback: (maximized: boolean) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, maximized: boolean): void =>
+        callback(maximized)
+      ipcRenderer.on('window:maximized', listener)
+      return () => ipcRenderer.removeListener('window:maximized', listener)
+    }
+  },
   notifications: {
     isMinimized: (): Promise<boolean> => ipcRenderer.invoke('notifications:is-minimized'),
     onNavigate: (callback: (target: NotificationTarget) => void): (() => void) => {
