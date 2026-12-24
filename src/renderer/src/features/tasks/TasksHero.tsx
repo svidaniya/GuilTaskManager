@@ -38,20 +38,26 @@ function countTasks(
   const today = { completed: 0, total: 0 }
   const week = { completed: 0, total: 0 }
 
-  for (const task of tasks) {
-    if (!task.dueAt) continue
-    const due = Date.parse(task.dueAt)
-    if (!(due >= weekStart && due < weekEnd)) continue
+  // Só entram tarefas com prazo. Pendente: vence no período ou já venceu. Concluída: vence no
+  // período ou, se estava atrasada, foi concluída nele.
+  function count(progress: TaskProgress, task: Task, start: number, end: number): void {
     const status = statusesByName.get(task.status)
-    if (status?.isCancelled) continue
-
+    if (!task.dueAt || status?.isCancelled) return
     const completed = status?.isCompleted ?? Boolean(task.completedAt)
-    week.total += 1
-    if (completed) week.completed += 1
-    if (due >= dayStart && due < dayEnd) {
-      today.total += 1
-      if (completed) today.completed += 1
-    }
+    const due = Date.parse(task.dueAt)
+    const within = (time: number): boolean => time >= start && time < end
+    const included = completed
+      ? within(due) ||
+        (due < start && Boolean(task.completedAt) && within(Date.parse(task.completedAt as string)))
+      : due < end
+    if (!included) return
+    progress.total += 1
+    if (completed) progress.completed += 1
+  }
+
+  for (const task of tasks) {
+    count(today, task, dayStart, dayEnd)
+    count(week, task, weekStart, weekEnd)
   }
 
   return { today, week }
