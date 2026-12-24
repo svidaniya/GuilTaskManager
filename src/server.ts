@@ -1,13 +1,14 @@
 import { processDue, setNotifier, type RoutineNotice } from './services/taskRoutine.service'
 import { exclusive } from './services/profileSession'
 import { shutdown } from './services/profile.service'
-import { ROUTINE_POLL_INTERVAL } from './config/api'
+import { AUTO_BACKUP_POLL_INTERVAL, ROUTINE_POLL_INTERVAL } from './config/api'
 import { configure as configureProfiles } from './services/profile.service'
 import { configure as configureProfileSync } from './services/profileSync.service'
 import { configure as configureSyncTokens } from './services/syncToken.service'
 import { API_JSON_LIMIT } from './config/api'
 import { deployMigrations } from './models/migrations'
 import express from 'express'
+import * as autoBackup from './services/autoBackup.service'
 import { handleError } from './controllers/errors'
 import { ApiError } from './shared/apiError'
 import { createServer, type Server } from 'node:http'
@@ -37,6 +38,7 @@ export async function startServer(
   configureProfiles(config)
   configureProfileSync(config)
   configureSyncTokens(config)
+  autoBackup.configure(config)
   setNotifier(onRoutines)
   const api = express()
   api.use((request, response, next) => {
@@ -86,13 +88,24 @@ export async function startServer(
       )
     }, ROUTINE_POLL_INTERVAL)
     timer.unref()
+    const backupTimer = setInterval(
+      () => void exclusive(autoBackup.tick),
+      AUTO_BACKUP_POLL_INTERVAL
+    )
+    backupTimer.unref()
     let closing: Promise<void> | undefined
     return {
       baseUrl: `http://${config.host}:${address.port}`,
       close: () => {
         clearInterval(timer)
+        clearInterval(backupTimer)
         setNotifier()
-        closing ??= closeServer(server).finally(() => exclusive(shutdown))
+        closing ??= closeServer(server).finally(() =>
+          exclusive(async () => {
+            await autoBackup.flush()
+            await shutdown()
+          })
+        )
         return closing
       }
     }

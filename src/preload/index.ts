@@ -30,6 +30,14 @@ const api = {
       invokeNative('app:workspace-background:delete', url),
     importWorkspaceMusic: (): Promise<{ url: string; name: string } | null> =>
       invokeNative('app:workspace-music:import'),
+    onBackupActivity: (callback: (active: boolean) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, active: boolean): void =>
+        callback(active)
+      ipcRenderer.on('app:backup-activity', listener)
+      return () => ipcRenderer.removeListener('app:backup-activity', listener)
+    },
+    pickBackupDirectory: (): Promise<string | null> =>
+      ipcRenderer.invoke('app:backup-directory:pick'),
     getStartOnLogin: (): Promise<{ enabled: boolean; canChange: boolean }> =>
       ipcRenderer.invoke('app:login-item:get'),
     setStartOnLogin: (enabled: boolean): Promise<boolean> =>

@@ -8828,3 +8828,109 @@ html[data-screen-transition='reveal']::after {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.backup-auto-content:not([hidden]) {
+  display: grid;
+  gap: var(--space-3);
+}
+.backup-history-list {
+  display: grid;
+  max-height: min(48vh, 440px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.backup-history-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.backup-history-list .profile-actions {
+  margin-top: 0;
+}
+.backup-duration {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.preference-row .backup-duration .ui-select {
+  width: 120px;
+}
+.backup-section.settings-content-section .content-section-content {
+  gap: 24px;
+}
+.backup-section .content-section-content > .profile-actions {
+  margin-top: 0;
+}
+.backup-section .profile-actions,
+.backup-section .preference-actions {
+  gap: 12px;
+}
+.backup-section .backup-auto-content:not([hidden]) {
+  gap: 20px;
+}
+.backup-folder {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.backup-folder .preference-actions {
+  margin-top: var(--space-2);
+}
+.pull-backup-choice {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+.profile-modal .pull-backup-choice .setting-description {
+  margin: 0;
+}
+.backup-restore {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-soft);
+}
+.backup-indicator {
+  gap: 7px;
+  color: var(--primary);
+}
+.backup-indicator svg {
+  animation: backup-blink 1s ease-in-out infinite;
+}
+@keyframes backup-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+:root[data-reduce-motion='true'] .backup-indicator svg {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .backup-indicator svg {
+    animation: none;
+  }
+}
+@media (max-width: 740px) {
+  .backup-indicator > span {
+    display: none;
+  }
+}
+.backup-history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-soft);
+}

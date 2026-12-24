@@ -23,6 +23,7 @@ import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
 import { AppToast } from './components/AppToast'
 import { ReloadNotice } from './components/ReloadNotice'
+import { BackupIndicator } from './components/BackupIndicator'
 import { SyncConnectionIndicator } from './components/SyncConnectionIndicator'
 import { SyncQuickActions } from './features/settings/SyncQuickActions'
 import { usePreferences } from './features/settings/preferencesContext'
@@ -304,6 +305,7 @@ function AppContent({
           </div>
           <div className="topbar-actions">
             {version && <span className="version-badge topbar-version">v{version}</span>}
+            <BackupIndicator />
             <div className="topbar-sync-group">
               <SyncConnectionIndicator key={profile.id} profileId={profile.id} />
               <SyncQuickActions profileId={profile.id} />

@@ -64,6 +64,8 @@ function comparisonSettings(settings: Record<string, JsonValue>): Record<string,
       // The API route is installation-specific and must remain local.
       delete preferences.syncApiUrl
       delete preferences.syncEnabled
+      // The backup folder and schedule belong to this installation.
+      delete preferences.autoBackup
       result[key] = preferences as JsonValue
     } else {
       result[key] = value
@@ -152,7 +154,10 @@ async function mergedSettings(
       syncApiUrl:
         typeof local.syncApiUrl === 'string' ? local.syncApiUrl : DEFAULT_PREFERENCES.syncApiUrl,
       syncEnabled:
-        typeof local.syncEnabled === 'boolean' ? local.syncEnabled : DEFAULT_PREFERENCES.syncEnabled
+        typeof local.syncEnabled === 'boolean'
+          ? local.syncEnabled
+          : DEFAULT_PREFERENCES.syncEnabled,
+      autoBackup: local.autoBackup ?? DEFAULT_PREFERENCES.autoBackup
     }
     try {
       result[PREFERENCES_KEY] = validatePreferences(merged) as unknown as JsonValue

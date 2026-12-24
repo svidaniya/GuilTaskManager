@@ -118,6 +118,7 @@ export function profileDatabasePath(config: ApiConfig, id: string): string {
 }
 export const API_JSON_LIMIT = '4mb'
 export const ROUTINE_POLL_INTERVAL = 60_000
+export const AUTO_BACKUP_POLL_INTERVAL = 1_000
 
 export function selectedProfilePath(config: ApiConfig): string {
   return join(config.userDataPath, 'api', 'selected-profile.json')
@@ -125,6 +126,10 @@ export function selectedProfilePath(config: ApiConfig): string {
 
 export function profileExportPath(config: ApiConfig): string {
   return join(config.userDataPath, 'api', 'profile-export.json')
+}
+
+export function defaultBackupDirectory(config: ApiConfig): string {
+  return join(config.userDataPath, 'backups')
 }
 
 export function syncTokenPath(config: ApiConfig, id: string): string {

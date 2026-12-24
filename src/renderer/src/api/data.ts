@@ -1,5 +1,6 @@
 import { request, HttpError, setProfileContext, profileContext } from './client'
 import type { Profile } from '../../../shared/profile'
+import type { BackupDiff, BackupEntry, BackupResult, BackupStatus } from '../../../shared/backup'
 import type { ReminderTask } from '../../../shared/taskReminders'
 import { GENERAL_WORKSPACE_ID } from '../../../shared/workspace'
 import type {
@@ -99,6 +100,16 @@ export const data = {
     exportJson: (): Promise<ProfileJson> => value('/profile/export'),
     importJson: (content: string): Promise<ProfileImportResult> =>
       value('/profile/import', { method: 'POST', body: content })
+  },
+  backup: {
+    status: (): Promise<BackupStatus> => value('/backup/status'),
+    run: (): Promise<BackupResult> => value('/backup/run', send('POST')),
+    history: (): Promise<BackupEntry[]> => value('/backup/history'),
+    delete: (id: string): Promise<boolean> => value(`/backup/history/${key(id)}`, send('DELETE')),
+    deleteAll: (): Promise<boolean> => value('/backup/history', send('DELETE')),
+    diff: (id: string): Promise<BackupDiff> => value(`/backup/history/${key(id)}/diff`),
+    restore: (id: string): Promise<ProfileImportResult> =>
+      value(`/backup/history/${key(id)}/restore`, send('POST'))
   },
   sync: {
     testApi: (apiUrl: string): Promise<SyncApiProbe> =>

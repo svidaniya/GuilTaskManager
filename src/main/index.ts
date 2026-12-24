@@ -12,6 +12,7 @@ import {
 import { readApiConfig } from '../config/api'
 import { startServer, type LocalApi } from '../server'
 import { notify, setNotificationSender } from '../services/notifications'
+import { setActivityListener as setBackupActivityListener } from '../services/autoBackup.service'
 import { setSafeStorage } from '../services/syncToken.service'
 import { validateNotificationOptions, type NotificationOptions } from '../shared/notifications'
 import {
@@ -67,6 +68,11 @@ setNotificationSender((options) => {
     throw new Error('A janela da aplicação não está disponível para notificações.')
   }
   mainWindow.webContents.send('notifications:requested', options)
+})
+
+setBackupActivityListener((active) => {
+  if (mainWindow && !mainWindow.isDestroyed())
+    mainWindow.webContents.send('app:backup-activity', active)
 })
 
 if (!hasSingleInstanceLock) {
@@ -393,6 +399,20 @@ function registerMediaHandlers(): void {
   })
 }
 
+function registerBackupHandlers(): void {
+  ipcMain.handle('app:backup-directory:pick', async () => {
+    const options: OpenDialogOptions = {
+      title: 'Escolher pasta dos backups automáticos',
+      properties: ['openDirectory', 'createDirectory']
+    }
+    const result =
+      mainWindow && !mainWindow.isDestroyed()
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options)
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+}
+
 function createWindow(): void {
   // Create the browser window.
   const window = new BrowserWindow({
@@ -580,6 +600,7 @@ app
       )
     )
     registerStartupHandlers()
+    registerBackupHandlers()
     registerNotificationHandlers()
 
     createTray()

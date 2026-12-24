@@ -39,7 +39,7 @@ function changedFields(before: JsonRecord, after: JsonRecord): string[] {
 
 const METADATA_TIMESTAMP_KEYS = new Set(['createdAt', 'updatedAt'])
 
-function stripMetadataTimestamps(value: unknown): unknown {
+export function stripMetadataTimestamps(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripMetadataTimestamps)
   if (isRecord(value)) {
     const result: JsonRecord = {}

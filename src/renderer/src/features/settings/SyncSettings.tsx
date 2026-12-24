@@ -27,6 +27,8 @@ import { data } from '../../api/data'
 import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
 import { HttpError } from '../../api/client'
 import { usePreferences } from './preferencesContext'
+import { backupBeforePull } from './pullBackup'
+import { PullBackupChoice } from './PullBackupChoice'
 import { ProfileDiffView } from './ProfileDiffView'
 import {
   DEFAULT_SYNC_API_URL,
@@ -123,6 +125,7 @@ export function SyncSettings(): React.JSX.Element {
   const [operation, setOperation] = useState<Operation>(null)
   const [confirm, setConfirm] = useState<ConfirmKind>(null)
   const [pullPreview, setPullPreview] = useState<SyncPullPreview | null>(null)
+  const [backupFirst, setBackupFirst] = useState(true)
   const [tokenExpanded, setTokenExpanded] = useState<boolean | null>(null)
   const tokenContentId = useId()
   const pullPreviewMessageId = useId()
@@ -431,6 +434,7 @@ export function SyncSettings(): React.JSX.Element {
         })
         return
       }
+      setBackupFirst(true)
       setPullPreview(preview)
     })
   }
@@ -438,6 +442,7 @@ export function SyncSettings(): React.JSX.Element {
   async function pull(): Promise<void> {
     setPullPreview(null)
     await run('pull', async () => {
+      if (backupFirst) await backupBeforePull()
       const result: SyncPullResult = await data.sync.pull()
       if (!result.applied) {
         setFeedback({
@@ -832,6 +837,9 @@ export function SyncSettings(): React.JSX.Element {
             </p>
           </div>
           {pullPreview.hasChanges && <ProfileDiffView preview={pullPreview} />}
+          {pullPreview.hasChanges && (
+            <PullBackupChoice checked={backupFirst} onChange={setBackupFirst} />
+          )}
           <div className="confirmation-dialog-actions">
             {pullPreview.hasChanges ? (
               <>

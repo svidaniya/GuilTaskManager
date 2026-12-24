@@ -3,6 +3,8 @@ import { Download, Upload } from 'lucide-react'
 import { Button, ContentSection } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { data } from '../../api/data'
+import { notifyBackupActivity } from '../../components/backupActivity'
+import { AutoBackupSettings } from './AutoBackupSettings'
 import type { ProfileImportResult } from '../../../../shared/profileSync'
 import { PROFILE_ENTITIES } from '../../../../shared/profileEntities'
 import { reloadWithNotice } from '../../components/pendingNotice'
@@ -50,6 +52,7 @@ export function ProfileBackupSettings(): React.JSX.Element {
   async function exportBackup(): Promise<void> {
     setOperation('export')
     setFeedback(null)
+    notifyBackupActivity()
     try {
       const json = await data.profile.exportJson()
       downloadJson(JSON.stringify(json, null, 2), backupFileName(json.profile.name))
@@ -101,7 +104,10 @@ export function ProfileBackupSettings(): React.JSX.Element {
   }
 
   return (
-    <ContentSection title="Backup e recuperação" className="settings-content-section">
+    <ContentSection
+      title="Backup e recuperação"
+      className="settings-content-section backup-section"
+    >
       <p className="setting-description">
         Exporta e importa os dados do perfil em JSON: tarefas, rotinas, status, tags, modelos, tempo
         e configurações. Músicas, imagens de fundo e avatar não entram no arquivo.
@@ -144,6 +150,7 @@ export function ProfileBackupSettings(): React.JSX.Element {
           {feedback.message}
         </p>
       )}
+      <AutoBackupSettings />
       {confirmingImport && (
         <ConfirmationDialog
           title="Importar backup?"

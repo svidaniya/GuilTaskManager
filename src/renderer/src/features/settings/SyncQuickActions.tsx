@@ -7,6 +7,8 @@ import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { Button } from '../../components/ui'
 import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
 import { usePreferences } from './preferencesContext'
+import { backupBeforePull } from './pullBackup'
+import { PullBackupChoice } from './PullBackupChoice'
 
 type Operation = 'commit' | 'preview-pull' | 'pull' | null
 
@@ -26,7 +28,7 @@ function pullConfirmMessage(preview: SyncPullPreview): string {
     added === 1 ? 'item entra' : 'itens entram'
   }, ${removed} ${removed === 1 ? 'sai' : 'saem'} e ${updated} ${
     updated === 1 ? 'atualiza' : 'atualizam'
-  }. O nome deste perfil não será alterado. Esta ação não pode ser desfeita.`
+  }. O nome deste perfil não será alterado. Sem um backup, esta ação não pode ser desfeita.`
 }
 
 export function SyncQuickActions({ profileId }: { profileId: string }): React.JSX.Element | null {
@@ -40,6 +42,7 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
   const [operation, setOperation] = useState<Operation>(null)
   const [confirmCommit, setConfirmCommit] = useState(false)
   const [pullPreview, setPullPreview] = useState<SyncPullPreview | null>(null)
+  const [backupFirst, setBackupFirst] = useState(true)
   const [toast, setToast] = useState<QuickToast | null>(null)
   const toastIdRef = useRef(0)
 
@@ -107,6 +110,7 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
         showToast('info', 'Os dados locais já estão iguais aos do servidor.')
         return
       }
+      setBackupFirst(true)
       setPullPreview(preview)
     } catch (cause) {
       showToast('error', errorMessage(cause))
@@ -119,6 +123,7 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
     if (operation || !pullPreview) return
     setOperation('pull')
     try {
+      if (backupFirst) await backupBeforePull()
       const result = await data.sync.pull()
       setPullPreview(null)
       if (result.applied) {
@@ -208,7 +213,13 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
             if (!operation) setPullPreview(null)
           }}
           onConfirm={() => void applyPull()}
-        />
+        >
+          <PullBackupChoice
+            checked={backupFirst}
+            disabled={operation === 'pull'}
+            onChange={setBackupFirst}
+          />
+        </ConfirmationDialog>
       )}
 
       {toast && toast.kind !== 'error' && (

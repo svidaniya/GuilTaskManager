@@ -12,7 +12,8 @@ export function ConfirmationDialog({
   busyLabel = 'Processando…',
   destructive = true,
   onConfirm,
-  onCancel
+  onCancel,
+  children
 }: {
   title: string
   message: string
@@ -22,6 +23,7 @@ export function ConfirmationDialog({
   destructive?: boolean
   onConfirm: () => void
   onCancel: () => void
+  children?: React.ReactNode
 }): React.JSX.Element {
   const messageId = useId()
   return (
@@ -41,6 +43,7 @@ export function ConfirmationDialog({
           {message}
         </p>
       </div>
+      {children}
       <div className="confirmation-dialog-actions">
         <Button
           data-sound="back"

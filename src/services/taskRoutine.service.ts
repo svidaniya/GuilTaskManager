@@ -1,6 +1,7 @@
 import { normalizeItem, nextItemOccurrence } from './routineSchedule'
 import { instantiate } from './taskTemplate.service'
 import { activeProfileId } from './profileSession'
+import { markChanged } from './autoBackup.service'
 import * as model from '../models/taskRoutine.model'
 import type { TaskRoutine } from '../models/taskRoutine.model'
 import * as executions from '../models/routineExecution.model'
@@ -322,6 +323,9 @@ export async function processDue(now = new Date()): Promise<RoutineNotice[]> {
     else routine.status = notice.failures.length ? 'failed' : 'active'
     await store(routine)
   }
-  if (results.length) notify?.(results)
+  if (results.length) {
+    markChanged()
+    notify?.(results)
+  }
   return results
 }

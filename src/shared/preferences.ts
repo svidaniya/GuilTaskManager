@@ -60,6 +60,45 @@ export const DEFAULT_TASK_REMINDERS: TaskReminderPreferences = {
   due: DEFAULT_REMINDER_MINUTES.map((minutes) => ({ minutes, enabled: true }))
 }
 
+export type AutoBackupMode = 'interval' | 'change'
+export type AutoBackupUnit = 'seconds' | 'minutes' | 'hours' | 'days'
+export interface AutoBackupPreferences {
+  enabled: boolean
+  mode: AutoBackupMode
+  intervalValue: number
+  intervalUnit: AutoBackupUnit
+  /** Espera após a última alteração; nunca há backup instantâneo. */
+  delayValue: number
+  delayUnit: AutoBackupUnit
+  /** Automáticos e pré-pull juntos; ao passar, os mais antigos são apagados. */
+  maxBackups: number
+  /** null = pasta padrão dentro dos dados do aplicativo. */
+  directory: string | null
+}
+
+export const MAX_AUTO_BACKUP_VALUE = 999
+export const DEFAULT_AUTO_BACKUP: AutoBackupPreferences = {
+  enabled: false,
+  mode: 'interval',
+  intervalValue: 1,
+  intervalUnit: 'hours',
+  delayValue: 1,
+  delayUnit: 'minutes',
+  maxBackups: 30,
+  directory: null
+}
+
+const AUTO_BACKUP_UNIT_MS: Record<AutoBackupUnit, number> = {
+  seconds: 1000,
+  minutes: 60_000,
+  hours: 3_600_000,
+  days: 86_400_000
+}
+
+export function autoBackupDurationMs(value: number, unit: AutoBackupUnit): number {
+  return value * AUTO_BACKUP_UNIT_MS[unit]
+}
+
 export interface Preferences {
   workspaceMusicEffects: WorkspaceMusicEffects
   theme: 'dark' | 'light'
@@ -86,6 +125,7 @@ export interface Preferences {
   priorities: Record<TaskPriority, { label: string; color: string }>
   syncApiUrl: string
   syncEnabled: boolean
+  autoBackup: AutoBackupPreferences
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -118,7 +158,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
     Baixa: { label: 'Baixa', color: '#9698a2' }
   },
   syncApiUrl: DEFAULT_SYNC_API_URL,
-  syncEnabled: false
+  syncEnabled: false,
+  autoBackup: DEFAULT_AUTO_BACKUP
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -195,6 +236,46 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
     field: value.field as TaskSortField,
     direction: value.direction,
     groupBy
+  }
+}
+
+function validateAutoBackup(value: unknown): AutoBackupPreferences {
+  if (value === undefined) return { ...DEFAULT_AUTO_BACKUP }
+  const isDuration = (amount: unknown, unit: unknown): boolean =>
+    typeof amount === 'number' &&
+    Number.isInteger(amount) &&
+    amount >= 1 &&
+    amount <= MAX_AUTO_BACKUP_VALUE &&
+    typeof unit === 'string' &&
+    Object.hasOwn(AUTO_BACKUP_UNIT_MS, unit)
+  const maxBackups = isRecord(value)
+    ? (value.maxBackups ?? DEFAULT_AUTO_BACKUP.maxBackups)
+    : undefined
+  if (
+    !isRecord(value) ||
+    typeof maxBackups !== 'number' ||
+    !Number.isInteger(maxBackups) ||
+    maxBackups < 1 ||
+    maxBackups > MAX_AUTO_BACKUP_VALUE ||
+    typeof value.enabled !== 'boolean' ||
+    (value.mode !== 'interval' && value.mode !== 'change') ||
+    !isDuration(value.intervalValue, value.intervalUnit) ||
+    !isDuration(value.delayValue, value.delayUnit) ||
+    (value.directory !== null &&
+      (typeof value.directory !== 'string' ||
+        !value.directory.trim() ||
+        value.directory.length > 4096))
+  )
+    throw new Error('As preferências de backup automático são inválidas.')
+  return {
+    enabled: value.enabled,
+    mode: value.mode,
+    intervalValue: value.intervalValue as number,
+    intervalUnit: value.intervalUnit as AutoBackupUnit,
+    delayValue: value.delayValue as number,
+    delayUnit: value.delayUnit as AutoBackupUnit,
+    maxBackups,
+    directory: value.directory as string | null
   }
 }
 
@@ -439,6 +520,7 @@ export function validatePreferences(value: unknown): Preferences {
     taskReminders,
     priorities,
     syncApiUrl,
-    syncEnabled
+    syncEnabled,
+    autoBackup: validateAutoBackup(value.autoBackup)
   }
 }
