@@ -52,6 +52,11 @@ import {
   setCachedTasks,
   setCachedTracker
 } from '../workspaces/workspaceDataCache'
+import {
+  getWorkspaceFilters,
+  loadWorkspaceFilters,
+  saveWorkspaceFilters
+} from './workspaceFilters'
 
 // main.css: task-created 280ms + 40ms cleanup margin; task-removed 180ms + 10ms.
 const TASK_ENTER_CLEANUP_MS = 320
@@ -183,7 +188,30 @@ export function TaskWorkspace({
     setTracker(next)
   }
   const [trackerBusy, setTrackerBusy] = useState(false)
-  const [filters, setFilters] = useState<TaskFiltersState>({ ...EMPTY_TASK_FILTERS })
+  const [filters, setFiltersState] = useState<TaskFiltersState>(() =>
+    getWorkspaceFilters(workspaceId)
+  )
+  const filtersTouchedRef = useRef(false)
+  function setFilters(next: TaskFiltersState): void {
+    filtersTouchedRef.current = true
+    setFiltersState(next)
+    saveWorkspaceFilters(workspaceId, next).catch(() =>
+      setError('Não foi possível salvar os filtros deste workspace.')
+    )
+  }
+  useEffect(() => {
+    let alive = true
+    loadWorkspaceFilters(workspaceId)
+      .then((saved) => {
+        if (alive && !filtersTouchedRef.current) setFiltersState(saved)
+      })
+      .catch(() => {
+        if (alive) setError('Não foi possível carregar os filtros deste workspace.')
+      })
+    return () => {
+      alive = false
+    }
+  }, [workspaceId])
   const [organization, setOrganization] = useState<TaskOrganization>(
     () => preferences.taskOrganization
   )

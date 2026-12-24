@@ -1,5 +1,6 @@
 import type { Tag, Task, TaskStatusDefinition, TimeTrackerState } from '../../../../shared/task'
 import { data as apiData } from '../../api/data'
+import { resetWorkspaceFilters } from '../tasks/workspaceFilters'
 
 export const MAX_CACHED_WORKSPACES = 8
 export const MAX_CACHED_TASKS = 10_000
@@ -114,6 +115,7 @@ export function setProtectedWorkspaceIds(workspaceIds: Iterable<string>): void {
 
 export function resetWorkspaceDataCache(): void {
   generation += 1
+  resetWorkspaceFilters()
   taskCache.clear()
   metrics.clear()
   versions.clear()

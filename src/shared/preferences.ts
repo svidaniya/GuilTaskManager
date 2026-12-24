@@ -25,6 +25,8 @@ export type InitialView = 'list' | 'table' | 'kanban' | 'gantt'
 export type TaskSortField =
   'title' | 'priority' | 'startAt' | 'dueAt' | 'estimatedSeconds' | 'tracked' | 'createdAt'
 export type SortDirection = 'asc' | 'desc'
+/** Configuração com os filtros de tarefas de cada workspace; é local, não sincroniza. */
+export const TASK_FILTERS_KEY = 'guil.taskFilters'
 export type TaskGroupBy = 'none' | 'status' | 'tag' | 'priority'
 export interface TaskOrganization {
   field: TaskSortField

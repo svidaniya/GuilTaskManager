@@ -8,7 +8,12 @@ import { atomic, database } from '../models/database'
 import { jsonInput } from '../models/json'
 import { MAX_PROFILE_NAME_LENGTH } from '../shared/config'
 import { ApiError, requireRecord } from '../shared/apiError'
-import { PREFERENCES_KEY, validatePreferences, DEFAULT_PREFERENCES } from '../shared/preferences'
+import {
+  PREFERENCES_KEY,
+  TASK_FILTERS_KEY,
+  validatePreferences,
+  DEFAULT_PREFERENCES
+} from '../shared/preferences'
 import { SYNC_STATE_KEY } from '../shared/sync'
 import {
   PROFILE_JSON_FORMAT_VERSION,
@@ -55,6 +60,8 @@ function comparisonSettings(settings: Record<string, JsonValue>): Record<string,
   for (const [key, value] of Object.entries(settings)) {
     // Local synchronization metadata does not belong to the profile JSON.
     if (key === SYNC_STATE_KEY) continue
+    // Os filtros de cada workspace ficam só neste computador.
+    if (key === TASK_FILTERS_KEY) continue
     if (key === PREFERENCES_KEY && isRecord(value)) {
       const preferences = { ...value }
       delete preferences.workspaceMusicCustomUrl
@@ -136,15 +143,19 @@ async function mergedSettings(
   const result: Record<string, JsonValue> = {}
   let localPreferences: unknown
   let localSyncState: JsonValue | undefined
+  let localFilters: JsonValue | undefined
   for (const setting of await settingsModel.findAll()) {
     result[setting.key] = setting.value as JsonValue
     if (setting.key === PREFERENCES_KEY) localPreferences = setting.value
     if (setting.key === SYNC_STATE_KEY) localSyncState = setting.value as JsonValue
+    if (setting.key === TASK_FILTERS_KEY) localFilters = setting.value as JsonValue
   }
   Object.assign(result, incoming)
   // Synchronization timestamps and the API route are local; never import them.
   if (localSyncState === undefined) delete result[SYNC_STATE_KEY]
   else result[SYNC_STATE_KEY] = localSyncState
+  if (localFilters === undefined) delete result[TASK_FILTERS_KEY]
+  else result[TASK_FILTERS_KEY] = localFilters
   // File-dependent preferences do not travel in the JSON; keep the local ones on import.
   if (PREFERENCES_KEY in incoming) {
     const local = isRecord(localPreferences) ? localPreferences : {}
