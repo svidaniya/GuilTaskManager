@@ -5,7 +5,7 @@ import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { data } from '../../api/data'
 import type { ProfileImportResult } from '../../../../shared/profileSync'
 import { PROFILE_ENTITIES } from '../../../../shared/profileEntities'
-import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
+import { reloadWithNotice } from '../../components/pendingNotice'
 
 // Same ceiling as API_JSON_LIMIT in config/api.ts.
 const MAX_BACKUP_FILE_BYTES = 4 * 1024 * 1024
@@ -45,13 +45,11 @@ export function ProfileBackupSettings(): React.JSX.Element {
   const [operation, setOperation] = useState<Operation>(null)
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [confirmingImport, setConfirmingImport] = useState(false)
-  const [imported, setImported] = useState<ProfileImportResult | null>(null)
   const busy = operation !== null
 
   async function exportBackup(): Promise<void> {
     setOperation('export')
     setFeedback(null)
-    setImported(null)
     try {
       const json = await data.profile.exportJson()
       downloadJson(JSON.stringify(json, null, 2), backupFileName(json.profile.name))
@@ -75,19 +73,13 @@ export function ProfileBackupSettings(): React.JSX.Element {
   async function importFile(file: File): Promise<void> {
     setOperation('import')
     setFeedback(null)
-    setImported(null)
     try {
       if (file.size > MAX_BACKUP_FILE_BYTES)
         throw new Error('O arquivo tem mais de 4 MB, acima do limite da API local.')
       const content = (await file.text()).replace(/^\uFEFF/, '')
       if (!content.trim()) throw new Error('O arquivo selecionado está vazio.')
       const result = await data.profile.importJson(content)
-      setImported(result)
-      notifyProfileDataChanged()
-      setFeedback({
-        error: false,
-        message: `Backup importado: ${importSummary(result)}. Os dados da interface foram atualizados.`
-      })
+      reloadWithNotice(`Backup importado: ${importSummary(result)}.`)
     } catch (cause) {
       const detail = cause instanceof Error ? cause.message : 'erro desconhecido.'
       const unchanged = /Nenhum dado foi alterado\.?$/.test(detail.trim())
@@ -151,13 +143,6 @@ export function ProfileBackupSettings(): React.JSX.Element {
         >
           {feedback.message}
         </p>
-      )}
-      {imported && (
-        <div className="profile-actions">
-          <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-            Recarregar aplicativo
-          </Button>
-        </div>
       )}
       {confirmingImport && (
         <ConfirmationDialog

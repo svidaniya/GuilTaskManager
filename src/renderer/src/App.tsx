@@ -22,6 +22,7 @@ import { HomePage } from './pages/HomePage'
 import { PomodoroPage } from './pages/PomodoroPage'
 import { Button } from './components/ui'
 import { AppToast } from './components/AppToast'
+import { ReloadNotice } from './components/ReloadNotice'
 import { SyncConnectionIndicator } from './components/SyncConnectionIndicator'
 import { SyncQuickActions } from './features/settings/SyncQuickActions'
 import { usePreferences } from './features/settings/preferencesContext'
@@ -306,6 +307,7 @@ function AppContent({
             <div className="topbar-sync-group">
               <SyncConnectionIndicator key={profile.id} profileId={profile.id} />
               <SyncQuickActions profileId={profile.id} />
+              <ReloadNotice />
             </div>
             <button
               disabled={saving}
