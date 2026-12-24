@@ -8,6 +8,7 @@ export function ConfirmationDialog({
   title,
   message,
   confirmLabel,
+  cancelLabel,
   busy = false,
   busyLabel = 'Processando…',
   destructive = true,
@@ -18,6 +19,7 @@ export function ConfirmationDialog({
   title: string
   message: string
   confirmLabel: string
+  cancelLabel?: string
   busy?: boolean
   busyLabel?: string
   destructive?: boolean
@@ -52,7 +54,7 @@ export function ConfirmationDialog({
           disabled={busy}
           onClick={onCancel}
         >
-          {COMMON_TEXT.cancel}
+          {cancelLabel ?? COMMON_TEXT.cancel}
         </Button>
         <Button
           type="button"

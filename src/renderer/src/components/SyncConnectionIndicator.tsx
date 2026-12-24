@@ -33,7 +33,7 @@ export function SyncConnectionIndicator({
   dotOnly?: boolean
 }): React.JSX.Element {
   const { preferences } = usePreferences()
-  const { syncEnabled, syncApiUrl } = preferences
+  const { syncEnabled, syncApiUrl, syncAutoCommit } = preferences
   const [snapshot, setSnapshot] = useState<{
     profileId: string
     apiUrl: string
@@ -82,12 +82,17 @@ export function SyncConnectionIndicator({
     unsynced: 'Desincronizado'
   }
 
+  const hint =
+    state === 'unsynced' && syncAutoCommit
+      ? 'Sincronização pausada: há novidades para atualizar.'
+      : labels[state]
+
   return (
     <span
       className={`sync-connection-indicator is-${state}${dotOnly ? ' online-indicator' : ''}`}
       role="status"
-      aria-label={labels[state]}
-      title={labels[state]}
+      aria-label={hint}
+      title={hint}
     >
       {!dotOnly && (
         <>

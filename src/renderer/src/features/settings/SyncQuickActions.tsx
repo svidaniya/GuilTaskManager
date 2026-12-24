@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, CloudDownload, CloudUpload, LoaderCircle, X } from 'lucide-react'
-import type { SyncPullPreview, SyncStatus } from '../../../../shared/sync'
+import { isSyncOutOfDate, type SyncPullPreview, type SyncStatus } from '../../../../shared/sync'
 import { data } from '../../api/data'
 import { AppToast } from '../../components/AppToast'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
@@ -33,7 +33,7 @@ function pullConfirmMessage(preview: SyncPullPreview): string {
 
 export function SyncQuickActions({ profileId }: { profileId: string }): React.JSX.Element | null {
   const { preferences } = usePreferences()
-  const { syncEnabled, syncApiUrl } = preferences
+  const { syncEnabled, syncApiUrl, syncAutoCommit } = preferences
   const [snapshot, setSnapshot] = useState<{
     profileId: string
     apiUrl: string
@@ -45,6 +45,9 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
   const [backupFirst, setBackupFirst] = useState(true)
   const [toast, setToast] = useState<QuickToast | null>(null)
   const toastIdRef = useRef(0)
+  // A pergunta aparece uma vez por versão do servidor; "Agora não" não a repete.
+  const [fromServer, setFromServer] = useState(false)
+  const askedRef = useRef('')
 
   useEffect(() => {
     if (!syncEnabled) return
@@ -97,23 +100,25 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
     }
   }
 
-  async function previewPull(): Promise<void> {
+  async function previewPull(automatic = false): Promise<void> {
     if (operation) return
+    setFromServer(automatic)
     setOperation('preview-pull')
     try {
       const preview = await data.sync.previewPull()
       if (!preview.hasRemoteData) {
-        showToast('info', 'Ainda não há dados no servidor. Nada foi alterado.')
+        if (!automatic) showToast('info', 'Ainda não há dados no servidor. Nada foi alterado.')
         return
       }
       if (!preview.hasChanges) {
-        showToast('info', 'Os dados locais já estão iguais aos do servidor.')
+        if (automatic) refreshStatus()
+        else showToast('info', 'Os dados locais já estão iguais aos do servidor.')
         return
       }
       setBackupFirst(true)
       setPullPreview(preview)
     } catch (cause) {
-      showToast('error', errorMessage(cause))
+      if (!automatic) showToast('error', errorMessage(cause))
     } finally {
       setOperation(null)
     }
@@ -145,6 +150,20 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
   const status =
     snapshot?.profileId === profileId && snapshot.apiUrl === syncApiUrl ? snapshot.status : null
   const hasToken = syncEnabled && status?.hasToken === true && !status.tokenStorageError
+  const newerVersion =
+    syncAutoCommit && hasToken && status && isSyncOutOfDate(status)
+      ? `${profileId} ${status.serverLastCommitAt}`
+      : null
+
+  useEffect(() => {
+    if (!newerVersion || askedRef.current === newerVersion) return
+    if (operation || pullPreview || confirmCommit) return
+    askedRef.current = newerVersion
+    void previewPull(true)
+    // `previewPull` muda a cada renderização; o que dispara é a versão e a tela estar livre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newerVersion, operation, pullPreview, confirmCommit])
+
   if (!hasToken) return null
 
   const busy = operation !== null
@@ -204,9 +223,16 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
       )}
       {pullPreview && (
         <ConfirmationDialog
-          title="Baixar e substituir dados (pull)?"
-          message={pullConfirmMessage(pullPreview)}
-          confirmLabel="Baixar e substituir"
+          title={
+            fromServer ? 'Há novidades de outro dispositivo' : 'Baixar e substituir dados (pull)?'
+          }
+          message={
+            fromServer
+              ? 'Seus dados foram atualizados em outro lugar. Quer trazer as novidades agora? Elas vão substituir o que está neste computador.'
+              : pullConfirmMessage(pullPreview)
+          }
+          confirmLabel={fromServer ? 'Atualizar agora' : 'Baixar e substituir'}
+          cancelLabel={fromServer ? 'Agora não' : undefined}
           busy={operation === 'pull'}
           busyLabel="Baixando dados…"
           onCancel={() => {

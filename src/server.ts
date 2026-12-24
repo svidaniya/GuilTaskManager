@@ -9,6 +9,7 @@ import { API_JSON_LIMIT } from './config/api'
 import { deployMigrations } from './models/migrations'
 import express from 'express'
 import * as autoBackup from './services/autoBackup.service'
+import { autoCommitTick } from './services/sync.service'
 import { handleError } from './controllers/errors'
 import { ApiError } from './shared/apiError'
 import { createServer, type Server } from 'node:http'
@@ -93,12 +94,15 @@ export async function startServer(
       AUTO_BACKUP_POLL_INTERVAL
     )
     backupTimer.unref()
+    const syncTimer = setInterval(() => void exclusive(autoCommitTick), AUTO_BACKUP_POLL_INTERVAL)
+    syncTimer.unref()
     let closing: Promise<void> | undefined
     return {
       baseUrl: `http://${config.host}:${address.port}`,
       close: () => {
         clearInterval(timer)
         clearInterval(backupTimer)
+        clearInterval(syncTimer)
         setNotifier()
         closing ??= closeServer(server).finally(() =>
           exclusive(async () => {

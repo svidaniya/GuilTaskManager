@@ -76,6 +76,7 @@ function comparisonSettings(settings: Record<string, JsonValue>): Record<string,
       // The API route is installation-specific and must remain local.
       delete preferences.syncApiUrl
       delete preferences.syncEnabled
+      delete preferences.syncAutoCommit
       // The backup folder and schedule belong to this installation.
       delete preferences.autoBackup
       // Versões anteriores recusam o agrupamento por workspace, então ele não vai no pacote.
@@ -175,6 +176,10 @@ async function mergedSettings(
         typeof local.syncEnabled === 'boolean'
           ? local.syncEnabled
           : DEFAULT_PREFERENCES.syncEnabled,
+      syncAutoCommit:
+        typeof local.syncAutoCommit === 'boolean'
+          ? local.syncAutoCommit
+          : DEFAULT_PREFERENCES.syncAutoCommit,
       autoBackup: local.autoBackup ?? DEFAULT_PREFERENCES.autoBackup,
       ...(groupsByWorkspace(local) ? { taskOrganization: local.taskOrganization } : {})
     }

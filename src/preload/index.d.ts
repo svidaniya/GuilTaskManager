@@ -19,6 +19,7 @@ declare global {
         importWorkspaceMusic: () => Promise<{ url: string; name: string } | null>
 
         onBackupActivity: (callback: (active: boolean) => void) => () => void
+        onSyncActivity: (callback: (active: boolean) => void) => () => void
         pickBackupDirectory: () => Promise<string | null>
         getStartOnLogin: () => Promise<{ enabled: boolean; canChange: boolean }>
         setStartOnLogin: (enabled: boolean) => Promise<boolean>

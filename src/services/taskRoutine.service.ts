@@ -2,6 +2,7 @@ import { normalizeItem, nextItemOccurrence } from './routineSchedule'
 import { instantiate } from './taskTemplate.service'
 import { activeProfileId } from './profileSession'
 import { markChanged } from './autoBackup.service'
+import { markChanged as markSyncChanged } from './sync.service'
 import * as model from '../models/taskRoutine.model'
 import type { TaskRoutine } from '../models/taskRoutine.model'
 import * as executions from '../models/routineExecution.model'
@@ -325,6 +326,7 @@ export async function processDue(now = new Date()): Promise<RoutineNotice[]> {
   }
   if (results.length) {
     markChanged()
+    markSyncChanged()
     notify?.(results)
   }
   return results

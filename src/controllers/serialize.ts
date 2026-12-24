@@ -1,6 +1,7 @@
 import type { Request, Response, RequestHandler } from 'express'
 import { exclusive, requireProfileContext } from '../services/profileSession'
 import * as autoBackup from '../services/autoBackup.service'
+import { markChanged as markSyncChanged } from '../services/sync.service'
 
 export function serialize(
   handler: (request: Request, response: Response) => Promise<void>,
@@ -13,6 +14,7 @@ export function serialize(
       // Queued behind this request; unchanged data never produces a new file.
       if (request.method !== 'GET') {
         autoBackup.markChanged()
+        markSyncChanged()
         void exclusive(autoBackup.tick)
       }
     }).catch(next)

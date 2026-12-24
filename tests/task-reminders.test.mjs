@@ -1,19 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- JavaScript test runner. */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
-import ts from 'typescript'
-
-function load(filename) {
-  const code = ts.transpileModule(readFileSync(resolve(filename), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-  }).outputText
-  const module = { exports: {} }
-  runInNewContext(code, { module, exports: module.exports })
-  return module.exports
-}
+import { load } from './helpers/load.mjs'
 
 const { DEFAULT_PREFERENCES, validatePreferences } = load('src/shared/preferences.ts')
 const { getDueTaskReminders } = load('src/shared/taskReminders.ts')

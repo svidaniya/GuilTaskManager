@@ -36,6 +36,12 @@ const api = {
       ipcRenderer.on('app:backup-activity', listener)
       return () => ipcRenderer.removeListener('app:backup-activity', listener)
     },
+    onSyncActivity: (callback: (active: boolean) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, active: boolean): void =>
+        callback(active)
+      ipcRenderer.on('app:sync-activity', listener)
+      return () => ipcRenderer.removeListener('app:sync-activity', listener)
+    },
     pickBackupDirectory: (): Promise<string | null> =>
       ipcRenderer.invoke('app:backup-directory:pick'),
     getStartOnLogin: (): Promise<{ enabled: boolean; canChange: boolean }> =>

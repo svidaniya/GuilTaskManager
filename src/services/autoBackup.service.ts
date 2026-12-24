@@ -64,7 +64,7 @@ function directoryOf(settings: AutoBackupPreferences): string {
 
 // Only real changes count. Background work rewrites timestamps and, with them, the order of
 // some lists; user ordering lives in fields such as `position`, which are still compared.
-function contentHash(json: ProfileJson): string {
+export function contentHash(json: ProfileJson): string {
   const settings = { ...json.settings }
   delete settings[ACTIVE_WORKSPACE_SETTING_KEY]
   const rows = profileEntities.map((entity) =>

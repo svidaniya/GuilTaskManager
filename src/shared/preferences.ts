@@ -127,6 +127,7 @@ export interface Preferences {
   priorities: Record<TaskPriority, { label: string; color: string }>
   syncApiUrl: string
   syncEnabled: boolean
+  syncAutoCommit: boolean
   autoBackup: AutoBackupPreferences
 }
 
@@ -161,6 +162,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   },
   syncApiUrl: DEFAULT_SYNC_API_URL,
   syncEnabled: false,
+  syncAutoCommit: false,
   autoBackup: DEFAULT_AUTO_BACKUP
 }
 
@@ -503,6 +505,9 @@ export function validatePreferences(value: unknown): Preferences {
   const syncEnabled = value.syncEnabled === undefined ? false : value.syncEnabled
   if (typeof syncEnabled !== 'boolean')
     throw new Error('A preferência de sincronização é inválida.')
+  const syncAutoCommit = value.syncAutoCommit === undefined ? false : value.syncAutoCommit
+  if (typeof syncAutoCommit !== 'boolean')
+    throw new Error('A preferência de sincronização automática é inválida.')
   return {
     theme: value.theme,
     workspaceMusicEffects,
@@ -529,6 +534,7 @@ export function validatePreferences(value: unknown): Preferences {
     priorities,
     syncApiUrl,
     syncEnabled,
+    syncAutoCommit,
     autoBackup: validateAutoBackup(value.autoBackup)
   }
 }

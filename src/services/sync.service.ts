@@ -1,5 +1,5 @@
 import { SYNC_SERVER_INFO_CACHE_MS } from '../config/sync'
-import { SYNC_DEFAULT_REFRESH_SECONDS } from '../shared/sync'
+import { SYNC_DEFAULT_AUTO_COMMIT_SECONDS, SYNC_DEFAULT_REFRESH_SECONDS } from '../shared/sync'
 import * as settingsModel from '../models/appSetting.model'
 import { ApiError } from '../shared/apiError'
 import type { JsonValue } from '../shared/api'
@@ -12,6 +12,7 @@ import {
   type SyncState,
   type SyncStatus,
   type SyncApiProbe,
+  isSyncOutOfDate,
   normalizeSyncApiUrl,
   normalizeSyncToken
 } from '../shared/sync'
@@ -21,6 +22,8 @@ import * as settingsService from './appSetting.service'
 import { activeProfileId } from './profileSession'
 import { diffProfileJson, sameProfileContent } from './syncDiff'
 import * as syncApi from './syncApi.service'
+import { contentHash } from './autoBackup.service'
+import * as profilesModel from '../models/profile.model'
 import * as syncTokens from './syncToken.service'
 
 function currentProfile(): string {
@@ -105,7 +108,8 @@ const serverInfo = new Map<string, { at: number; value: Promise<unknown> }>()
 // Falhas não ficam guardadas: a próxima conferência tenta de novo.
 function cachedInfo<T>(key: string, read: () => Promise<T>): Promise<T> {
   const cached = serverInfo.get(key)
-  if (cached && Date.now() - cached.at < SYNC_SERVER_INFO_CACHE_MS) return cached.value as Promise<T>
+  if (cached && Date.now() - cached.at < SYNC_SERVER_INFO_CACHE_MS)
+    return cached.value as Promise<T>
   const value = read()
   serverInfo.set(key, { at: Date.now(), value })
   value.catch(() => serverInfo.delete(key))
@@ -129,12 +133,14 @@ export async function status(): Promise<SyncStatus> {
       storageError = error instanceof Error ? error.message : 'Não foi possível ler o token salvo.'
     }
   }
-  const [healthResult, helpResult, refreshResult, lastCommitResult] = await Promise.allSettled([
+  const [healthResult, helpResult, , lastCommitResult] = await Promise.allSettled([
     syncApi.health(url),
     cachedInfo(`help ${url}`, () => syncApi.help(url)),
-    cachedInfo(`about ${url}`, () => syncApi.autoRefresh(url)),
+    syncApi.about(url),
     token ? syncApi.lastCommit(url, token) : Promise.resolve(null)
   ])
+  // Lido depois da consulta, que pode ter trazido intervalos novos.
+  const about = await syncApi.about(url).catch(() => null)
   return {
     hasToken,
     tokenStorageAvailable: storageAvailable,
@@ -142,8 +148,8 @@ export async function status(): Promise<SyncStatus> {
     apiUrl: url,
     online: healthResult.status === 'fulfilled' && healthResult.value,
     help: helpResult.status === 'fulfilled' ? helpResult.value : null,
-    refreshSeconds:
-      (refreshResult.status === 'fulfilled' && refreshResult.value) || SYNC_DEFAULT_REFRESH_SECONDS,
+    refreshSeconds: about?.refreshSeconds ?? SYNC_DEFAULT_REFRESH_SECONDS,
+    autoCommitSeconds: about?.autoCommitSeconds ?? SYNC_DEFAULT_AUTO_COMMIT_SECONDS,
     serverLastCommitAt: lastCommitResult.status === 'fulfilled' ? lastCommitResult.value : null,
     lastCommitAt: state.lastCommitAt,
     lastPullAt: state.lastPullAt,
@@ -278,6 +284,10 @@ async function readRemoteForComparison(
 }
 
 export async function commit(): Promise<SyncCommitResult> {
+  return send()
+}
+
+async function send(base?: string | null): Promise<SyncCommitResult> {
   const { token } = await requireToken()
   const url = await apiUrl()
   const json = await profileSync.buildProfileJson()
@@ -298,10 +308,102 @@ export async function commit(): Promise<SyncCommitResult> {
     }
   }
   const packageText = cryptoService.encrypt(JSON.stringify(json), token)
-  const serverUpdatedAt = await syncApi.commit(url, token, packageText)
+  onActivity?.(true)
+  let serverUpdatedAt: string
+  try {
+    serverUpdatedAt = await syncApi.commit(url, token, packageText, base)
+  } finally {
+    onActivity?.(false)
+  }
   const lastCommitAt = new Date().toISOString()
   await updateState({ lastCommitAt, lastServerCommitAt: serverUpdatedAt }).catch(() => undefined)
   return { unchanged: false, lastCommitAt, serverUpdatedAt }
+}
+
+let onActivity: ((active: boolean) => void) | undefined
+
+export function setActivityListener(listener?: (active: boolean) => void): void {
+  onActivity = listener
+}
+
+// Depois de uma falha (servidor fora do ar, limite de requisições), evita insistir a cada segundo.
+const AUTO_COMMIT_RETRY_MS = 60_000
+
+interface AutoState {
+  changed: boolean
+  triedAt: number
+  retryAt: number
+  sentHash: string | null
+}
+
+// Só em memória: ao reabrir o app, a primeira conferência compara com o servidor.
+const autoStates = new Map<string, AutoState>()
+
+function autoState(profileId: string): AutoState {
+  const state = autoStates.get(profileId) ?? {
+    changed: true,
+    triedAt: 0,
+    retryAt: 0,
+    sentHash: null
+  }
+  autoStates.set(profileId, state)
+  return state
+}
+
+export function markChanged(): void {
+  const profileId = activeProfileId()
+  if (profileId) autoState(profileId).changed = true
+}
+
+// Deve rodar dentro de `exclusive`, como qualquer outro trabalho no banco.
+async function sendDue(): Promise<void> {
+  const profileId = activeProfileId()
+  if (!profileId || !profilesModel.selected()) return
+  const state = autoState(profileId)
+  if (!state.changed || Date.now() < state.retryAt) return
+  const preferences = validatePreferences(
+    (await settingsModel.findById(PREFERENCES_KEY))?.value ?? DEFAULT_PREFERENCES
+  )
+  if (!preferences.syncEnabled || !preferences.syncAutoCommit) return
+  if (!syncTokens.exists(profileId)) return
+  const url = await apiUrl()
+  const about = await syncApi.about(url)
+  const wait = about.autoCommitSeconds ?? SYNC_DEFAULT_AUTO_COMMIT_SECONDS
+  if (Date.now() - state.triedAt < wait * 1000) return
+  const hash = contentHash(await profileSync.buildProfileJson())
+  if (hash === state.sentHash) {
+    state.changed = false
+    return
+  }
+  state.triedAt = Date.now()
+  const { token } = await requireToken()
+  const serverLastCommitAt = await syncApi.lastCommit(url, token)
+  const known = await currentState()
+  // Desatualizado: fica pendente até a pessoa receber os dados ou enviar por cima.
+  if (
+    isSyncOutOfDate({
+      ...known,
+      hasToken: true,
+      online: true,
+      tokenStorageError: null,
+      serverLastCommitAt
+    })
+  )
+    return
+  await send(about.autoCommitSeconds ? serverLastCommitAt : undefined)
+  state.changed = false
+  state.sentHash = hash
+}
+
+/** Envia as mudanças pendentes, se já puder. Nunca lança. */
+export async function autoCommitTick(): Promise<void> {
+  try {
+    await sendDue()
+  } catch (error) {
+    const profileId = activeProfileId()
+    if (profileId) autoState(profileId).retryAt = Date.now() + AUTO_COMMIT_RETRY_MS
+    console.error('Falha no envio automático:', error)
+  }
 }
 
 async function fetchRemoteProfile(
@@ -341,11 +443,15 @@ export async function previewPull(): Promise<SyncPullPreview> {
   const incoming = await profileSync.previewProfileJson(remote.payload)
   const current = await profileSync.buildProfileJson()
   const { groups, totals } = diffProfileJson(current, incoming)
+  const hasChanges = totals.added + totals.removed + totals.updated > 0
+  // Mesmo conteúdo: não há o que receber, então este computador já está em dia com essa versão.
+  if (!hasChanges && remote.updatedAt)
+    await updateState({ lastServerCommitAt: remote.updatedAt }).catch(() => undefined)
   return {
     hasRemoteData: true,
     profileName: incomingProfileName(remote.payload),
     serverUpdatedAt: remote.updatedAt,
-    hasChanges: totals.added + totals.removed + totals.updated > 0,
+    hasChanges,
     groups,
     totals
   }

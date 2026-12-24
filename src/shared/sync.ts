@@ -15,7 +15,12 @@ export interface SyncState {
 /** Intervalo entre as conferências quando o servidor não recomenda um. */
 export const SYNC_DEFAULT_REFRESH_SECONDS = 60
 
+/** Tempo mínimo entre envios automáticos quando o servidor não informa um. */
+export const SYNC_DEFAULT_AUTO_COMMIT_SECONDS = 60
+
 export interface SyncStatus {
+  /** Tempo mínimo entre envios automáticos, informado pelo servidor em `/about`. */
+  autoCommitSeconds: number
   /** Intervalo entre as conferências, recomendado pelo servidor em `/about`. */
   refreshSeconds: number
   hasToken: boolean

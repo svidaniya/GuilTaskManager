@@ -196,6 +196,11 @@ export function SyncSettings(): React.JSX.Element {
     }
   }
 
+  async function toggleAutoCommit(): Promise<void> {
+    if (busy || saving) return
+    await save({ ...preferences, syncAutoCommit: !preferences.syncAutoCommit })
+  }
+
   async function run(
     op: Exclude<Operation, null>,
     task: () => Promise<void>,
@@ -581,6 +586,41 @@ export function SyncSettings(): React.JSX.Element {
           </div>
         </div>
       </section>
+
+      {syncEnabled && status?.online && status.hasToken && (
+        <section className="sync-server-section" aria-labelledby="sync-auto-title">
+          <div className="sync-server-row">
+            <div className="sync-server-copy">
+              <h3 className="sync-subheading" id="sync-auto-title">
+                Sincronização automática
+              </h3>
+              <p className="setting-description">
+                Suas alterações são salvas no servidor automaticamente, para você continuar de onde
+                parou em outro computador.
+              </p>
+            </div>
+            <div className="sync-server-actions">
+              <Button
+                type="button"
+                variant={preferences.syncAutoCommit ? 'primary' : 'outline'}
+                iconOnly
+                role="switch"
+                aria-checked={preferences.syncAutoCommit}
+                aria-label="Ativar sincronização automática"
+                title={
+                  preferences.syncAutoCommit
+                    ? 'Desligar sincronização automática'
+                    : 'Ligar sincronização automática'
+                }
+                disabled={busy || saving}
+                onClick={() => void toggleAutoCommit()}
+              >
+                <Power size={16} />
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {syncEnabled && !status && statusLoading && (
         <p className="setting-feedback" role="status">

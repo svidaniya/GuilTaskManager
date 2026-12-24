@@ -13,6 +13,7 @@ import { readApiConfig } from '../config/api'
 import { startServer, type LocalApi } from '../server'
 import { notify, setNotificationSender } from '../services/notifications'
 import { setActivityListener as setBackupActivityListener } from '../services/autoBackup.service'
+import { setActivityListener as setSyncActivityListener } from '../services/sync.service'
 import { setSafeStorage } from '../services/syncToken.service'
 import { validateNotificationOptions, type NotificationOptions } from '../shared/notifications'
 import {
@@ -73,6 +74,11 @@ setNotificationSender((options) => {
 setBackupActivityListener((active) => {
   if (mainWindow && !mainWindow.isDestroyed())
     mainWindow.webContents.send('app:backup-activity', active)
+})
+
+setSyncActivityListener((active) => {
+  if (mainWindow && !mainWindow.isDestroyed())
+    mainWindow.webContents.send('app:sync-activity', active)
 })
 
 if (!hasSingleInstanceLock) {
