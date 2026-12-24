@@ -50,8 +50,11 @@ export function TaskFilters({
   value,
   onChange,
   statuses,
-  tags
+  tags,
+  children
 }: {
+  /** Formulário de nova tarefa; divide a barra com a busca e os filtros. */
+  children: React.ReactNode
   value: TaskFiltersState
   onChange: (filters: TaskFiltersState) => void
   statuses: TaskStatusDefinition[]
@@ -68,6 +71,8 @@ export function TaskFilters({
     { value: NO_PRIORITY_FILTER, label: 'Sem prioridade' }
   ]
   const [open, setOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searching = searchOpen || Boolean(value.query)
   const anchorRef = useRef<HTMLDivElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
 
@@ -164,26 +169,40 @@ export function TaskFilters({
 
   return (
     <section className="task-filters" aria-label="Busca e filtros de tarefas">
-      <div className="task-filter-toolbar">
-        <div className="task-search-field">
-          <Search size={15} aria-hidden="true" />
-          <Input
-            aria-label="Buscar por título ou descrição"
-            placeholder="Buscar tarefas..."
-            value={value.query}
-            onChange={(event) => update({ query: event.target.value })}
-          />
-          {value.query && (
-            <button
-              type="button"
-              className="task-search-clear"
-              aria-label="Limpar busca"
-              onClick={() => update({ query: '' })}
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
+      <div className="task-filter-toolbar task-command-bar">
+        {searching ? (
+          <div className="task-search-field">
+            <Search size={15} aria-hidden="true" />
+            <Input
+              autoFocus
+              aria-label="Buscar por título ou descrição"
+              placeholder="Buscar tarefas..."
+              value={value.query}
+              onChange={(event) => update({ query: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return
+                update({ query: '' })
+                setSearchOpen(false)
+              }}
+            />
+          </div>
+        ) : (
+          children
+        )}
+        <Button
+          variant="ghost"
+          iconOnly
+          type="button"
+          className={`task-search-toggle${value.query ? ' has-filters' : ''}`}
+          aria-label={searching ? 'Fechar busca' : 'Buscar tarefas'}
+          title={searching ? 'Fechar busca (Esc)' : 'Buscar tarefas'}
+          onClick={() => {
+            if (searching) update({ query: '' })
+            setSearchOpen(!searching)
+          }}
+        >
+          {searching ? <X size={14} /> : <Search size={14} />}
+        </Button>
         <div className="task-filter-popover-anchor" ref={anchorRef}>
           <Button
             variant={open || activeFilterCount ? 'outline' : 'ghost'}
@@ -191,136 +210,133 @@ export function TaskFilters({
             type="button"
             aria-expanded={open}
             aria-haspopup="dialog"
+            aria-label="Filtros"
+            title="Filtros"
             onClick={() => setOpen((current) => !current)}
           >
             <Filter size={14} />
-            Filtros
             {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
           </Button>
-          {open && <AdaptivePopover anchorRef={anchorRef} containerRef={popoverRef} onDismiss={() => setOpen(false)}>
-            <div className="task-filter-popover" role="dialog" aria-label="Filtros de tarefas">
-              <div className="task-filter-popover-heading">
-                <div>
-                  <strong>Filtrar tarefas</strong>
-                  <span>Combine critérios para refinar os resultados</span>
+          {open && (
+            <AdaptivePopover
+              anchorRef={anchorRef}
+              containerRef={popoverRef}
+              onDismiss={() => setOpen(false)}
+            >
+              <div className="task-filter-popover" role="dialog" aria-label="Filtros de tarefas">
+                <div className="task-filter-popover-heading">
+                  <div>
+                    <strong>Filtrar tarefas</strong>
+                    <span>Combine critérios para refinar os resultados</span>
+                  </div>
+                  {activeFilterCount > 0 && (
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      onClick={() => onChange({ ...EMPTY_TASK_FILTERS })}
+                    >
+                      Limpar filtros
+                    </Button>
+                  )}
                 </div>
-                {activeFilterCount > 0 && (
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    onClick={() => onChange({ ...EMPTY_TASK_FILTERS })}
-                  >
-                    Limpar filtros
-                  </Button>
-                )}
-              </div>
-              <div className="task-filter-grid">
-                <div className="form-field">
-                  <span>Status</span>
-                  <MultiSelectPicker
-                    label="Filtrar por status"
-                    placeholder="Todos os status"
-                    options={statusOptions}
-                    value={value.statuses}
-                    onChange={(statuses) => update({ statuses })}
-                  />
-                </div>
-                <div className="form-field">
-                  <span>Prioridade</span>
-                  <MultiSelectPicker
-                    label="Filtrar por prioridade"
-                    placeholder="Todas as prioridades"
-                    options={priorityOptions}
-                    value={value.priorities}
-                    onChange={(priorities) => update({ priorities })}
-                  />
-                </div>
-                <div className="form-field task-filter-full-field">
-                  <span>Tags</span>
-                  <TagMultiSelect
-                    tags={tags}
-                    value={value.tagIds}
-                    onChange={(tagIds) => update({ tagIds })}
-                    maxSelected={tags.length}
-                    label="Filtrar por tags"
-                  />
-                </div>
-                <div className="form-field task-filter-full-field">
-                  <span>Prazo</span>
-                  <MultiSelectPicker
-                    label="Filtrar por prazo"
-                    placeholder="Qualquer prazo"
-                    options={dueDateOptions}
-                    value={selectedDueDates}
-                    onChange={(duePresets) =>
-                      update({ duePresets: duePresets as TaskFiltersState['duePresets'] })
-                    }
-                  />
-                </div>
-                <div className="task-filter-date-range task-filter-full-field">
+                <div className="task-filter-grid">
                   <div className="form-field">
-                    <span>Prazo a partir de</span>
-                    <DateTimePicker
-                      label="Filtrar prazo a partir de"
-                      value={value.dueFrom}
-                      onChange={(dueFrom) => update({ dueFrom })}
+                    <span>Status</span>
+                    <MultiSelectPicker
+                      label="Filtrar por status"
+                      placeholder="Todos os status"
+                      options={statusOptions}
+                      value={value.statuses}
+                      onChange={(statuses) => update({ statuses })}
                     />
                   </div>
                   <div className="form-field">
-                    <span>Prazo até</span>
-                    <DateTimePicker
-                      label="Filtrar prazo até"
-                      value={value.dueTo}
-                      onChange={(dueTo) => update({ dueTo })}
+                    <span>Prioridade</span>
+                    <MultiSelectPicker
+                      label="Filtrar por prioridade"
+                      placeholder="Todas as prioridades"
+                      options={priorityOptions}
+                      value={value.priorities}
+                      onChange={(priorities) => update({ priorities })}
                     />
                   </div>
+                  <div className="form-field task-filter-full-field">
+                    <span>Tags</span>
+                    <TagMultiSelect
+                      tags={tags}
+                      value={value.tagIds}
+                      onChange={(tagIds) => update({ tagIds })}
+                      maxSelected={tags.length}
+                      label="Filtrar por tags"
+                    />
+                  </div>
+                  <div className="form-field task-filter-full-field">
+                    <span>Prazo</span>
+                    <MultiSelectPicker
+                      label="Filtrar por prazo"
+                      placeholder="Qualquer prazo"
+                      options={dueDateOptions}
+                      value={selectedDueDates}
+                      onChange={(duePresets) =>
+                        update({ duePresets: duePresets as TaskFiltersState['duePresets'] })
+                      }
+                    />
+                  </div>
+                  <div className="task-filter-date-range task-filter-full-field">
+                    <div className="form-field">
+                      <span>Prazo a partir de</span>
+                      <DateTimePicker
+                        label="Filtrar prazo a partir de"
+                        value={value.dueFrom}
+                        onChange={(dueFrom) => update({ dueFrom })}
+                      />
+                    </div>
+                    <div className="form-field">
+                      <span>Prazo até</span>
+                      <DateTimePicker
+                        label="Filtrar prazo até"
+                        value={value.dueTo}
+                        onChange={(dueTo) => update({ dueTo })}
+                      />
+                    </div>
+                  </div>
+                  {dueRangeError && (
+                    <p className="field-error task-filter-full-field" role="alert">
+                      {dueRangeError}
+                    </p>
+                  )}
+                  <DurationRange
+                    title="Estimativa"
+                    minimumLabel="Mínima"
+                    maximumLabel="Máxima"
+                    minimum={value.estimateMin}
+                    maximum={value.estimateMax}
+                    minimumError={estimateMinError}
+                    maximumError={estimateMaxError}
+                    onMinimumChange={(estimateMin) => update({ estimateMin })}
+                    onMaximumChange={(estimateMax) => update({ estimateMax })}
+                  />
+                  <DurationRange
+                    title="Tempo gasto"
+                    minimumLabel="Mínimo"
+                    maximumLabel="Máximo"
+                    minimum={value.trackedMin}
+                    maximum={value.trackedMax}
+                    minimumError={trackedMinError}
+                    maximumError={trackedMaxError}
+                    onMinimumChange={(trackedMin) => update({ trackedMin })}
+                    onMaximumChange={(trackedMax) => update({ trackedMax })}
+                  />
+                  {durationRangeError && (
+                    <p className="field-error task-filter-full-field" role="alert">
+                      {durationRangeError}
+                    </p>
+                  )}
                 </div>
-                {dueRangeError && (
-                  <p className="field-error task-filter-full-field" role="alert">
-                    {dueRangeError}
-                  </p>
-                )}
-                <DurationRange
-                  title="Estimativa"
-                  minimumLabel="Mínima"
-                  maximumLabel="Máxima"
-                  minimum={value.estimateMin}
-                  maximum={value.estimateMax}
-                  minimumError={estimateMinError}
-                  maximumError={estimateMaxError}
-                  onMinimumChange={(estimateMin) => update({ estimateMin })}
-                  onMaximumChange={(estimateMax) => update({ estimateMax })}
-                />
-                <DurationRange
-                  title="Tempo gasto"
-                  minimumLabel="Mínimo"
-                  maximumLabel="Máximo"
-                  minimum={value.trackedMin}
-                  maximum={value.trackedMax}
-                  minimumError={trackedMinError}
-                  maximumError={trackedMaxError}
-                  onMinimumChange={(trackedMin) => update({ trackedMin })}
-                  onMaximumChange={(trackedMax) => update({ trackedMax })}
-                />
-                {durationRangeError && (
-                  <p className="field-error task-filter-full-field" role="alert">
-                    {durationRangeError}
-                  </p>
-                )}
               </div>
-            </div>
-          </AdaptivePopover>}
+            </AdaptivePopover>
+          )}
         </div>
-        {activeFilterCount > 0 && (
-          <Button
-            variant="ghost"
-            className="task-filter-clear"
-            type="button"
-            onClick={() => onChange({ ...EMPTY_TASK_FILTERS })}
-          >
-            Limpar
-          </Button>
-        )}
       </div>
       {chips.length > 0 && (
         <div className="task-active-filters" aria-label="Filtros ativos">

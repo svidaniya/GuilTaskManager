@@ -9069,3 +9069,29 @@ button.task-origin:focus-visible {
   overflow-wrap: anywhere;
   pointer-events: none;
 }
+
+.task-command-bar {
+  min-height: 43px;
+  padding: 0 8px 0 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.task-command-bar:focus-within {
+  border-color: var(--primary-border);
+}
+.task-command-bar > .task-create-form {
+  min-height: 41px;
+  flex: 1;
+  border: 0;
+  background: transparent;
+}
+.task-command-bar > .task-search-field {
+  border: 0;
+  background: transparent;
+  padding-left: 13px;
+}
+.task-search-toggle.has-filters {
+  color: var(--primary);
+  background: var(--primary-soft);
+}

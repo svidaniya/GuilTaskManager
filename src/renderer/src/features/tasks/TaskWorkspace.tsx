@@ -687,28 +687,29 @@ export function TaskWorkspace({
         </div>
       </div>
 
-      <form className="task-create-form" onSubmit={createTask}>
-        <CirclePlus size={17} aria-hidden="true" />
-        <Input
-          aria-label="Título da nova tarefa"
-          maxLength={MAX_TASK_TITLE_LENGTH}
-          placeholder="Adicionar uma tarefa..."
-          required
-          value={newTitle}
-          onChange={(event) => setNewTitle(event.target.value)}
-        />
-        <Button
-          variant="outline"
-          className="create-task-button"
-          type="submit"
-          data-sound="dedicated"
-          disabled={!newTitle.trim()}
-        >
-          Adicionar
-        </Button>
-      </form>
 
-      <TaskFilters value={filters} onChange={setFilters} statuses={statuses} tags={tags} />
+      <TaskFilters value={filters} onChange={setFilters} statuses={statuses} tags={tags}>
+        <form className="task-create-form" onSubmit={createTask}>
+          <CirclePlus size={17} aria-hidden="true" />
+          <Input
+            aria-label="Título da nova tarefa"
+            maxLength={MAX_TASK_TITLE_LENGTH}
+            placeholder="Adicionar uma tarefa..."
+            required
+            value={newTitle}
+            onChange={(event) => setNewTitle(event.target.value)}
+          />
+          <Button
+            variant="outline"
+            className="create-task-button"
+            type="submit"
+            data-sound="dedicated"
+            disabled={!newTitle.trim()}
+          >
+            Adicionar
+          </Button>
+        </form>
+      </TaskFilters>
 
       {error && !selectedTask && (
         <p className="task-error" role="alert">
