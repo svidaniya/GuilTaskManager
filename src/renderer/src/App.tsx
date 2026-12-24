@@ -272,7 +272,7 @@ function AppContent({
             className={`profile-card profile-switch${switchProfilePending ? ' pending' : ''}`}
             aria-label="Trocar perfil"
             aria-busy={switchProfilePending}
-            title={switchProfilePending ? 'Aguardando a música terminar' : 'Trocar perfil'}
+            title="Trocar perfil"
             onClick={() => {
               switchProfileHandledRef.current = false
               if (!preferences.workspaceMusicEnabled) {
