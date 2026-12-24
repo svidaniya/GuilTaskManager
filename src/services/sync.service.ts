@@ -1,3 +1,5 @@
+import { SYNC_SERVER_INFO_CACHE_MS } from '../config/sync'
+import { SYNC_DEFAULT_REFRESH_SECONDS } from '../shared/sync'
 import * as settingsModel from '../models/appSetting.model'
 import { ApiError } from '../shared/apiError'
 import type { JsonValue } from '../shared/api'
@@ -98,6 +100,18 @@ function incomingProfileName(value: unknown): string | null {
   return typeof name === 'string' ? name : null
 }
 
+const serverInfo = new Map<string, { at: number; value: Promise<unknown> }>()
+
+// Falhas não ficam guardadas: a próxima conferência tenta de novo.
+function cachedInfo<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const cached = serverInfo.get(key)
+  if (cached && Date.now() - cached.at < SYNC_SERVER_INFO_CACHE_MS) return cached.value as Promise<T>
+  const value = read()
+  serverInfo.set(key, { at: Date.now(), value })
+  value.catch(() => serverInfo.delete(key))
+  return value
+}
+
 export async function status(): Promise<SyncStatus> {
   const profileId = currentProfile()
   const url = await apiUrl()
@@ -115,9 +129,10 @@ export async function status(): Promise<SyncStatus> {
       storageError = error instanceof Error ? error.message : 'Não foi possível ler o token salvo.'
     }
   }
-  const [healthResult, helpResult, lastCommitResult] = await Promise.allSettled([
+  const [healthResult, helpResult, refreshResult, lastCommitResult] = await Promise.allSettled([
     syncApi.health(url),
-    syncApi.help(url),
+    cachedInfo(`help ${url}`, () => syncApi.help(url)),
+    cachedInfo(`about ${url}`, () => syncApi.autoRefresh(url)),
     token ? syncApi.lastCommit(url, token) : Promise.resolve(null)
   ])
   return {
@@ -127,6 +142,8 @@ export async function status(): Promise<SyncStatus> {
     apiUrl: url,
     online: healthResult.status === 'fulfilled' && healthResult.value,
     help: helpResult.status === 'fulfilled' ? helpResult.value : null,
+    refreshSeconds:
+      (refreshResult.status === 'fulfilled' && refreshResult.value) || SYNC_DEFAULT_REFRESH_SECONDS,
     serverLastCommitAt: lastCommitResult.status === 'fulfilled' ? lastCommitResult.value : null,
     lastCommitAt: state.lastCommitAt,
     lastPullAt: state.lastPullAt,

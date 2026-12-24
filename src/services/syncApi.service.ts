@@ -127,6 +127,13 @@ export async function help(baseUrl: string): Promise<string> {
   return data.detail
 }
 
+/** Intervalo recomendado pelo servidor, ou `null` quando ele não informa um válido. */
+export async function autoRefresh(baseUrl: string): Promise<number | null> {
+  const data = asObject(await request(baseUrl, '/about', { timeout: SYNC_STATUS_TIMEOUT_MS }))
+  const seconds = data.auto_refresh
+  return typeof seconds === 'number' && seconds >= 1 ? Math.min(Math.round(seconds), 3600) : null
+}
+
 export async function lastCommit(baseUrl: string, token: string): Promise<string | null> {
   const data = asObject(
     await request(baseUrl, '/last_commit', { token, timeout: SYNC_STATUS_TIMEOUT_MS })

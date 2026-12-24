@@ -50,6 +50,7 @@ const external = createServer((request, response) => {
 
     if (request.url === '/health') return send(200, { status: 'ok' })
     if (request.url === '/help') return send(200, { detail: 'fake rules' })
+    if (request.url === '/about') return send(200, { name: 'fake', auto_refresh: 7 })
     if (request.url === '/tokens' && request.method === 'POST') {
       tokenCreations += 1
       const token = randomBytes(48).toString('base64url')
@@ -137,6 +138,7 @@ test('sync token, commit and pull work end-to-end with an external API', async (
     assert.equal(before.hasToken, false)
     assert.equal(before.online, true)
     assert.equal(before.help, 'fake rules')
+    assert.equal(before.refreshSeconds, 7)
     assert.equal(before.apiUrl, externalUrl)
 
     const created = await call(api, '/sync/token', 'POST', undefined, source.id, 201)

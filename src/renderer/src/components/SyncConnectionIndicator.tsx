@@ -1,7 +1,29 @@
 import { useEffect, useState } from 'react'
 import { data } from '../api/data'
 import { usePreferences } from '../features/settings/preferencesContext'
-import { isSyncOutOfDate, type SyncStatus } from '../../../shared/sync'
+import {
+  isSyncOutOfDate,
+  SYNC_DEFAULT_REFRESH_SECONDS,
+  type SyncStatus
+} from '../../../shared/sync'
+
+const timers = new Map<string, { id: number; users: number }>()
+
+// Os indicadores da barra lateral e do topo dividem o mesmo relógio, para não consultar em dobro.
+function pollSyncStatus(key: string, seconds: number): () => void {
+  const timer = timers.get(key) ?? {
+    id: window.setInterval(() => void data.sync.status().catch(() => undefined), seconds * 1000),
+    users: 0
+  }
+  timer.users += 1
+  timers.set(key, timer)
+  return () => {
+    timer.users -= 1
+    if (timer.users > 0) return
+    window.clearInterval(timer.id)
+    timers.delete(key)
+  }
+}
 
 export function SyncConnectionIndicator({
   profileId,
@@ -31,16 +53,20 @@ export function SyncConnectionIndicator({
       })
     }
     refresh()
-    const interval = window.setInterval(refresh, 60_000)
     return () => {
       cancelled = true
       unsubscribe()
-      window.clearInterval(interval)
     }
   }, [profileId, syncApiUrl, syncEnabled])
 
   const status =
     snapshot?.profileId === profileId && snapshot.apiUrl === syncApiUrl ? snapshot.status : null
+  const refreshSeconds = status?.refreshSeconds ?? SYNC_DEFAULT_REFRESH_SECONDS
+
+  useEffect(() => {
+    if (!syncEnabled) return
+    return pollSyncStatus(`${profileId} ${syncApiUrl} ${refreshSeconds}`, refreshSeconds)
+  }, [profileId, syncApiUrl, syncEnabled, refreshSeconds])
   const state =
     !syncEnabled || (status !== null && !status.hasToken)
       ? 'local'

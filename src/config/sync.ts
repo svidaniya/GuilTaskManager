@@ -1,6 +1,8 @@
 // Timeouts da API externa e formato do pacote criptografado.
 export const SYNC_REQUEST_TIMEOUT_MS = 30_000
 export const SYNC_STATUS_TIMEOUT_MS = 6_000
+// `/help` e `/about` quase não mudam; reaproveitá-los poupa o limite de requisições.
+export const SYNC_SERVER_INFO_CACHE_MS = 5 * 60_000
 
 export const SYNC_PACKAGE_VERSION = 1
 export const SYNC_NONCE_BYTES = 12

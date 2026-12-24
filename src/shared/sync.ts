@@ -12,7 +12,12 @@ export interface SyncState {
   lastServerCommitAt?: string | null
 }
 
+/** Intervalo entre as conferências quando o servidor não recomenda um. */
+export const SYNC_DEFAULT_REFRESH_SECONDS = 60
+
 export interface SyncStatus {
+  /** Intervalo entre as conferências, recomendado pelo servidor em `/about`. */
+  refreshSeconds: number
   hasToken: boolean
   tokenStorageAvailable: boolean
   tokenStorageError: string | null
