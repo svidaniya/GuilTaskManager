@@ -1316,7 +1316,7 @@ function RoutineItemEditor({
             </Button>
           </div>
           {content.subtasks.map((subtask, index) => (
-            <div className="routine-subtask-row" key={`${index}-${subtask.title}`}>
+            <div className="routine-subtask-row" key={index}>
               <Input
                 aria-label={`Título da subtarefa ${index + 1}`}
                 value={subtask.title}
