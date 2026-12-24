@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// Semver without build metadata: X.Y.Z or X.Y.Z-prerelease (for example 1.4.0-beta.1).
+// Semver without build metadata: X.Y.Z or X.Y.Z-prerelease (for example 1.4.0-beta).
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -16,7 +16,7 @@ function fail(message) {
 
 if (!tag) fail('tag não informada. Uso: node scripts/validate-release.mjs v1.3.1')
 if (!versionPattern.test(version))
-  fail(`a versão "${version}" do package.json não segue semver (use X.Y.Z ou X.Y.Z-beta.1).`)
+  fail(`a versão "${version}" do package.json não segue semver (use X.Y.Z ou X.Y.Z-beta).`)
 
 const expectedTag = `v${version}`
 if (tag !== expectedTag)
