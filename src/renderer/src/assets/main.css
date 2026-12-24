@@ -4912,7 +4912,8 @@ button:focus-visible {
 .task-icon-action.save-action:hover {
   color: var(--success);
 }
-.task-icon-action.delete-action:hover {
+.task-icon-action.delete-action:hover,
+.task-icon-action.postpone-action:hover {
   color: var(--danger);
 }
 @keyframes modal-backdrop-in {
@@ -9051,25 +9052,32 @@ button.task-origin:focus-visible {
   outline-offset: 2px;
 }
 
-.app-tooltip {
-  position: fixed;
-  inset: auto;
-  max-width: min(280px, calc(100vw - 12px));
-  margin: 0;
-  padding: 5px 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--foreground);
-  background: var(--surface-raised);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  pointer-events: none;
+.tasks-hero-summaries.has-overdue {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-
+.tasks-hero-overdue {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tasks-hero-overdue > span {
+  display: flex;
+}
+.tasks-hero-overdue span,
+.tasks-hero-overdue strong {
+  color: var(--danger);
+}
+.tasks-hero-overdue .tasks-hero-progress::-webkit-progress-value {
+  background: var(--danger);
+}
+.tasks-hero-overdue:focus-visible {
+  outline: 2px solid var(--danger);
+  outline-offset: 4px;
+}
 .task-command-bar {
   min-height: 43px;
   padding: 0 8px 0 0;
@@ -9094,4 +9102,27 @@ button.task-origin:focus-visible {
 .task-search-toggle.has-filters {
   color: var(--primary);
   background: var(--primary-soft);
+}
+.task-row.is-overdue {
+  box-shadow: inset 3px 0 0 var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+}
+
+.app-tooltip {
+  position: fixed;
+  inset: auto;
+  max-width: min(280px, calc(100vw - 12px));
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--foreground);
+  background: var(--surface-raised);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 28%);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }

@@ -87,6 +87,8 @@ export function TaskWorkspace({
     statuses: TaskStatusDefinition[]
     currentTime: number
     isLoading: boolean
+    overdueOnly: boolean
+    onToggleOverdue: () => void
   }) => React.ReactNode
 }): React.JSX.Element {
   const { preferences, save } = usePreferences()
@@ -946,7 +948,18 @@ export function TaskWorkspace({
 
   return (
     <TaskOriginContext.Provider value={originNames}>
-      {renderHeader?.({ tasks, statuses, currentTime, isLoading })}
+      {renderHeader?.({
+        tasks,
+        statuses,
+        currentTime,
+        isLoading,
+        overdueOnly: filters.duePresets.includes('overdue'),
+        onToggleOverdue: () =>
+          setFilters({
+            ...filters,
+            duePresets: filters.duePresets.includes('overdue') ? [] : ['overdue']
+          })
+      })}
       {workspace}
       {moveNotice && (
         <AppToast

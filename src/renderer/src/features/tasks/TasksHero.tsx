@@ -101,17 +101,28 @@ export function TasksHero({
   tasks,
   statuses,
   now,
-  isLoading
+  isLoading,
+  overdueOnly,
+  onToggleOverdue
 }: {
   profile: Profile
   tasks: Task[]
   statuses: TaskStatusDefinition[]
   now: number
   isLoading: boolean
+  overdueOnly: boolean
+  onToggleOverdue: () => void
 }): React.JSX.Element {
   const date = new Date(now)
   const time = timeFormatter.format(date)
   const { today, week } = countTasks(tasks, statuses, date)
+  const closed = new Set(
+    statuses.filter((status) => status.isCompleted || status.isCancelled).map(({ name }) => name)
+  )
+  const overdue = isLoading
+    ? 0
+    : tasks.filter((task) => task.dueAt && Date.parse(task.dueAt) < now && !closed.has(task.status))
+        .length
 
   return (
     <section className="tasks-hero" aria-label="Resumo de tarefas">
@@ -129,9 +140,30 @@ export function TasksHero({
           <p className="tasks-hero-date">{dateFormatter.format(date)}</p>
         </div>
       </div>
-      <div className="tasks-hero-summaries" aria-label="Progresso por prazo" role="group">
+      <div
+        className={`tasks-hero-summaries${overdue ? ' has-overdue' : ''}`}
+        aria-label="Progresso por prazo"
+        role="group"
+      >
         <ProgressSummary label="Hoje" progress={today} isLoading={isLoading} />
         <ProgressSummary label="Semana" progress={week} isLoading={isLoading} />
+        {overdue > 0 && (
+          <button
+            type="button"
+            className="tasks-hero-summary tasks-hero-overdue"
+            aria-pressed={overdueOnly}
+            title={overdueOnly ? 'Mostrar todas as tarefas' : 'Mostrar só as vencidas'}
+            onClick={onToggleOverdue}
+          >
+            <span className="tasks-hero-summary-label">
+              <span>Vencidas</span>
+              <span>
+                <strong>{overdue}</strong>
+              </span>
+            </span>
+            <progress className="tasks-hero-progress" value={1} max={1} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </section>
   )

@@ -3,12 +3,8 @@ import { TaskOriginContext } from './originContext'
 import { useContext } from 'react'
 import { data as apiData } from '../../api/data'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
-import {
-  CheckCircle2,
-  Flag,
-  RotateCcw,
-  Trash2
-} from 'lucide-react'
+import { PostponeIcon } from './PostponeIcon'
+import { CheckCircle2, Flag, RotateCcw, Trash2 } from 'lucide-react'
 import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
 import { StatusPicker } from './StatusPicker'
 import { formatDateTime, formatEstimate } from './taskUtils'
@@ -57,8 +53,22 @@ export function TaskRow({
   const hasOrigin = useContext(TaskOriginContext).has(task.workspaceId)
   const hasMetadata = Boolean(
     hasOrigin ||
-    task.startAt || task.dueAt || task.estimatedSeconds !== null || task.subtaskProgress.total > 0
+    task.startAt ||
+    task.dueAt ||
+    task.estimatedSeconds !== null ||
+    task.subtaskProgress.total > 0
   )
+
+  // Mantém o horário do prazo e leva a data para amanhã.
+  function postpone(): void {
+    const due = new Date(task.dueAt as string)
+    const next = new Date(currentTime)
+    next.setDate(next.getDate() + 1)
+    next.setHours(due.getHours(), due.getMinutes(), 0, 0)
+    void onUpdate(() =>
+      apiData.tasks.update(task.id, { title: task.title, dueAt: next.toISOString() })
+    )
+  }
 
   function changeStatus(status: TaskStatus): void {
     void onUpdate(() => apiData.tasks.setStatus(task.id, status))
@@ -66,7 +76,7 @@ export function TaskRow({
 
   return (
     <article
-      className={`task-row${isClosed ? ' task-row-closed' : ''}${isCompleted ? ' task-row-completed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}${entering ? ' task-entering' : ''}${exiting ? ' task-exiting' : ''}`}
+      className={`task-row${isOverdue ? ' is-overdue' : ''}${isClosed ? ' task-row-closed' : ''}${isCompleted ? ' task-row-completed' : ''}${statusDefinition?.isCancelled ? ' task-row-cancelled' : ''}${isOverdue ? ' task-row-overdue' : ''}${entering ? ' task-entering' : ''}${exiting ? ' task-exiting' : ''}`}
     >
       <>
         <StatusPicker status={task.status} statuses={statuses} onChange={changeStatus} />
@@ -107,7 +117,8 @@ export function TaskRow({
                 className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
                 aria-label={`${isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
               >
-                {isOverdue ? 'Vencida' : 'Prazo'}{':'}
+                {isOverdue ? 'Vencida' : 'Prazo'}
+                {':'}
                 <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
               </span>
             )}
@@ -127,6 +138,17 @@ export function TaskRow({
           </div>
         </div>
         <div className="task-actions">
+          {isOverdue && (
+            <button
+              className="task-icon-action postpone-action"
+              type="button"
+              aria-label={`Adiar ${task.title} para amanhã`}
+              title="Adiar para amanhã"
+              onClick={postpone}
+            >
+              <PostponeIcon size={15} />
+            </button>
+          )}
           {task.priority && (
             <span
               className={`task-priority-flag priority-${task.priority.toLowerCase()}`}

@@ -28,9 +28,18 @@ export function HomePage({
         onOpenAppearance={onOpenAppearance}
         view={taskView}
         onViewChange={onTaskViewChange}
-        renderHeader={({ tasks, statuses, currentTime, isLoading }) => (
+        renderHeader={({
+          tasks,
+          statuses,
+          currentTime,
+          isLoading,
+          overdueOnly,
+          onToggleOverdue
+        }) => (
           <>
             <TasksHero
+              overdueOnly={overdueOnly}
+              onToggleOverdue={onToggleOverdue}
               profile={profile}
               tasks={tasks}
               statuses={statuses}
