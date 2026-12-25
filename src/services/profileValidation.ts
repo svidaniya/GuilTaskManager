@@ -169,6 +169,7 @@ const PREFERENCE_KEYS = [
   'customPrimaryColors',
   'density',
   'reduceMotion',
+  'customCursor',
   'uiSoundsEnabled',
   'uiSoundsVolume',
   'workspaceMusicEnabled',

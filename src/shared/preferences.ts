@@ -108,6 +108,8 @@ export interface Preferences {
   customPrimaryColors: string[]
   density: 'comfortable' | 'compact'
   reduceMotion: boolean
+  /** Cursores do próprio app no lugar dos do sistema. */
+  customCursor: boolean
   uiSoundsEnabled: boolean
   uiSoundsVolume: number
   workspaceMusicEnabled: boolean
@@ -138,6 +140,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   customPrimaryColors: [],
   density: 'comfortable',
   reduceMotion: false,
+  customCursor: false,
   uiSoundsEnabled: true,
   uiSoundsVolume: 50,
   workspaceMusicEnabled: true,
@@ -334,6 +337,8 @@ export function validatePreferences(value: unknown): Preferences {
   if (value.density !== 'comfortable' && value.density !== 'compact')
     throw new Error('Densidade inválida.')
   if (typeof value.reduceMotion !== 'boolean') throw new Error('Preferência de animação inválida.')
+  const customCursor = value.customCursor ?? false
+  if (typeof customCursor !== 'boolean') throw new Error('Preferência de cursor inválida.')
   const uiSoundsEnabled =
     value.uiSoundsEnabled === undefined
       ? DEFAULT_PREFERENCES.uiSoundsEnabled
@@ -515,6 +520,7 @@ export function validatePreferences(value: unknown): Preferences {
     customPrimaryColors,
     density: value.density,
     reduceMotion: value.reduceMotion,
+    customCursor,
     uiSoundsEnabled,
     uiSoundsVolume,
     workspaceMusicEnabled,

@@ -158,6 +158,15 @@ export function SettingsPage(): React.JSX.Element {
             A preferência de redução de movimento do sistema também é respeitada.
           </p>
           <Switch
+            checked={preferences.customCursor}
+            onChange={(customCursor) => update({ customCursor })}
+          >
+            Cursor do aplicativo
+          </Switch>
+          <p className="setting-description">
+            Usa os cursores do GuiL, na cor primária. Desligado, valem os do Windows.
+          </p>
+          <Switch
             checked={preferences.humanDateLabels}
             onChange={(humanDateLabels) => update({ humanDateLabels })}
           >

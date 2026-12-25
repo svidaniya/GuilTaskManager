@@ -1,4 +1,5 @@
 import { data as apiData } from '../../api/data'
+import { applyCustomCursor } from './cursors'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   DEFAULT_PREFERENCES,
@@ -55,6 +56,7 @@ export function PreferencesProvider({
     root.dataset.theme = preferences.theme
     root.dataset.density = preferences.density
     root.dataset.reduceMotion = String(preferences.reduceMotion)
+    applyCustomCursor(preferences.customCursor, preferences.primaryColor)
     if (preferences.primaryColor) {
       root.style.setProperty('--primary', preferences.primaryColor)
       root.style.setProperty('--primary-soft', `${preferences.primaryColor}1c`)

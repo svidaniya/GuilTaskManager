@@ -224,7 +224,7 @@
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .markdown-preview a:hover {
   color: var(--primary-hover, var(--primary));
@@ -522,7 +522,7 @@ button:focus-visible {
   border-radius: 6px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   transition:
     color 0.16s ease,
@@ -672,7 +672,7 @@ button:focus-visible {
   border-radius: 7px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .icon-button:hover {
   border-color: var(--border);
@@ -756,12 +756,12 @@ button:focus-visible {
 .workspace-tabs-scroll.is-scrollable,
 .workspace-tabs-scroll.is-scrollable .workspace-tab,
 .workspace-tabs-scroll.is-scrollable .workspace-tab-menu-trigger {
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
 }
 .workspace-tabs-scroll.is-dragging,
 .workspace-tabs-scroll.is-dragging .workspace-tab,
 .workspace-tabs-scroll.is-dragging .workspace-tab-menu-trigger {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing, grabbing);
 }
 .workspace-tab-item {
   position: relative;
@@ -805,7 +805,7 @@ button:focus-visible {
   font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .workspace-tab-item:has(.workspace-tab-menu-trigger) .workspace-tab {
   padding-right: 3px;
@@ -869,7 +869,7 @@ button:focus-visible {
   border-radius: 4px;
   color: inherit;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   opacity: 0;
   pointer-events: none;
   transition:
@@ -930,7 +930,7 @@ button:focus-visible {
   font-size: 11px;
   font-weight: 500;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .workspace-tab-menu-item:hover:not(:disabled) {
   background: var(--surface-hover);
@@ -941,7 +941,7 @@ button:focus-visible {
 }
 .workspace-tab-menu-item:disabled {
   color: var(--subtle);
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .workspace-tab-menu-item.is-destructive:not(:disabled) {
   color: var(--danger);
@@ -1484,11 +1484,11 @@ button:focus-visible {
 }
 .ui-select-trigger:disabled {
   opacity: 0.55;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-select-option:disabled {
   opacity: 0.55;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 
 .welcome-panel {
@@ -1545,7 +1545,7 @@ button:focus-visible {
   border: 0;
   color: var(--primary);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 10px;
   font-weight: 600;
 }
@@ -1736,7 +1736,7 @@ button:focus-visible {
 }
 .settings-icon-button:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .status-create-row .settings-add-button {
   flex: 0 0 auto;
@@ -1803,7 +1803,7 @@ button:focus-visible {
   padding: 12px;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .music-effects-toggle:hover,
 .settings-subsection-toggle:hover {
@@ -1878,7 +1878,7 @@ button:focus-visible {
   border: 0;
   background: transparent;
   font-size: 11px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .primary-color-option[aria-pressed='true'] {
   color: var(--primary);
@@ -2003,15 +2003,15 @@ button:focus-visible {
   gap: 10px;
   overflow-x: auto;
   padding: 2px 1px 5px;
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
   user-select: none;
 }
 .theme-background-gallery .theme-background-choice {
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
 }
 .theme-background-gallery[data-dragging='true'],
 .theme-background-gallery[data-dragging='true'] * {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing, grabbing);
 }
 .theme-background-gallery > .theme-background-choice {
   flex: 0 0 116px;
@@ -2029,7 +2029,7 @@ button:focus-visible {
   border-radius: 8px;
   color: var(--muted);
   background: var(--background);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   transition:
     border-color 0.16s ease,
@@ -2098,7 +2098,7 @@ button:focus-visible {
   height: 22px;
   margin: 0;
   accent-color: var(--primary);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .theme-background-slider output {
   color: var(--foreground);
@@ -2113,7 +2113,7 @@ button:focus-visible {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   transition:
     border-color 0.16s ease,
@@ -2250,7 +2250,7 @@ button:focus-visible {
   color: var(--muted);
   background: transparent;
   font-size: 9px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-view-button:hover {
   color: var(--foreground);
@@ -2349,7 +2349,7 @@ button:focus-visible {
   border-radius: 4px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-search-clear:hover {
   color: var(--foreground);
@@ -2537,7 +2537,7 @@ button:focus-visible {
   border-radius: var(--badge-radius);
   color: var(--primary);
   background: var(--badge-background);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font: inherit;
   font-size: 9px;
   font-weight: var(--badge-font-weight);
@@ -2595,7 +2595,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--primary);
   background: var(--primary-soft);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 10px;
   font-weight: 600;
 }
@@ -2604,7 +2604,7 @@ button:focus-visible {
 }
 .create-task-button:disabled {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .task-error {
   margin: 9px 2px;
@@ -2662,7 +2662,7 @@ button:focus-visible {
   font-size: 11px;
   font-weight: 590;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-status-group-toggle:hover {
   color: var(--primary);
@@ -2760,10 +2760,10 @@ button:focus-visible {
   color: inherit;
   background: none;
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-table-sort:disabled {
-  cursor: default;
+  cursor: var(--cursor-default, default);
 }
 .task-table-sort:not(:disabled):hover,
 .task-table-sort.selected {
@@ -2846,7 +2846,7 @@ button:focus-visible {
   max-width: 100%;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
 }
 .task-title-open:hover .task-title-text,
@@ -2930,7 +2930,7 @@ button:focus-visible {
   font-size: 10px;
   font-weight: 600;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-table-group-heading {
   display: flex;
@@ -3042,7 +3042,7 @@ button:focus-visible {
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 2px 8px #0000000a;
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
   transition:
     border-color 0.14s ease,
     background 0.14s ease,
@@ -3059,7 +3059,7 @@ button:focus-visible {
   outline-offset: 2px;
 }
 .kanban-card:active {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing, grabbing);
 }
 .kanban-card.is-dragging {
   opacity: 0.42;
@@ -3255,12 +3255,12 @@ button:focus-visible {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 35%, transparent);
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
   scrollbar-color: var(--border) transparent;
 }
 .gantt-scroll.is-dragging,
 .gantt-scroll.is-dragging * {
-  cursor: grabbing !important;
+  cursor: var(--cursor-grabbing, grabbing) !important;
   user-select: none;
 }
 .gantt-scroll:focus-visible {
@@ -3372,7 +3372,7 @@ button:focus-visible {
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .gantt-task-select:hover {
   color: var(--primary);
@@ -3393,7 +3393,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .gantt-task-open:hover {
   color: var(--foreground);
@@ -3489,7 +3489,7 @@ button:focus-visible {
   border: 1px solid color-mix(in srgb, var(--bar-color) 56%, transparent);
   border-radius: 6px;
   background: color-mix(in srgb, var(--bar-color) 20%, var(--surface));
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition:
     border-color 0.12s ease,
     background 0.12s ease,
@@ -3537,7 +3537,7 @@ button:focus-visible {
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .gantt-bar-title:hover {
   color: var(--primary);
@@ -3554,7 +3554,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--primary);
   background: var(--primary-soft);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .gantt-offscreen-marker.left {
   left: 3px;
@@ -3662,7 +3662,7 @@ button:focus-visible {
   background: color-mix(in srgb, var(--status-color) 8%, transparent);
 }
 .status-dot-trigger {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   list-style: none;
 }
 .status-dot-trigger::-webkit-details-marker {
@@ -3692,7 +3692,7 @@ button:focus-visible {
   position: relative;
 }
 .status-picker > summary {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   list-style: none;
 }
 .status-picker > summary::-webkit-details-marker {
@@ -3729,7 +3729,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--foreground);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   font-size: 10px;
 }
@@ -4081,7 +4081,7 @@ button:focus-visible {
   gap: 7px;
 }
 .tag-option {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .tag-option input {
   width: 12px;
@@ -4155,7 +4155,7 @@ button:focus-visible {
   padding: 0 11px;
   border: 1px solid transparent;
   border-radius: 6px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 10px;
   font-weight: 580;
   line-height: 1;
@@ -4176,7 +4176,7 @@ button:focus-visible {
 }
 .ui-button:disabled {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-button-primary {
   border-color: var(--primary-border);
@@ -4272,7 +4272,7 @@ button:focus-visible {
 }
 .ui-input:disabled {
   opacity: 0.55;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-textarea {
   width: 100%;
@@ -4313,7 +4313,7 @@ button:focus-visible {
   border-radius: 6px;
   color: var(--foreground);
   background: var(--background);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   font: inherit;
   font-size: 10px;
@@ -4381,7 +4381,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   font-size: 10px;
 }
@@ -4410,7 +4410,7 @@ button:focus-visible {
   border-radius: 6px;
   color: var(--muted);
   background: var(--background);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .ui-color-trigger i {
   width: 17px;
@@ -4441,7 +4441,7 @@ button:focus-visible {
   height: 25px;
   border: 2px solid transparent;
   border-radius: 7px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .ui-color-swatch:hover,
 .ui-color-swatch.selected {
@@ -4516,7 +4516,7 @@ button:focus-visible {
   border-radius: 4px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .ui-tag-selected-list {
   display: flex;
@@ -4526,7 +4526,7 @@ button:focus-visible {
   border-bottom: 1px solid var(--border-soft);
 }
 .ui-tag-chip.removable {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .ui-tag-chip.removable:hover {
   border-color: var(--tag-color);
@@ -4547,7 +4547,7 @@ button:focus-visible {
   border: 0;
   border-radius: 5px;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
 }
 .ui-tag-option:hover {
@@ -4653,7 +4653,7 @@ button:focus-visible {
   border-radius: 4px;
   color: var(--foreground);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   font-size: 10px;
 }
@@ -4710,7 +4710,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .ui-calendar-header button:hover,
 .ui-number-stepper button:hover {
@@ -4738,7 +4738,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 9px;
 }
 .ui-calendar-day:hover {
@@ -4815,7 +4815,7 @@ button:focus-visible {
   border-radius: inherit;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .ui-number-input-button:hover:not(:disabled) {
   color: var(--foreground);
@@ -4823,7 +4823,7 @@ button:focus-visible {
 }
 .ui-number-input-button:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-number-input-field {
   width: 42px;
@@ -4836,7 +4836,7 @@ button:focus-visible {
   font: inherit;
   font-size: 11px;
   text-align: center;
-  cursor: text;
+  cursor: var(--cursor-text, text);
   outline: 0;
 }
 .ui-number-input-field::-webkit-inner-spin-button,
@@ -4885,7 +4885,7 @@ button:focus-visible {
   flex: 0 0 22px;
   place-items: center;
   color: var(--priority-color, var(--muted));
-  cursor: help;
+  cursor: var(--cursor-help, help);
 }
 .task-priority-flag:focus-visible {
   outline: 1px solid currentColor;
@@ -4907,7 +4907,7 @@ button:focus-visible {
   border-radius: 5px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-icon-action:hover {
   border-color: var(--border);
@@ -5103,7 +5103,7 @@ button:focus-visible {
   border-radius: 50%;
   color: var(--success, #47b881);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .task-detail-subtask-check:hover:not(:disabled) {
   border-color: var(--success, #47b881);
@@ -5115,7 +5115,7 @@ button:focus-visible {
 }
 .task-detail-subtask-check:disabled {
   opacity: 0.5;
-  cursor: wait;
+  cursor: var(--cursor-wait, wait);
 }
 .task-detail-subtasks small {
   margin-left: auto;
@@ -5219,7 +5219,7 @@ button:focus-visible {
   border: 0;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 9px;
 }
 .clear-date-button:hover {
@@ -5259,7 +5259,7 @@ button:focus-visible {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--background);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   list-style: none;
   font-size: 10px;
 }
@@ -5296,7 +5296,7 @@ button:focus-visible {
   border: 0;
   border-radius: 5px;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   font-size: 10px;
 }
@@ -5325,7 +5325,7 @@ button:focus-visible {
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 10px;
   font-weight: 550;
 }
@@ -5347,7 +5347,7 @@ button:focus-visible {
 }
 .dialog-save:disabled {
   opacity: 0.65;
-  cursor: wait;
+  cursor: var(--cursor-wait, wait);
 }
 
 @media (max-width: 850px) {
@@ -5506,7 +5506,7 @@ button:focus-visible {
   font-weight: 500;
   text-decoration: none;
   text-underline-offset: 3px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition:
     color 140ms ease,
     text-decoration-color 140ms ease;
@@ -5597,7 +5597,7 @@ button:focus-visible {
   border-radius: 5px;
   color: white;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .subtask-check:hover:not(:disabled),
 .subtask-row.completed .subtask-check {
@@ -5612,7 +5612,7 @@ button:focus-visible {
 .subtask-check:disabled,
 .subtask-row .task-icon-action:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .subtask-create-form > svg {
   flex: 0 0 auto;
@@ -5643,7 +5643,7 @@ button:focus-visible {
   border: 0;
   color: var(--foreground);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
   font: inherit;
   font-size: 10px;
@@ -5658,7 +5658,7 @@ button:focus-visible {
 }
 .ui-checkbox:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-checkbox-indicator {
   display: grid;
@@ -6137,7 +6137,7 @@ button:focus-visible {
 }
 .ui-tag-option:disabled {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-tag-option:disabled:hover {
   background: transparent;
@@ -6152,7 +6152,7 @@ button:focus-visible {
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   text-align: left;
 }
 .content-section-toggle .content-section-title {
@@ -6557,7 +6557,7 @@ button:focus-visible {
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font-size: 11px;
 }
 .ui-switch:hover {
@@ -6592,10 +6592,10 @@ button:focus-visible {
 .theme-quick-toggle:disabled,
 .preferences-form:disabled button:not(.theme-option.selected) {
   opacity: 0.55;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .theme-option:disabled {
-  cursor: default;
+  cursor: var(--cursor-default, default);
 }
 .theme-option:not(:disabled):active {
   border-color: var(--primary);
@@ -6769,7 +6769,7 @@ html[data-screen-transition='reveal']::after {
   padding: var(--space-1);
   color: var(--muted);
   border-radius: var(--control-radius);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   overflow-wrap: anywhere;
 }
 .profile-choice:hover {
@@ -6784,7 +6784,7 @@ html[data-screen-transition='reveal']::after {
 }
 .profile-choice:disabled {
   opacity: 0.5;
-  cursor: wait;
+  cursor: var(--cursor-wait, wait);
 }
 .profile-tile {
   position: relative;
@@ -6825,7 +6825,7 @@ html[data-screen-transition='reveal']::after {
   text-align: left;
   background: transparent;
   border: 0;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   border-radius: var(--control-radius);
 }
 .profile-switch:hover {
@@ -6833,7 +6833,7 @@ html[data-screen-transition='reveal']::after {
 }
 .profile-switch.pending,
 .profile-switch.pending:hover {
-  cursor: wait;
+  cursor: var(--cursor-wait, wait);
   background: var(--surface-hover);
 }
 .sync-quick-actions {
@@ -6855,7 +6855,7 @@ html[data-screen-transition='reveal']::after {
   border-radius: 6px;
   color: var(--muted);
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   opacity: 0.72;
   transition:
     color 0.16s ease,
@@ -6876,7 +6876,7 @@ html[data-screen-transition='reveal']::after {
 }
 .sync-shortcut:disabled {
   opacity: 0.35;
-  cursor: default;
+  cursor: var(--cursor-default, default);
 }
 .sync-shortcut.is-busy > svg {
   animation: sync-api-spin 1s linear infinite;
@@ -7045,7 +7045,7 @@ html[data-screen-transition='reveal']::after {
   font: inherit;
 }
 .profile-file {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .profile-file:focus-within {
   outline: 2px solid var(--primary);
@@ -7841,7 +7841,7 @@ html[data-screen-transition='reveal']::after {
   background: var(--background);
   padding: 0 var(--space-2);
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font: inherit;
   font-size: 11px;
   transition:
@@ -7866,7 +7866,7 @@ html[data-screen-transition='reveal']::after {
 }
 .ui-time-trigger:disabled {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed, not-allowed);
 }
 .ui-time-trigger:focus-visible {
   outline: 2px solid var(--primary);
@@ -7930,7 +7930,7 @@ html[data-screen-transition='reveal']::after {
   border-radius: 5px;
   background: transparent;
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   font: inherit;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
@@ -8018,7 +8018,7 @@ html[data-screen-transition='reveal']::after {
   border-radius: var(--control-radius);
   background: var(--surface);
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition:
     border-color 120ms ease,
     background 120ms ease,
@@ -8227,7 +8227,7 @@ html[data-screen-transition='reveal']::after {
 }
 .sync-api-about > summary {
   width: fit-content;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .sync-api-about[open] > summary {
   margin-bottom: var(--space-2);
@@ -8422,7 +8422,7 @@ html[data-screen-transition='reveal']::after {
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .sync-diff-search-clear:hover {
   color: var(--foreground);
@@ -8461,7 +8461,7 @@ html[data-screen-transition='reveal']::after {
   font: inherit;
   font-size: 12px;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .sync-diff-section-toggle:hover {
   background: color-mix(in srgb, var(--surface-hover) 75%, var(--surface));
@@ -8604,7 +8604,7 @@ html[data-screen-transition='reveal']::after {
   font: inherit;
   font-size: 11px;
   line-height: 1.4;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .sync-diff-more-button:hover {
   border-color: var(--border);
@@ -8959,7 +8959,7 @@ html[data-screen-transition='reveal']::after {
   border: 0;
   background: transparent;
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition:
     background 0.16s ease,
     color 0.16s ease;
@@ -9047,7 +9047,7 @@ button.task-origin {
   border: 0;
   background: transparent;
   font-family: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 button.task-origin:hover {
   color: var(--primary);
@@ -9068,7 +9068,7 @@ button.task-origin:focus-visible {
   background: transparent;
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 .tasks-hero-overdue > span {
   display: flex;
@@ -9131,4 +9131,21 @@ button.task-origin:focus-visible {
   white-space: pre-line;
   overflow-wrap: anywhere;
   pointer-events: none;
+}
+
+/* Cursores do aplicativo: cobre também os que o navegador escolheria sozinho. */
+:root[data-custom-cursor='true'],
+:root[data-custom-cursor='true'] body {
+  cursor: var(--cursor-default);
+}
+:where(:root[data-custom-cursor='true']) :where(a[href], summary, select, button:not(:disabled)) {
+  cursor: var(--cursor-pointer);
+}
+:where(:root[data-custom-cursor='true'])
+  :where(textarea, input:not([type]), input[type='text'], input[type='search'], input[type='url'], input[type='password'], input[type='number'], input[type='email'], [contenteditable='true']) {
+  cursor: var(--cursor-text);
+}
+/* Texto selecionável sem cursor próprio herdaria a seta; o sistema mostraria o I. */
+:where(:root[data-custom-cursor='true']) :where(p, li, pre, h1, h2, h3) {
+  cursor: inherit;
 }
