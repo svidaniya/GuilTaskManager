@@ -44,6 +44,8 @@ const api = {
     },
     pickBackupDirectory: (): Promise<string | null> =>
       ipcRenderer.invoke('app:backup-directory:pick'),
+    setLanguage: (language: string): Promise<void> =>
+      ipcRenderer.invoke('app:language:set', language),
     getStartOnLogin: (): Promise<{ enabled: boolean; canChange: boolean }> =>
       ipcRenderer.invoke('app:login-item:get'),
     setStartOnLogin: (enabled: boolean): Promise<boolean> =>

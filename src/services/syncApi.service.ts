@@ -5,6 +5,7 @@ import {
 } from '../config/sync'
 import { ApiError } from '../shared/apiError'
 import { isValidSyncToken } from '../shared/sync'
+import { tr } from '../shared/i18n'
 
 interface RequestOptions {
   method?: string
@@ -14,61 +15,45 @@ interface RequestOptions {
 }
 
 function invalidResponse(): ApiError {
-  return new ApiError(
-    502,
-    'SYNC_API_ERROR',
-    'A API de sincronização devolveu uma resposta inválida.'
-  )
+  return new ApiError(502, 'SYNC_API_ERROR', tr('syncApiService.aApiDeSincronizacaoDevolveu'))
 }
 
 function retryAfterText(response: Response): string {
   const raw = response.headers.get('retry-after')
   const seconds = raw && /^\d+$/.test(raw) ? Number(raw) : null
-  if (!seconds) return 'alguns instantes'
+  if (!seconds) return tr('syncSettings.algunsInstantes')
   if (seconds >= 60) {
     const minutes = Math.ceil(seconds / 60)
-    return `${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`
+    return `${minutes} ${minutes === 1 ? tr('taskReminderSettings.minuto') : tr('ui.minutos')}`
   }
-  return `${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}`
+  return `${seconds} ${seconds === 1 ? 'segundo' : tr('profileDiffView.segundos')}`
 }
 
 function responseError(response: Response): ApiError {
   if (response.status === 401)
-    return new ApiError(
-      401,
-      'SYNC_UNAUTHORIZED',
-      'Token inválido ou removido no servidor. Desacople ou apague o token.'
-    )
+    return new ApiError(401, 'SYNC_UNAUTHORIZED', tr('syncApiService.tokenInvalidoOuRemovidoNo'))
   if (response.status === 409)
-    return new ApiError(
-      409,
-      'SYNC_OUTDATED',
-      'O servidor tem uma versão mais nova. Receba os dados antes de enviar.'
-    )
+    return new ApiError(409, 'SYNC_OUTDATED', tr('syncApiService.oServidorTemUmaVersao'))
   if (response.status === 413)
     return new ApiError(
       413,
       'SYNC_PACKAGE_TOO_LARGE',
-      'O pacote de sincronização excede o limite da API.'
+      tr('syncApiService.oPacoteDeSincronizacaoExcede')
     )
   if (response.status === 429)
     return new ApiError(
       429,
       'SYNC_RATE_LIMITED',
-      `Muitas tentativas na API de sincronização. Tente novamente em ${retryAfterText(response)}.`
+      tr('syncApiService.muitasTentativasNaApiDe', { v: retryAfterText(response) })
     )
   if (response.status === 404)
-    return new ApiError(
-      502,
-      'SYNC_API_ERROR',
-      'A rota da API de sincronização não foi encontrada. Confira a URL configurada.'
-    )
+    return new ApiError(502, 'SYNC_API_ERROR', tr('syncApiService.aRotaDaApiDe'))
   if (response.status === 400 || response.status === 422)
-    return new ApiError(502, 'SYNC_API_ERROR', 'A API de sincronização recusou o pacote enviado.')
+    return new ApiError(502, 'SYNC_API_ERROR', tr('syncApiService.aApiDeSincronizacaoRecusou'))
   return new ApiError(
     502,
     'SYNC_API_ERROR',
-    `A API de sincronização respondeu com erro (HTTP ${response.status}).`
+    tr('syncApiService.aApiDeSincronizacaoRespondeu', { status: response.status })
   )
 }
 
@@ -89,22 +74,14 @@ async function request(
       signal: AbortSignal.timeout(options.timeout ?? SYNC_REQUEST_TIMEOUT_MS)
     })
   } catch {
-    throw new ApiError(
-      503,
-      'SYNC_OFFLINE',
-      'Não foi possível conectar à API de sincronização. Verifique a rota e a conexão.'
-    )
+    throw new ApiError(503, 'SYNC_OFFLINE', tr('syncApiService.naoFoiPossivelConectarA'))
   }
   if (response.status === 204) return null
   let text: string
   try {
     text = await response.text()
   } catch {
-    throw new ApiError(
-      503,
-      'SYNC_OFFLINE',
-      'A conexão com a API de sincronização foi interrompida. Tente novamente.'
-    )
+    throw new ApiError(503, 'SYNC_OFFLINE', tr('syncApiService.aConexaoComAApi'))
   }
   if (!response.ok) throw responseError(response)
   if (!text) return null

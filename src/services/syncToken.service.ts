@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { syncTokenPath, type ApiConfig } from '../config/api'
 import { ApiError } from '../shared/apiError'
+import { tr } from '../shared/i18n'
 
 export interface SafeStorageAdapter {
   isAvailable(): boolean
@@ -38,7 +39,7 @@ function available(): SafeStorageAdapter {
   throw new ApiError(
     503,
     'SAFE_STORAGE_UNAVAILABLE',
-    'O armazenamento seguro do sistema não está disponível para guardar o token.'
+    tr('syncService.oArmazenamentoSeguroDoSistema')
   )
 }
 
@@ -54,11 +55,7 @@ export async function read(profileId: string): Promise<string | null> {
     return store.decrypt(await readFile(path))
   } catch (error) {
     if (error instanceof ApiError) throw error
-    throw new ApiError(
-      500,
-      'SYNC_TOKEN_UNREADABLE',
-      'Não foi possível ler o token salvo. Desacople e acople novamente.'
-    )
+    throw new ApiError(500, 'SYNC_TOKEN_UNREADABLE', tr('syncTokenService.naoFoiPossivelLerO'))
   }
 }
 
@@ -72,7 +69,7 @@ export async function write(profileId: string, token: string): Promise<void> {
     throw new ApiError(
       500,
       'SYNC_TOKEN_WRITE_FAILED',
-      'Não foi possível proteger o token no sistema.'
+      tr('syncTokenService.naoFoiPossivelProtegerO')
     )
   }
   await mkdir(dirname(path), { recursive: true })

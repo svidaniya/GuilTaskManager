@@ -8,6 +8,7 @@ import {
   type ApiConfig
 } from '../config/api'
 import type { Profile } from '../shared/profile'
+import { tr } from '../shared/i18n'
 
 let config: ApiConfig
 export function configure(value: ApiConfig): void {
@@ -20,7 +21,7 @@ export function findAll(): Profile[] {
   const path = profileRegistryPath(config)
   if (!existsSync(path)) return []
   const records = JSON.parse(readFileSync(path, 'utf8')) as Profile[]
-  if (!Array.isArray(records)) throw new Error('O cadastro de perfis está corrompido.')
+  if (!Array.isArray(records)) throw new Error(tr('profileModel.oCadastroDePerfisEsta'))
   return records
 }
 export function findById(id: string): Profile | null {

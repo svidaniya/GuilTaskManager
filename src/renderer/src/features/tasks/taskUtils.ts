@@ -1,17 +1,18 @@
+import { language, tr } from '../../../../shared/i18n'
 const TASK_DATE_PRESETS = [
-  { id: 'today', label: 'Hoje' },
-  { id: 'later', label: 'Mais tarde' },
-  { id: 'tomorrow', label: 'Amanhã' },
-  { id: 'weekend', label: 'Este final de semana' },
-  { id: 'nextWeek', label: 'Semana que vem' },
-  { id: 'nextWeekend', label: 'Próximo final de semana' },
+  { id: 'today', label: tr('ganttBoard.hoje') },
+  { id: 'later', label: tr('taskUtils.maisTarde') },
+  { id: 'tomorrow', label: tr('taskUtils.amanha') },
+  { id: 'weekend', label: tr('taskUtils.esteFinalDeSemana') },
+  { id: 'nextWeek', label: tr('taskUtils.semanaQueVem') },
+  { id: 'nextWeekend', label: tr('taskUtils.proximoFinalDeSemana') },
   { id: 'twoWeeks', label: '2 semanas' },
   { id: 'fourWeeks', label: '4 semanas' },
-  { id: 'yesterday', label: 'Ontem' },
-  { id: 'dayBeforeYesterday', label: 'Anteontem' },
-  { id: 'lastWeek', label: 'Semana passada' },
-  { id: 'twoWeeksAgo', label: '2 semanas atrás' },
-  { id: 'fourWeeksAgo', label: '4 semanas atrás' }
+  { id: 'yesterday', label: tr('taskUtils.ontem') },
+  { id: 'dayBeforeYesterday', label: tr('taskUtils.anteontem') },
+  { id: 'lastWeek', label: tr('taskUtils.semanaPassada') },
+  { id: 'twoWeeksAgo', label: tr('taskUtils.n2SemanasAtras') },
+  { id: 'fourWeeksAgo', label: tr('taskUtils.n4SemanasAtras') }
 ] as const
 
 export function getPresetDate(
@@ -139,13 +140,13 @@ export function formatDateTime(
 
     if (difference >= -options.range && difference <= options.range) {
       let relativeLabel: string
-      if (difference === 0) relativeLabel = 'Hoje'
-      else if (difference === -1) relativeLabel = 'Ontem'
-      else if (difference === 1) relativeLabel = 'Amanhã'
-      else if (difference < 0) relativeLabel = `Há ${Math.abs(difference)} dias`
-      else relativeLabel = `Daqui a ${difference} dias`
+      if (difference === 0) relativeLabel = tr('ganttBoard.hoje')
+      else if (difference === -1) relativeLabel = tr('taskUtils.ontem')
+      else if (difference === 1) relativeLabel = tr('taskUtils.amanha')
+      else if (difference < 0) relativeLabel = tr('taskUtils.haDias', { v: Math.abs(difference) })
+      else relativeLabel = tr('taskUtils.daquiADias', { difference })
 
-      const time = new Intl.DateTimeFormat('pt-BR', {
+      const time = new Intl.DateTimeFormat(language(), {
         hour: '2-digit',
         minute: '2-digit'
       }).format(date)
@@ -153,7 +154,9 @@ export function formatDateTime(
     }
   }
 
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)
+  return new Intl.DateTimeFormat(language(), { dateStyle: 'short', timeStyle: 'short' }).format(
+    date
+  )
 }
 
 export function isDueToday(value: string | null, reference: number = Date.now()): boolean {
@@ -180,17 +183,17 @@ export function parseDuration(value: string): number | null {
 
   for (const match of text.matchAll(tokens)) {
     const index = match.index ?? 0
-    if (text.slice(cursor, index).trim()) throw new Error('Use formatos como 1d 1h 20m 5s.')
+    if (text.slice(cursor, index).trim()) throw new Error(tr('taskUtils.useFormatosComo1d1h'))
     const unit = match[2].toLowerCase()
-    if (units.has(unit)) throw new Error('Informe cada unidade de tempo apenas uma vez.')
+    if (units.has(unit)) throw new Error(tr('taskUtils.informeCadaUnidadeDeTempo'))
     units.add(unit)
     seconds += Number(match[1]) * multipliers[unit]
-    if (!Number.isSafeInteger(seconds)) throw new Error('A estimativa informada é muito grande.')
+    if (!Number.isSafeInteger(seconds)) throw new Error(tr('taskUtils.aEstimativaInformadaEMuito'))
     cursor = index + match[0].length
   }
 
   if (!units.size || text.slice(cursor).trim()) {
-    throw new Error('Use formatos como 1d 1h 20m 5s.')
+    throw new Error(tr('taskUtils.useFormatosComo1d1h'))
   }
   return seconds
 }

@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 export type PomodoroPhase = 'focus' | 'shortBreak' | 'longBreak'
 
 export type PomodoroDurations = Record<PomodoroPhase, number>
@@ -67,12 +68,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function validatePomodoroState(value: unknown): PomodoroState {
-  if (!isRecord(value)) throw new Error('Dados do Pomodoro inválidos.')
+  if (!isRecord(value)) throw new Error(tr('pomodoro.dadosDoPomodoroInvalidos'))
   if (value.phase !== 'focus' && value.phase !== 'shortBreak' && value.phase !== 'longBreak')
-    throw new Error('Etapa do Pomodoro inválida.')
+    throw new Error(tr('pomodoro.etapaDoPomodoroInvalida'))
   const taskId = value.taskId === undefined ? null : value.taskId
   if (taskId !== null && (typeof taskId !== 'string' || !taskId.trim()))
-    throw new Error('Tarefa vinculada ao Pomodoro inválida.')
+    throw new Error(tr('pomodoro.tarefaVinculadaAoPomodoroInvalida'))
   const hasCompletedCycles = value.completedCyclesByTask !== undefined
   const rawCycles = hasCompletedCycles
     ? value.completedCyclesByTask
@@ -81,14 +82,14 @@ export function validatePomodoroState(value: unknown): PomodoroState {
   if (rawCycles === undefined) {
     const legacyCount = value.completedFocusSessions
     if (typeof legacyCount !== 'number' || !Number.isSafeInteger(legacyCount) || legacyCount < 0)
-      throw new Error('Contagem de ciclos do Pomodoro inválida.')
+      throw new Error(tr('pomodoro.contagemDeCiclosDoPomodoro'))
     completedCyclesByTask = { '': legacyCount }
   } else {
-    if (!isRecord(rawCycles)) throw new Error('Contagem de ciclos do Pomodoro inválida.')
+    if (!isRecord(rawCycles)) throw new Error(tr('pomodoro.contagemDeCiclosDoPomodoro'))
     const counts: [string, number][] = []
     for (const [countTaskId, count] of Object.entries(rawCycles)) {
       if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
-        throw new Error('Contagem de ciclos do Pomodoro inválida.')
+        throw new Error(tr('pomodoro.contagemDeCiclosDoPomodoro'))
       counts.push([countTaskId, count])
     }
     completedCyclesByTask = Object.fromEntries(counts)
@@ -103,7 +104,7 @@ export function validatePomodoroState(value: unknown): PomodoroState {
     longBreakAfterCycles < 1 ||
     longBreakAfterCycles > 12
   )
-    throw new Error('A pausa longa deve ocorrer após 1 a 12 ciclos completos.')
+    throw new Error(tr('pomodoro.aPausaLongaDeveOcorrer'))
   let pendingCycle: PomodoroState['pendingCycle']
   if (value.pendingCycle === undefined) {
     pendingCycle = value.phase === 'focus' ? null : { taskId }
@@ -117,16 +118,17 @@ export function validatePomodoroState(value: unknown): PomodoroState {
   } else if (value.pendingCycle === null) {
     pendingCycle = null
   } else {
-    if (!isRecord(value.pendingCycle)) throw new Error('Ciclo pendente do Pomodoro inválido.')
+    if (!isRecord(value.pendingCycle))
+      throw new Error(tr('pomodoro.cicloPendenteDoPomodoroInvalido'))
     const pendingTaskId = value.pendingCycle.taskId
     if (pendingTaskId !== null && (typeof pendingTaskId !== 'string' || !pendingTaskId.trim()))
-      throw new Error('Ciclo pendente do Pomodoro inválido.')
+      throw new Error(tr('pomodoro.cicloPendenteDoPomodoroInvalido'))
     pendingCycle = { taskId: pendingTaskId }
   }
   if (value.phase === 'focus' && pendingCycle !== null)
-    throw new Error('O ciclo pendente não corresponde à etapa do Pomodoro.')
+    throw new Error(tr('pomodoro.oCicloPendenteNaoCorresponde'))
   const rawDurations = value.durations === undefined ? DEFAULT_POMODORO_DURATIONS : value.durations
-  if (!isRecord(rawDurations)) throw new Error('Durações do Pomodoro inválidas.')
+  if (!isRecord(rawDurations)) throw new Error(tr('pomodoro.duracoesDoPomodoroInvalidas'))
   const durations = {} as PomodoroDurations
   for (const phase of ['focus', 'shortBreak', 'longBreak'] as const) {
     const duration = rawDurations[phase]
@@ -136,7 +138,7 @@ export function validatePomodoroState(value: unknown): PomodoroState {
       duration < 1 ||
       duration > 180
     )
-      throw new Error('Cada duração do Pomodoro deve estar entre 1 e 180 minutos.')
+      throw new Error(tr('pomodoro.cadaDuracaoDoPomodoroDeve'))
     durations[phase] = duration
   }
   if (
@@ -145,12 +147,12 @@ export function validatePomodoroState(value: unknown): PomodoroState {
     value.remainingSeconds < 1 ||
     value.remainingSeconds > getPomodoroDurationSeconds(value.phase, durations)
   )
-    throw new Error('Tempo restante do Pomodoro inválido.')
+    throw new Error(tr('pomodoro.tempoRestanteDoPomodoroInvalido'))
   if (
     value.endsAt !== null &&
     (typeof value.endsAt !== 'number' || !Number.isSafeInteger(value.endsAt) || value.endsAt < 0)
   )
-    throw new Error('Prazo do Pomodoro inválido.')
+    throw new Error(tr('pomodoro.prazoDoPomodoroInvalido'))
   return {
     phase: value.phase,
     completedCyclesByTask,
@@ -225,12 +227,12 @@ export function completePomodoroPhase(state: PomodoroState): PomodoroState {
 }
 
 export function skipPomodoroBreak(state: PomodoroState): PomodoroState {
-  if (state.phase === 'focus') throw new Error('Não há uma pausa disponível para pular.')
+  if (state.phase === 'focus') throw new Error(tr('pomodoro.naoHaUmaPausaDisponivel'))
   return completePomodoroPhase(state)
 }
 
 function parsePomodoroSettings(value: unknown): PomodoroSettings {
-  if (!isRecord(value)) throw new Error('Configurações do Pomodoro inválidas.')
+  if (!isRecord(value)) throw new Error(tr('pomodoro.configuracoesDoPomodoroInvalidas'))
   const probe = validatePomodoroState({
     ...DEFAULT_POMODORO_STATE,
     remainingSeconds: 1,
@@ -267,14 +269,14 @@ export function createDefaultPomodoroStore(): PomodoroStore {
 
 export function validatePomodoroStore(value: unknown): PomodoroStore {
   if (!isRecord(value) || value.version !== 1)
-    throw new Error('Dados de Pomodoro por workspace inválidos.')
+    throw new Error(tr('pomodoro.dadosDePomodoroPorWorkspace'))
   const settings = parsePomodoroSettings(value.settings)
-  if (!isRecord(value.workspaces)) throw new Error('Workspaces do Pomodoro inválidos.')
+  if (!isRecord(value.workspaces)) throw new Error(tr('pomodoro.workspacesDoPomodoroInvalidos'))
   const workspaces: Record<string, PomodoroWorkspaceSession> = {}
   let runningCount = 0
   for (const [workspaceId, rawSession] of Object.entries(value.workspaces)) {
     if (!workspaceId.trim() || !isRecord(rawSession))
-      throw new Error('Sessão de Pomodoro por workspace inválida.')
+      throw new Error(tr('pomodoro.sessaoDePomodoroPorWorkspace'))
     const state = validatePomodoroState({
       ...rawSession,
       durations: settings.durations,
@@ -283,7 +285,7 @@ export function validatePomodoroStore(value: unknown): PomodoroStore {
     if (state.endsAt !== null) runningCount += 1
     workspaces[workspaceId] = sessionFromState(state)
   }
-  if (runningCount > 1) throw new Error('Não pode haver mais de um Pomodoro em execução.')
+  if (runningCount > 1) throw new Error(tr('pomodoro.naoPodeHaverMaisDe'))
   return { version: 1, settings, workspaces }
 }
 
@@ -291,7 +293,7 @@ export function createPomodoroStoreFromState(
   workspaceId: string,
   state: PomodoroState
 ): PomodoroStore {
-  if (!workspaceId.trim()) throw new Error('Workspace do Pomodoro inválido.')
+  if (!workspaceId.trim()) throw new Error(tr('pomodoro.workspaceDoPomodoroInvalido'))
   return {
     version: 1,
     settings: {
@@ -329,12 +331,12 @@ export function setPomodoroStoreState(
   workspaceId: string,
   state: PomodoroState
 ): PomodoroStore {
-  if (!workspaceId.trim()) throw new Error('Workspace do Pomodoro inválido.')
+  if (!workspaceId.trim()) throw new Error(tr('pomodoro.workspaceDoPomodoroInvalido'))
   if (state.endsAt !== null) {
     const anotherRunning = Object.entries(store.workspaces).some(
       ([id, session]) => id !== workspaceId && session.endsAt !== null
     )
-    if (anotherRunning) throw new Error('Já existe um Pomodoro em execução em outro workspace.')
+    if (anotherRunning) throw new Error(tr('pomodoro.jaExisteUmPomodoroEm'))
   }
   const durations = { ...state.durations }
   const workspaces: Record<string, PomodoroWorkspaceSession> = {}

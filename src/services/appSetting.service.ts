@@ -4,6 +4,7 @@ import type { AppSetting } from '../models/appSetting.model'
 import type { AppSettingData, JsonValue } from '../shared/api'
 import { ApiError, requireRecord } from '../shared/apiError'
 import { PREFERENCES_KEY, validatePreferences } from '../shared/preferences'
+import { tr } from '../shared/i18n'
 
 function validated(data: Partial<AppSettingData>, key: string): Partial<AppSettingData> {
   if (key !== PREFERENCES_KEY || data.value === undefined) return data
@@ -13,7 +14,7 @@ function validated(data: Partial<AppSettingData>, key: string): Partial<AppSetti
     throw new ApiError(
       400,
       'VALIDATION_ERROR',
-      error instanceof Error ? error.message : 'Preferências inválidas.'
+      error instanceof Error ? error.message : tr('appSettingService.preferenciasInvalidas')
     )
   }
 }

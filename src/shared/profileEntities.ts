@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 export const PROFILE_ENTITY_KEYS = [
   'workspaces',
   'taskStatuses',
@@ -25,38 +26,91 @@ export const PROFILE_ENTITIES: readonly ProfileEntityMeta[] = [
   { key: 'workspaces', singular: 'workspace', plural: 'workspaces', diffLabel: 'Workspaces' },
   { key: 'taskStatuses', singular: 'status', plural: 'status', diffLabel: 'Status' },
   { key: 'tags', singular: 'tag', plural: 'tags', diffLabel: 'Tags' },
-  { key: 'tasks', singular: 'tarefa', plural: 'tarefas', diffLabel: 'Tarefas' },
-  { key: 'taskBoards', singular: 'mural', plural: 'murais', diffLabel: 'Murais' },
+  {
+    key: 'tasks',
+    get singular() {
+      return tr('profileDiffView.tarefa')
+    },
+    get plural() {
+      return tr('kanbanBoard.tarefas')
+    },
+    get diffLabel() {
+      return tr('homePage.tarefas')
+    }
+  },
+  {
+    key: 'taskBoards',
+    get singular() {
+      return tr('profileDiffView.mural')
+    },
+    plural: 'murais',
+    get diffLabel() {
+      return tr('profileEntities.murais')
+    }
+  },
   {
     key: 'taskTags',
-    singular: 'vínculo de tag',
-    plural: 'vínculos de tags',
-    diffLabel: 'Tags nas tarefas'
+    get singular() {
+      return tr('profileEntities.vinculoDeTag')
+    },
+    get plural() {
+      return tr('profileEntities.vinculosDeTags')
+    },
+    get diffLabel() {
+      return tr('profileEntities.tagsNasTarefas')
+    }
   },
   {
     key: 'timeEntries',
-    singular: 'sessão de tempo',
-    plural: 'sessões de tempo',
-    diffLabel: 'Sessões de tempo'
+    get singular() {
+      return tr('profileEntities.sessaoDeTempo')
+    },
+    get plural() {
+      return tr('profileEntities.sessoesDeTempo')
+    },
+    get diffLabel() {
+      return tr('profileEntities.sessoesDeTempo2')
+    }
   },
   {
     key: 'timeAdjustments',
-    singular: 'ajuste de tempo',
-    plural: 'ajustes de tempo',
-    diffLabel: 'Ajustes de tempo'
+    get singular() {
+      return tr('profileEntities.ajusteDeTempo')
+    },
+    get plural() {
+      return tr('profileEntities.ajustesDeTempo')
+    },
+    get diffLabel() {
+      return tr('profileEntities.ajustesDeTempo2')
+    }
   },
   {
     key: 'taskTemplates',
     singular: 'modelo',
     plural: 'modelos',
-    diffLabel: 'Modelos de tarefa'
+    get diffLabel() {
+      return tr('taskTemplatesDialog.modelosDeTarefa')
+    }
   },
-  { key: 'routines', singular: 'rotina', plural: 'rotinas', diffLabel: 'Rotinas' },
+  {
+    key: 'routines',
+    singular: 'rotina',
+    plural: 'rotinas',
+    get diffLabel() {
+      return tr('routinesPage.rotinas')
+    }
+  },
   {
     key: 'routineExecutions',
-    singular: 'execução de rotina',
-    plural: 'execuções de rotina',
-    diffLabel: 'Execuções de rotina'
+    get singular() {
+      return tr('profileEntities.execucaoDeRotina')
+    },
+    get plural() {
+      return tr('profileEntities.execucoesDeRotina')
+    },
+    get diffLabel() {
+      return tr('profileEntities.execucoesDeRotina2')
+    }
   }
 ]
 

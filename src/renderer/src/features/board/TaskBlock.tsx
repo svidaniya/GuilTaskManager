@@ -11,6 +11,7 @@ import { invalidateCachedWorkspace } from '../workspaces/workspaceDataCache'
 import { WorkspaceIconGlyph } from '../workspaces/workspaceIcons'
 import type { CardPatch } from './BoardCard'
 import { TASKS_CHANGED_EVENT } from './boardEvents'
+import { language, displayName, tr } from '../../../../shared/i18n'
 
 /** Tarefas e subtarefas numa lista só. */
 function flatten(tasks: Task[]): Task[] {
@@ -56,7 +57,7 @@ export function TaskBlock({
           setStatuses(available)
           setTasks(flatten(list))
         },
-        () => setError('Não foi possível carregar as tarefas.')
+        () => setError(tr('taskBlock.naoFoiPossivelCarregarAs'))
       )
     }
     load()
@@ -86,7 +87,7 @@ export function TaskBlock({
     if (tasks !== null && item.height !== height) onChange({ height })
   }, [tasks, height, item.height, onChange])
 
-  if (!tasks) return <p className="board-task-empty">{error || 'Carregando…'}</p>
+  if (!tasks) return <p className="board-task-empty">{error || tr('taskBlock.carregando')}</p>
 
   const workspaceOf = (task: Task): (typeof workspaces)[number] | undefined =>
     workspaces.find((workspace) => workspace.id === task.workspaceId)
@@ -101,8 +102,8 @@ export function TaskBlock({
         <input
           type="search"
           className="board-task-search"
-          aria-label="Buscar tarefa"
-          placeholder="Buscar em todos os workspaces…"
+          aria-label={tr('taskBlock.buscarTarefa')}
+          placeholder={tr('taskBlock.buscarEmTodosOsWorkspaces')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -123,12 +124,14 @@ export function TaskBlock({
                 {workspace ? <WorkspaceIconGlyph icon={workspace.icon} /> : <span />}
                 <span>{task.title}</span>
                 <small>
-                  {workspace?.name} · {task.status}
+                  {workspace && displayName(workspace.name)} · {displayName(task.status)}
                 </small>
               </button>
             )
           })}
-          {!found.length && <p className="board-task-empty">Nenhuma tarefa encontrada.</p>}
+          {!found.length && (
+            <p className="board-task-empty">{tr('taskBlock.nenhumaTarefaEncontrada')}</p>
+          )}
         </div>
       </div>
     )
@@ -142,7 +145,7 @@ export function TaskBlock({
       invalidateCachedWorkspace(GENERAL_WORKSPACE_ID)
       window.dispatchEvent(new Event(TASKS_CHANGED_EVENT))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a tarefa.')
+      setError(cause instanceof Error ? cause.message : tr('taskBlock.naoFoiPossivelSalvarA'))
     }
   }
 
@@ -156,8 +159,8 @@ export function TaskBlock({
       <button
         type="button"
         className="board-task-check"
-        aria-label={done ? 'Reabrir tarefa' : 'Concluir tarefa'}
-        title={done ? 'Reabrir tarefa' : 'Concluir tarefa'}
+        aria-label={done ? tr('taskBlock.reabrirTarefa') : tr('taskBlock.concluirTarefa')}
+        title={done ? tr('taskBlock.reabrirTarefa') : tr('taskBlock.concluirTarefa')}
         onClick={() =>
           void run(() => (done ? data.tasks.reopen(task.id) : data.tasks.complete(task.id)))
         }
@@ -168,21 +171,24 @@ export function TaskBlock({
         <strong title={task.description || task.title}>{task.title}</strong>
         <div className="board-task-meta">
           <SelectPicker
-            label="Status da tarefa"
+            label={tr('taskBlock.statusDaTarefa')}
             value={task.status}
-            options={statuses.map((status) => ({ value: status.name, label: status.name }))}
+            options={statuses.map((status) => ({
+              value: status.name,
+              label: displayName(status.name)
+            }))}
             onChange={(status) => void run(() => data.tasks.setStatus(task.id, status))}
           />
           {workspace && (
             <span>
               <WorkspaceIconGlyph icon={workspace.icon} size={11} />
-              {workspace.name}
+              {displayName(workspace.name)}
             </span>
           )}
           {task.priority && <span>{priorityLabel(task.priority)}</span>}
           {task.dueAt && (
             <span className={overdue ? 'overdue' : undefined}>
-              {new Date(task.dueAt).toLocaleDateString('pt-BR', {
+              {new Date(task.dueAt).toLocaleDateString(language(), {
                 day: '2-digit',
                 month: 'short'
               })}
@@ -203,24 +209,24 @@ export function TaskBlock({
       <div className="board-task-actions">
         <button
           type="button"
-          aria-label="Ir para a tarefa"
-          title="Ir para a tarefa"
+          aria-label={tr('taskBlock.irParaATarefa')}
+          title={tr('taskBlock.irParaATarefa')}
           onClick={() => onGoToTask(task)}
         >
           <ArrowUpRight size={15} />
         </button>
         <button
           type="button"
-          aria-label="Abrir o mural dela"
-          title="Abrir o mural dela"
+          aria-label={tr('taskBlock.abrirOMuralDela')}
+          title={tr('taskBlock.abrirOMuralDela')}
           onClick={() => onOpenBoard(task)}
         >
           <Network size={14} />
         </button>
         <button
           type="button"
-          aria-label="Trocar tarefa"
-          title="Trocar tarefa"
+          aria-label={tr('taskBlock.trocarTarefa')}
+          title={tr('taskBlock.trocarTarefa')}
           onClick={() => setPicking(true)}
         >
           <Repeat size={13} />

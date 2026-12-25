@@ -12,6 +12,7 @@ import type { TimeTrackerState } from '../../../../shared/task'
 import { data } from '../../api/data'
 import type { CardPatch } from './BoardCard'
 import { TRACKER_CHANGED_EVENT } from './boardEvents'
+import { language, tr } from '../../../../shared/i18n'
 
 /** Conteúdo dos blocos que têm controles próprios. */
 interface BlockProps {
@@ -40,7 +41,7 @@ export function TableBody({ item, editing, onChange }: BlockProps): React.JSX.El
                   <td key={column}>
                     {editing ? (
                       <input
-                        aria-label={`Linha ${row + 1}, coluna ${column + 1}`}
+                        aria-label={tr('blocks.linhaColuna', { v: row + 1, v2: column + 1 })}
                         maxLength={MAX_BOARD_TITLE_LENGTH}
                         value={cell}
                         onChange={(event) => setCell(row, column, event.target.value)}
@@ -62,28 +63,28 @@ export function TableBody({ item, editing, onChange }: BlockProps): React.JSX.El
             disabled={rows.length >= MAX_BOARD_ROWS}
             onClick={() => onChange({ rows: [...rows, Array<string>(columns || 1).fill('')] })}
           >
-            + linha
+            {tr('blocks.linha')}
           </button>
           <button
             type="button"
             disabled={rows.length <= 1}
             onClick={() => onChange({ rows: rows.slice(0, -1) })}
           >
-            − linha
+            {tr('blocks.linha2')}
           </button>
           <button
             type="button"
             disabled={columns >= MAX_BOARD_COLUMNS}
             onClick={() => onChange({ rows: rows.map((cells) => [...cells, '']) })}
           >
-            + coluna
+            {tr('blocks.coluna')}
           </button>
           <button
             type="button"
             disabled={columns <= 1}
             onClick={() => onChange({ rows: rows.map((cells) => cells.slice(0, -1)) })}
           >
-            − coluna
+            {tr('blocks.coluna2')}
           </button>
         </div>
       )}
@@ -104,7 +105,7 @@ export function Progress({ item, editing, onChange }: BlockProps): React.JSX.Ele
           <button
             type="button"
             className="board-step"
-            aria-label="Diminuir"
+            aria-label={tr('blocks.diminuir')}
             disabled={value <= 0}
             onClick={() => onChange({ value: value - 1 })}
           >
@@ -113,14 +114,14 @@ export function Progress({ item, editing, onChange }: BlockProps): React.JSX.Ele
         )}
         <p>
           <strong>{value}</strong>
-          <span>de {total}</span>
+          <span>{tr('blocks.de', { total })}</span>
         </p>
         {!editing && (
           // Como na lista, contar não precisa entrar na edição.
           <button
             type="button"
             className="board-step"
-            aria-label="Aumentar"
+            aria-label={tr('blocks.aumentar')}
             disabled={value >= MAX_BOARD_COUNT}
             onClick={() => onChange({ value: value + 1 })}
           >
@@ -137,11 +138,11 @@ export function Progress({ item, editing, onChange }: BlockProps): React.JSX.Ele
       >
         <span style={{ width: `${percent}%` }} />
       </div>
-      <small>{percent === 100 ? 'Concluído!' : `${percent}%`}</small>
+      <small>{percent === 100 ? tr('blocks.concluido') : `${percent}%`}</small>
       {editing && (
         <div className="board-counter-fields">
           <label>
-            Atual
+            {tr('blocks.atual')}
             <input
               type="number"
               min={0}
@@ -150,7 +151,7 @@ export function Progress({ item, editing, onChange }: BlockProps): React.JSX.Ele
             />
           </label>
           <label>
-            Meta
+            {tr('blocks.meta')}
             <input
               type="number"
               min={1}
@@ -171,25 +172,31 @@ export function DateBody({ item, editing, onChange }: BlockProps): React.JSX.Ele
       <input
         type="date"
         className="board-date-input"
-        aria-label="Data do prazo"
+        aria-label={tr('blocks.dataDoPrazo')}
         value={item.date ?? ''}
         onChange={(event) => onChange({ date: event.target.value })}
       />
     )
-  if (!item.date) return <p className="board-card-copy">Sem data.</p>
+  if (!item.date) return <p className="board-card-copy">{tr('blocks.semData')}</p>
   const date = new Date(`${item.date}T00:00:00`)
   const days = Math.round((date.getTime() - today) / 86_400_000)
-  const count = Math.abs(days) === 1 ? '1 dia' : `${Math.abs(days)} dias`
+  const count = Math.abs(days) === 1 ? '1 dia' : tr('blocks.dias', { v: Math.abs(days) })
   const tone = days < 0 ? 'overdue' : days <= 2 ? 'soon' : 'ahead'
   return (
     <div className={`board-date ${tone}`}>
       <time dateTime={item.date}>
-        <span>{date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
+        <span>{date.toLocaleDateString(language(), { month: 'short' }).replace('.', '')}</span>
         <strong>{date.getDate()}</strong>
       </time>
       <div>
-        <b>{date.toLocaleDateString('pt-BR', { weekday: 'long' })}</b>
-        <em>{days === 0 ? 'É hoje' : days > 0 ? `Faltam ${count}` : `Passou há ${count}`}</em>
+        <b>{date.toLocaleDateString(language(), { weekday: 'long' })}</b>
+        <em>
+          {days === 0
+            ? tr('blocks.eHoje')
+            : days > 0
+              ? tr('blocks.faltam', { count })
+              : tr('blocks.passouHa', { count })}
+        </em>
       </div>
     </div>
   )
@@ -202,7 +209,8 @@ function duration(seconds: number): string {
 
 /** Usa o mesmo cronômetro da tarefa, então o tempo entra no histórico dela. */
 export function TimerBody({ taskId }: { taskId: string }): React.JSX.Element {
-  if (!taskId) return <p className="setting-description">O cronômetro funciona na tarefa criada.</p>
+  if (!taskId)
+    return <p className="setting-description">{tr('blocks.oCronometroFuncionaNaTarefa')}</p>
   return <TaskTimer taskId={taskId} />
 }
 
@@ -217,7 +225,7 @@ function TaskTimer({ taskId }: { taskId: string }): React.JSX.Element {
     const load = (): void => {
       void data.tracker.get().then(
         (next) => setTracker(next),
-        () => setError('Não foi possível ler o cronômetro.')
+        () => setError(tr('blocks.naoFoiPossivelLerO'))
       )
     }
     load()
@@ -238,7 +246,7 @@ function TaskTimer({ taskId }: { taskId: string }): React.JSX.Element {
       setNow(Date.now())
       window.dispatchEvent(new Event(TRACKER_CHANGED_EVENT))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível usar o cronômetro.')
+      setError(cause instanceof Error ? cause.message : tr('blocks.naoFoiPossivelUsarO'))
     } finally {
       setBusy(false)
     }
@@ -250,7 +258,7 @@ function TaskTimer({ taskId }: { taskId: string }): React.JSX.Element {
       <strong>{duration((tracker?.totals[taskId] ?? 0) + running)}</strong>
       <button type="button" disabled={!tracker || busy} onClick={() => void toggle()}>
         {startedAt ? <Pause size={14} /> : <Play size={14} />}
-        {startedAt ? 'Pausar' : 'Iniciar'}
+        {startedAt ? tr('blocks.pausar') : tr('blocks.iniciar')}
       </button>
       {error && <small role="alert">{error}</small>}
     </div>
@@ -263,18 +271,18 @@ export function Flashcard({ item, editing, onChange }: BlockProps): React.JSX.El
     return (
       <>
         <label className="board-flash-field">
-          Pergunta
+          {tr('blocks.pergunta')}
           <textarea
-            placeholder="O que você quer lembrar?"
+            placeholder={tr('blocks.oQueVoceQuerLembrar')}
             maxLength={MAX_BOARD_TEXT_LENGTH}
             value={item.text}
             onChange={(event) => onChange({ text: event.target.value })}
           />
         </label>
         <label className="board-flash-field">
-          Resposta
+          {tr('blocks.resposta')}
           <textarea
-            placeholder="A resposta, no verso da carta"
+            placeholder={tr('blocks.aRespostaNoVersoDa')}
             maxLength={MAX_BOARD_TEXT_LENGTH}
             value={item.answer ?? ''}
             onChange={(event) => onChange({ answer: event.target.value })}
@@ -298,14 +306,14 @@ export function Flashcard({ item, editing, onChange }: BlockProps): React.JSX.El
     >
       <div className="board-flip-card">
         <div className="board-face" aria-hidden={flipped}>
-          <small>{item.title || 'Pergunta'}</small>
-          <p className="board-card-copy">{item.text || 'Sem pergunta.'}</p>
-          <em>clique para virar</em>
+          <small>{item.title || tr('blocks.pergunta')}</small>
+          <p className="board-card-copy">{item.text || tr('blocks.semPergunta')}</p>
+          <em>{tr('blocks.cliqueParaVirar')}</em>
         </div>
         <div className="board-face back" aria-hidden={!flipped}>
-          <small>Resposta</small>
-          <p className="board-card-copy">{item.answer || 'Sem resposta.'}</p>
-          <em>clique para voltar</em>
+          <small>{tr('blocks.resposta')}</small>
+          <p className="board-card-copy">{item.answer || tr('blocks.semResposta')}</p>
+          <em>{tr('blocks.cliqueParaVoltar')}</em>
         </div>
       </div>
     </div>

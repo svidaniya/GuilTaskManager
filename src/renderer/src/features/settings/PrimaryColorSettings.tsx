@@ -3,6 +3,7 @@ import { Check, Trash2 } from 'lucide-react'
 import { Button, ColorPicker } from '../../components/ui'
 import { usePreferences } from './preferencesContext'
 import { playUiSound } from '../../components/uiSounds'
+import { tr } from '../../../../shared/i18n'
 
 export function PrimaryColorSettings(): React.JSX.Element {
   const { preferences, save, saving } = usePreferences()
@@ -11,15 +12,21 @@ export function PrimaryColorSettings(): React.JSX.Element {
   const colors = [null, ...preferences.customPrimaryColors]
 
   return (
-    <div className="primary-color-settings" role="group" aria-label="Cor primária do app">
+    <div
+      className="primary-color-settings"
+      role="group"
+      aria-label={tr('primaryColorSettings.corPrimariaDoApp')}
+    >
       <div className="theme-background-heading">
         <div>
-          <span className="preference-label">Cor primária do app</span>
-          <p className="setting-description">Personalize os destaques e controles da interface.</p>
+          <span className="preference-label">{tr('primaryColorSettings.corPrimariaDoApp')}</span>
+          <p className="setting-description">
+            {tr('primaryColorSettings.personalizeOsDestaquesEControles')}
+          </p>
         </div>
         <ColorPicker
           value={draft}
-          label="Adicionar cor"
+          label={tr('primaryColorSettings.adicionarCor')}
           onChange={setDraft}
           disabled={saving}
           onConfirm={(color) => {
@@ -41,14 +48,18 @@ export function PrimaryColorSettings(): React.JSX.Element {
               className="primary-color-option"
               disabled={saving}
               aria-pressed={preferences.primaryColor === color}
-              aria-label={color ? `Usar cor ${color}` : 'Usar cor padrão'}
+              aria-label={
+                color
+                  ? tr('primaryColorSettings.usarCor', { color })
+                  : tr('primaryColorSettings.usarCorPadrao')
+              }
               onClick={() => void save({ ...preferences, primaryColor: color })}
             >
               <span
                 className="primary-color-swatch"
                 style={{ background: color ?? defaultColor }}
               />
-              <span>{color?.toUpperCase() ?? 'Padrão'}</span>
+              <span>{color?.toUpperCase() ?? tr('audioSettings.padrao')}</span>
               {preferences.primaryColor === color && <Check size={14} aria-hidden="true" />}
             </button>
             {color !== null && (
@@ -59,8 +70,8 @@ export function PrimaryColorSettings(): React.JSX.Element {
                 variant="destructive"
                 iconOnly
                 disabled={saving}
-                aria-label={`Remover cor ${color}`}
-                title="Remover cor"
+                aria-label={tr('primaryColorSettings.removerCor', { color })}
+                title={tr('primaryColorSettings.removerCor2')}
                 onClick={() =>
                   void save({
                     ...preferences,

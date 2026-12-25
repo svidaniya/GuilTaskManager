@@ -84,85 +84,98 @@ import {
 import { useWorkspaces } from '../features/workspaces/workspaceContext'
 import { WorkspaceIconGlyph } from '../features/workspaces/workspaceIcons'
 import type { WorkspaceSummary } from '../../../shared/workspace'
+import { displayName, tr } from '../../../shared/i18n'
 
 const unitOptions = [
-  { value: 'minutes', label: 'Minutos' },
-  { value: 'hours', label: 'Horas' },
-  { value: 'days', label: 'Dias' },
-  { value: 'weekdays', label: 'Dias da semana' }
+  { value: 'minutes', label: tr('autoBackupSettings.minutos') },
+  { value: 'hours', label: tr('autoBackupSettings.horas') },
+  { value: 'days', label: tr('autoBackupSettings.dias') },
+  { value: 'weekdays', label: tr('routinesPage.diasDaSemana') }
 ]
 const weekDays = [
-  { value: 0, label: 'Domingo' },
+  { value: 0, label: tr('routinesPage.domingo') },
   { value: 1, label: 'Segunda-feira' },
-  { value: 2, label: 'Terça-feira' },
+  { value: 2, label: tr('routinesPage.tercaFeira') },
   { value: 3, label: 'Quarta-feira' },
   { value: 4, label: 'Quinta-feira' },
   { value: 5, label: 'Sexta-feira' },
-  { value: 6, label: 'Sábado' }
+  { value: 6, label: tr('routinesPage.sabado') }
 ]
 const routineIconOptions = [
-  { value: 'CalendarDays', label: 'Calendário', icon: CalendarDays },
-  { value: 'Briefcase', label: 'Trabalho', icon: Briefcase },
-  { value: 'BookOpen', label: 'Leitura e estudos', icon: BookOpen },
-  { value: 'Heart', label: 'Saúde e bem-estar', icon: Heart },
-  { value: 'Dumbbell', label: 'Exercícios', icon: Dumbbell },
-  { value: 'GraduationCap', label: 'Aprendizado', icon: GraduationCap },
-  { value: 'Home', label: 'Casa', icon: Home },
-  { value: 'ShoppingCart', label: 'Compras', icon: ShoppingCart },
-  { value: 'Code2', label: 'Programação', icon: Code2 },
-  { value: 'Coffee', label: 'Pausa', icon: Coffee },
-  { value: 'Sprout', label: 'Plantas', icon: Sprout },
-  { value: 'Plane', label: 'Viagem', icon: Plane },
-  { value: 'Wallet', label: 'Finanças', icon: Wallet },
+  { value: 'CalendarDays', label: tr('routinesPage.calendario'), icon: CalendarDays },
+  { value: 'Briefcase', label: tr('workspaceIconMap.trabalho'), icon: Briefcase },
+  { value: 'BookOpen', label: tr('routinesPage.leituraEEstudos'), icon: BookOpen },
+  { value: 'Heart', label: tr('routinesPage.saudeEBemEstar'), icon: Heart },
+  { value: 'Dumbbell', label: tr('workspaceIconMap.exercicios'), icon: Dumbbell },
+  { value: 'GraduationCap', label: tr('routinesPage.aprendizado'), icon: GraduationCap },
+  { value: 'Home', label: tr('workspaceIconMap.casa'), icon: Home },
+  { value: 'ShoppingCart', label: tr('routinesPage.compras'), icon: ShoppingCart },
+  { value: 'Code2', label: tr('workspaceIconMap.programacao'), icon: Code2 },
+  { value: 'Coffee', label: tr('workspaceIconMap.pausa'), icon: Coffee },
+  { value: 'Sprout', label: tr('routinesPage.plantas'), icon: Sprout },
+  { value: 'Plane', label: tr('workspaceIconMap.viagem'), icon: Plane },
+  { value: 'Wallet', label: tr('workspaceIconMap.financas'), icon: Wallet },
   { value: 'ListChecks', label: 'Checklist', icon: ListChecks },
-  { value: 'Bell', label: 'Lembretes', icon: Bell },
-  { value: 'Laptop', label: 'Computador', icon: Laptop },
-  { value: 'Sun', label: 'Manhã', icon: Sun },
-  { value: 'Moon', label: 'Noite', icon: Moon },
-  { value: 'Target', label: 'Metas', icon: Target },
-  { value: 'ClipboardList', label: 'Organização', icon: ClipboardList },
-  { value: 'Music2', label: 'Música', icon: Music2 },
-  { value: 'Utensils', label: 'Refeições', icon: Utensils },
-  { value: 'ShieldCheck', label: 'Segurança', icon: ShieldCheck },
+  { value: 'Bell', label: tr('routinesPage.lembretes'), icon: Bell },
+  { value: 'Laptop', label: tr('routinesPage.computador'), icon: Laptop },
+  { value: 'Sun', label: tr('routinesPage.manha'), icon: Sun },
+  { value: 'Moon', label: tr('routinesPage.noite'), icon: Moon },
+  { value: 'Target', label: tr('workspaceIconMap.metas'), icon: Target },
+  { value: 'ClipboardList', label: tr('routinesPage.organizacao'), icon: ClipboardList },
+  { value: 'Music2', label: tr('routinesPage.musica'), icon: Music2 },
+  { value: 'Utensils', label: tr('routinesPage.refeicoes'), icon: Utensils },
+  { value: 'ShieldCheck', label: tr('routinesPage.seguranca'), icon: ShieldCheck },
   { value: 'PawPrint', label: 'Pets', icon: PawPrint },
-  { value: 'Camera', label: 'Fotografia', icon: Camera }
+  { value: 'Camera', label: tr('routinesPage.fotografia'), icon: Camera }
 ]
 const routineIconMap = new Map(routineIconOptions.map((option) => [option.value, option.icon]))
 
 function frequencyLabel(item: RoutineItem): string {
-  if (item.frequency === 'once') return 'Uma vez'
+  if (item.frequency === 'once') return tr('routinesPage.umaVez')
   if (item.unit === 'days')
-    return `A cada ${item.interval} ${item.interval === 1 ? 'dia' : 'dias'}, às ${item.dailyTime}`
+    return tr('routinesPage.aCadaAs', {
+      interval: item.interval,
+      v: item.interval === 1 ? tr('taskTemplatesDialog.dia') : tr('taskTemplatesDialog.dias'),
+      dailyTime: item.dailyTime
+    })
   if (item.unit === 'weekdays') {
     const selectedDays = weekDays
       .filter((day) => (item.weekdays ?? []).includes(day.value))
       .map((day) => day.label)
       .join(', ')
-    return `${selectedDays || 'Dias não definidos'}, às ${item.dailyTime}`
+    return tr('routinesPage.as', {
+      v: selectedDays || tr('routinesPage.diasNaoDefinidos'),
+      dailyTime: item.dailyTime
+    })
   }
   const unit =
     item.unit === 'hours'
       ? item.interval === 1
-        ? 'hora'
-        : 'horas'
+        ? tr('ui.hora3')
+        : tr('taskReminderSettings.horas')
       : item.interval === 1
-        ? 'minuto'
-        : 'minutos'
-  return `A cada ${item.interval} ${unit}`
+        ? tr('taskReminderSettings.minuto')
+        : tr('ui.minutos')
+  return tr('routinesPage.aCada', { interval: item.interval, unit })
 }
 
 function formatTimeUntil(value: string, now = Date.now()): string {
   const remainingMinutes = Math.max(0, Math.ceil((new Date(value).getTime() - now) / 60_000))
-  if (remainingMinutes === 0) return 'agora'
+  if (remainingMinutes === 0) return tr('routinesPage.agora')
 
   const days = Math.floor(remainingMinutes / 1_440)
   const hours = Math.floor((remainingMinutes % 1_440) / 60)
   const minutes = remainingMinutes % 60
   const parts: string[] = []
-  if (days) parts.push(`${days} ${days === 1 ? 'dia' : 'dias'}`)
-  if (hours && parts.length < 2) parts.push(`${hours} ${hours === 1 ? 'hora' : 'horas'}`)
-  if (minutes && parts.length < 2) parts.push(`${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`)
-  return `em ${parts.join(' e ')}`
+  if (days)
+    parts.push(
+      `${days} ${days === 1 ? tr('taskTemplatesDialog.dia') : tr('taskTemplatesDialog.dias')}`
+    )
+  if (hours && parts.length < 2)
+    parts.push(`${hours} ${hours === 1 ? tr('ui.hora3') : tr('taskReminderSettings.horas')}`)
+  if (minutes && parts.length < 2)
+    parts.push(`${minutes} ${minutes === 1 ? tr('taskReminderSettings.minuto') : tr('ui.minutos')}`)
+  return tr('common.inTime', { time: parts.join(` ${tr('common.and')} `) })
 }
 
 function getNextRoutineActivity(routine: TaskRoutine): { title: string; at: string } | null {
@@ -187,16 +200,21 @@ function getNextRoutineActivity(routine: TaskRoutine): { title: string; at: stri
 
 function routineStatusLabel(status: TaskRoutine['status']): string {
   return {
-    active: 'Ativa',
-    waiting: 'Aguardando início',
-    paused: 'Pausada',
-    ended: 'Encerrada',
-    failed: 'Com falha'
+    active: tr('routinesPage.ativa'),
+    waiting: tr('routinesPage.aguardandoInicio'),
+    paused: tr('routinesPage.pausada'),
+    ended: tr('routinesPage.encerrada'),
+    failed: tr('routinesPage.comFalha')
   }[status]
 }
 
 function itemStatusLabel(status: RoutineItem['status']): string {
-  return { active: 'Ativo', paused: 'Pausado', ended: 'Encerrado', failed: 'Com falha' }[status]
+  return {
+    active: tr('routinesPage.ativo'),
+    paused: tr('taskTimeSection.pausado'),
+    ended: tr('routinesPage.encerrado'),
+    failed: tr('routinesPage.comFalha')
+  }[status]
 }
 
 export function RoutinesPage(): React.JSX.Element {
@@ -257,7 +275,9 @@ export function RoutinesPage(): React.JSX.Element {
       })
       .catch((cause: unknown) => {
         if (!cancelled)
-          setError(cause instanceof Error ? cause.message : 'Não foi possível carregar as rotinas.')
+          setError(
+            cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelCarregarAs')
+          )
       })
     return () => {
       cancelled = true
@@ -267,7 +287,9 @@ export function RoutinesPage(): React.JSX.Element {
   useEffect(() => {
     const timer = window.setInterval(() => {
       void refresh().catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar as rotinas.')
+        setError(
+          cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelAtualizarAs')
+        )
       })
     }, 60_000)
     return () => window.clearInterval(timer)
@@ -354,11 +376,11 @@ export function RoutinesPage(): React.JSX.Element {
   async function saveRoutineDetails(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (!startsAt) {
-      setError('Informe a data e a hora de início da rotina.')
+      setError(tr('routinesPage.informeADataEA'))
       return
     }
     if (!workspaces.some((workspace) => workspace.id === routineWorkspaceId)) {
-      setError('Selecione um workspace disponível para as tarefas desta rotina.')
+      setError(tr('routinesPage.selecioneUmWorkspaceDisponivelPara'))
       return
     }
     setBusy(true)
@@ -384,7 +406,7 @@ export function RoutinesPage(): React.JSX.Element {
       setView('items')
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a rotina.')
+      setError(cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelSalvarA'))
     } finally {
       setBusy(false)
     }
@@ -415,7 +437,7 @@ export function RoutinesPage(): React.JSX.Element {
       setView('items')
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a tarefa.')
+      setError(cause instanceof Error ? cause.message : tr('taskBlock.naoFoiPossivelSalvarA'))
     } finally {
       setBusy(false)
     }
@@ -444,7 +466,7 @@ export function RoutinesPage(): React.JSX.Element {
       applySavedRoutine(saved)
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível remover a tarefa.')
+      setError(cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelRemoverA'))
     } finally {
       setBusy(false)
     }
@@ -466,7 +488,7 @@ export function RoutinesPage(): React.JSX.Element {
       setView('list')
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível concluir a configuração.')
+      setError(cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelConcluirA'))
     } finally {
       setBusy(false)
     }
@@ -479,7 +501,7 @@ export function RoutinesPage(): React.JSX.Element {
       await apiData.routines.setPaused(routine.id, paused)
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a rotina.')
+      setError(cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelAtualizarA'))
     } finally {
       setBusy(false)
     }
@@ -495,7 +517,9 @@ export function RoutinesPage(): React.JSX.Element {
       setDraftItems(updated.items)
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar a tarefa.')
+      setError(
+        cause instanceof Error ? cause.message : tr('taskWorkspace.naoFoiPossivelAtualizarA')
+      )
     } finally {
       setBusy(false)
     }
@@ -507,7 +531,7 @@ export function RoutinesPage(): React.JSX.Element {
     try {
       const now = new Date()
       const nowIso = now.toISOString()
-      const suffix = ' (cópia)'
+      const suffix = tr('routinesPage.copia')
       const endsAt = routine.endsAt && new Date(routine.endsAt) > now ? routine.endsAt : null
       await apiData.routines.save({
         ...routine,
@@ -535,7 +559,7 @@ export function RoutinesPage(): React.JSX.Element {
       setSelectedRoutineIds([])
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível copiar a rotina.')
+      setError(cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelCopiarA'))
     } finally {
       setBusy(false)
     }
@@ -575,12 +599,12 @@ export function RoutinesPage(): React.JSX.Element {
       if (failedCount > 0) {
         setError(
           failedCount === 1
-            ? 'Não foi possível excluir uma rotina.'
-            : `Não foi possível excluir ${failedCount} rotinas.`
+            ? tr('routinesPage.naoFoiPossivelExcluirUma')
+            : tr('routinesPage.naoFoiPossivelExcluirRotinas', { failedCount })
         )
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível excluir as rotinas.')
+      setError(cause instanceof Error ? cause.message : tr('routinesPage.naoFoiPossivelExcluirAs'))
     } finally {
       setBusy(false)
     }
@@ -601,14 +625,14 @@ export function RoutinesPage(): React.JSX.Element {
       <section className="page-section routine-page routine-subpage">
         <header className="routine-subpage-heading">
           <Button data-sound="back" variant="ghost" onClick={() => setView('list')}>
-            <ArrowLeft size={16} /> Voltar para Rotinas
+            <ArrowLeft size={16} /> {tr('routinesPage.voltarParaRotinas')}
           </Button>
           <div className="routine-subpage-heading-copy">
-            <p className="eyebrow">ETAPA 1 DE 2</p>
-            <h1>{routineTarget ? 'Dados da rotina' : 'Criar rotina'}</h1>
-            <p className="setting-description">
-              Defina o nome, o ícone e o período de vigência da rotina.
-            </p>
+            <p className="eyebrow">{tr('routinesPage.etapa1De2')}</p>
+            <h1>
+              {routineTarget ? tr('routinesPage.dadosDaRotina') : tr('routinesPage.criarRotina')}
+            </h1>
+            <p className="setting-description">{tr('routinesPage.definaONomeOIcone')}</p>
           </div>
           <div className="routine-step-indicator" aria-label="Etapa 1 de 2">
             <span className="active">1</span>
@@ -647,15 +671,12 @@ export function RoutinesPage(): React.JSX.Element {
       <section className="page-section routine-page routine-subpage">
         <header className="routine-subpage-heading">
           <Button data-sound="back" variant="ghost" onClick={() => setView('list')}>
-            <ArrowLeft size={16} /> Voltar para Rotinas
+            <ArrowLeft size={16} /> {tr('routinesPage.voltarParaRotinas')}
           </Button>
           <div className="routine-subpage-heading-copy">
-            <p className="eyebrow">ETAPA 2 DE 2 · {routineName}</p>
-            <h1>Tarefas da rotina</h1>
-            <p className="setting-description">
-              Cada tarefa tem seu próprio conteúdo e frequência. Os horários são relativos a cada
-              ocorrência.
-            </p>
+            <p className="eyebrow">{tr('routinesPage.etapa2De2', { routineName })}</p>
+            <h1>{tr('routinesPage.tarefasDaRotina')}</h1>
+            <p className="setting-description">{tr('routinesPage.cadaTarefaTemSeuProprio')}</p>
           </div>
           <div className="routine-step-indicator" aria-label="Etapa 2 de 2">
             <span className="completed">1</span>
@@ -667,12 +688,14 @@ export function RoutinesPage(): React.JSX.Element {
           <div>
             <h2>
               {draftItems.length}{' '}
-              {draftItems.length === 1 ? 'tarefa configurada' : 'tarefas configuradas'}
+              {draftItems.length === 1
+                ? tr('routinesPage.tarefaConfigurada')
+                : tr('routinesPage.tarefasConfiguradas')}
             </h2>
-            <p>Escolha uma tarefa em branco ou use um modelo como ponto de partida.</p>
+            <p>{tr('routinesPage.escolhaUmaTarefaEmBranco')}</p>
           </div>
           <Button onClick={() => openItem()} disabled={busy}>
-            <Plus size={15} /> Adicionar tarefa
+            <Plus size={15} /> {tr('routinesPage.adicionarTarefa')}
           </Button>
         </div>
         {error && (
@@ -683,13 +706,10 @@ export function RoutinesPage(): React.JSX.Element {
         {draftItems.length === 0 ? (
           <div className="routine-items-empty routine-items-empty-large">
             <CalendarClock size={22} />
-            <p>Ainda não há tarefas nesta rotina.</p>
-            <span>
-              Você pode adicionar tarefas agora ou configurar a rotina mais tarde. Também é possível
-              usar um modelo para preencher os campos iniciais.
-            </span>
+            <p>{tr('routinesPage.aindaNaoHaTarefasNesta')}</p>
+            <span>{tr('routinesPage.vocePodeAdicionarTarefasAgora')}</span>
             <Button variant="outline" onClick={() => openItem()}>
-              <Plus size={15} /> Adicionar tarefa
+              <Plus size={15} /> {tr('routinesPage.adicionarTarefa')}
             </Button>
           </div>
         ) : (
@@ -708,10 +728,14 @@ export function RoutinesPage(): React.JSX.Element {
                   <span className="routine-next-run">
                     <Clock3 size={13} />
                     {item.status === 'ended'
-                      ? 'Sem próximas execuções'
+                      ? tr('routinesPage.semProximasExecucoes')
                       : item.status === 'paused'
-                        ? 'Pausada'
-                        : `Próxima: ${item.nextRunAt ? formatDateTime(item.nextRunAt, humanDateOptions) : 'Calculando próximo horário'}`}
+                        ? tr('routinesPage.pausada')
+                        : tr('routinesPage.proxima', {
+                            v: item.nextRunAt
+                              ? formatDateTime(item.nextRunAt, humanDateOptions)
+                              : tr('routinesPage.calculandoProximoHorario')
+                          })}
                   </span>
                 </div>
                 <div className="routine-management-actions">
@@ -719,7 +743,7 @@ export function RoutinesPage(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     iconOnly
-                    aria-label={`Mover ${item.content.title} para cima`}
+                    aria-label={tr('routinesPage.moverParaCima', { title: item.content.title })}
                     disabled={index === 0}
                     onClick={() => moveDraftItem(index, -1)}
                   >
@@ -729,7 +753,7 @@ export function RoutinesPage(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     iconOnly
-                    aria-label={`Mover ${item.content.title} para baixo`}
+                    aria-label={tr('routinesPage.moverParaBaixo', { title: item.content.title })}
                     disabled={index === draftItems.length - 1}
                     onClick={() => moveDraftItem(index, 1)}
                   >
@@ -740,8 +764,8 @@ export function RoutinesPage(): React.JSX.Element {
                     variant="ghost"
                     iconOnly
                     className={item.content.board ? 'has-board' : undefined}
-                    aria-label={`Mural de ${item.content.title}`}
-                    title="Mural das próximas tarefas"
+                    aria-label={tr('taskBoard.muralDe', { title: item.content.title })}
+                    title={tr('routinesPage.muralDasProximasTarefas')}
                     onClick={() => setBoardItem(item)}
                     disabled={busy || item.status === 'ended'}
                   >
@@ -750,11 +774,11 @@ export function RoutinesPage(): React.JSX.Element {
                   <Button
                     type="button"
                     variant="ghost"
-                    aria-label={`Editar ${item.content.title}`}
+                    aria-label={tr('routinesPage.editar', { title: item.content.title })}
                     onClick={() => openItem(item)}
                     disabled={busy || item.status === 'ended'}
                   >
-                    <Edit3 size={14} /> Editar
+                    <Edit3 size={14} /> {tr('boardCard.editar')}
                   </Button>
                   {item.status === 'paused' ? (
                     <Button
@@ -763,7 +787,7 @@ export function RoutinesPage(): React.JSX.Element {
                       onClick={() => void setItemPause(item, false)}
                       disabled={busy}
                     >
-                      <Play size={14} /> Retomar
+                      <Play size={14} /> {tr('routinesPage.retomar')}
                     </Button>
                   ) : (
                     item.status !== 'ended' && (
@@ -773,7 +797,7 @@ export function RoutinesPage(): React.JSX.Element {
                         onClick={() => void setItemPause(item, true)}
                         disabled={busy}
                       >
-                        <Pause size={14} /> Pausar
+                        <Pause size={14} /> {tr('blocks.pausar')}
                       </Button>
                     )
                   )}
@@ -781,7 +805,7 @@ export function RoutinesPage(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     iconOnly
-                    aria-label={`Remover ${item.content.title}`}
+                    aria-label={tr('routinesPage.remover', { title: item.content.title })}
                     onClick={() => setPendingDeleteTask(item)}
                     disabled={busy}
                   >
@@ -794,21 +818,23 @@ export function RoutinesPage(): React.JSX.Element {
         )}
         <footer className="routine-page-footer">
           <Button type="button" variant="ghost" onClick={() => setView('routine')}>
-            Editar dados da rotina
+            {tr('routinesPage.editarDadosDaRotina')}
           </Button>
           <Button type="button" onClick={() => void finishItemSetup()} disabled={busy}>
             {routineTarget.setupPending
               ? draftItems.length === 0
-                ? 'Ativar rotina sem tarefas'
-                : 'Concluir e ativar rotina'
-              : 'Concluir'}
+                ? tr('routinesPage.ativarRotinaSemTarefas')
+                : tr('routinesPage.concluirEAtivarRotina')
+              : tr('ui.concluir')}
           </Button>
         </footer>
         {pendingDeleteTask && (
           <ConfirmationDialog
-            title="Remover tarefa da rotina?"
-            message={`“${pendingDeleteTask.content.title}” deixará de ser criada por esta rotina. As tarefas já criadas serão mantidas.`}
-            confirmLabel="Remover tarefa"
+            title={tr('routinesPage.removerTarefaDaRotina')}
+            message={tr('routinesPage.deixaraDeSerCriadaPor', {
+              title: pendingDeleteTask.content.title
+            })}
+            confirmLabel={tr('routinesPage.removerTarefa')}
             onCancel={() => setPendingDeleteTask(null)}
             onConfirm={() => {
               const task = pendingDeleteTask
@@ -849,14 +875,14 @@ export function RoutinesPage(): React.JSX.Element {
     <section className="page-section routine-page">
       <header className="page-heading routine-page-heading">
         <div>
-          <p className="eyebrow">ORGANIZAÇÃO</p>
-          <h1>Rotinas</h1>
+          <p className="eyebrow">{tr('routinesPage.organizacao2')}</p>
+          <h1>{tr('routinesPage.rotinas')}</h1>
           <p className="setting-description">
-            Agrupe tarefas automáticas e defina quando cada tarefa deve acontecer.
+            {tr('routinesPage.agrupeTarefasAutomaticasEDefina')}
           </p>
         </div>
         <Button onClick={openNewRoutine}>
-          <Plus size={16} /> Nova rotina
+          <Plus size={16} /> {tr('routinesPage.novaRotina')}
         </Button>
       </header>
       {error && (
@@ -869,8 +895,8 @@ export function RoutinesPage(): React.JSX.Element {
           <Search size={16} aria-hidden="true" />
           <Input
             type="search"
-            aria-label="Buscar rotinas e tarefas"
-            placeholder="Buscar rotina ou tarefa..."
+            aria-label={tr('routinesPage.buscarRotinasETarefas')}
+            placeholder={tr('routinesPage.buscarRotinaOuTarefa')}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
@@ -882,35 +908,35 @@ export function RoutinesPage(): React.JSX.Element {
           <div className="routine-filter-field">
             <span>Status</span>
             <SelectPicker
-              label="Filtrar rotinas por status"
+              label={tr('routinesPage.filtrarRotinasPorStatus')}
               value={statusFilter}
               onChange={(value) => {
                 setStatusFilter(value)
                 setSelectedRoutineIds([])
               }}
               options={[
-                { value: 'all', label: 'Todos' },
-                { value: 'pending', label: 'Configuração pendente' },
-                { value: 'active', label: 'Ativas' },
-                { value: 'waiting', label: 'Aguardando início' },
-                { value: 'paused', label: 'Pausadas' },
-                { value: 'ended', label: 'Encerradas' },
-                { value: 'failed', label: 'Com falha' }
+                { value: 'all', label: tr('routinesPage.todos') },
+                { value: 'pending', label: tr('routinesPage.configuracaoPendente') },
+                { value: 'active', label: tr('routinesPage.ativas') },
+                { value: 'waiting', label: tr('routinesPage.aguardandoInicio') },
+                { value: 'paused', label: tr('routinesPage.pausadas') },
+                { value: 'ended', label: tr('routinesPage.encerradas') },
+                { value: 'failed', label: tr('routinesPage.comFalha') }
               ]}
             />
           </div>
           <div className="routine-filter-field">
-            <span>Ordenar por</span>
+            <span>{tr('taskWorkspace.ordenarPor')}</span>
             <SelectPicker
-              label="Ordenar rotinas"
+              label={tr('routinesPage.ordenarRotinas')}
               value={sortBy}
               onChange={setSortBy}
               options={[
                 { value: 'name', label: 'Nome (A–Z)' },
                 { value: 'name-desc', label: 'Nome (Z–A)' },
-                { value: 'next', label: 'Próxima atividade' },
-                { value: 'starts-desc', label: 'Mais recentes' },
-                { value: 'tasks-desc', label: 'Mais tarefas' }
+                { value: 'next', label: tr('routinesPage.proximaAtividade') },
+                { value: 'starts-desc', label: tr('routinesPage.maisRecentes') },
+                { value: 'tasks-desc', label: tr('routinesPage.maisTarefas') }
               ]}
             />
           </div>
@@ -925,7 +951,7 @@ export function RoutinesPage(): React.JSX.Element {
                 setSelectedRoutineIds([])
               }}
             >
-              Limpar
+              {tr('ui.limpar')}
             </Button>
           )}
         </div>
@@ -933,13 +959,15 @@ export function RoutinesPage(): React.JSX.Element {
       {visibleRoutines.length > 0 && (
         <div className="routine-selection-toolbar">
           <Checkbox checked={allVisibleRoutinesSelected} onChange={toggleVisibleRoutineSelection}>
-            Selecionar todas as rotinas
+            {tr('routinesPage.selecionarTodasAsRotinas')}
           </Checkbox>
           {selectedRoutines.length > 0 && (
             <div className="routine-selection-actions">
               <span>
                 {selectedRoutines.length}{' '}
-                {selectedRoutines.length === 1 ? 'rotina selecionada' : 'rotinas selecionadas'}
+                {selectedRoutines.length === 1
+                  ? tr('routinesPage.rotinaSelecionada')
+                  : tr('routinesPage.rotinasSelecionadas')}
               </span>
               <Button
                 type="button"
@@ -947,7 +975,7 @@ export function RoutinesPage(): React.JSX.Element {
                 onClick={() => setPendingDeleteRoutines(selectedRoutines)}
                 disabled={busy}
               >
-                <Trash2 size={14} /> Excluir selecionadas
+                <Trash2 size={14} /> {tr('routinesPage.excluirSelecionadas')}
               </Button>
               <Button
                 type="button"
@@ -955,7 +983,7 @@ export function RoutinesPage(): React.JSX.Element {
                 onClick={() => setSelectedRoutineIds([])}
                 disabled={busy}
               >
-                Limpar seleção
+                {tr('routinesPage.limparSelecao')}
               </Button>
             </div>
           )}
@@ -966,12 +994,12 @@ export function RoutinesPage(): React.JSX.Element {
           <CalendarClock size={24} aria-hidden="true" />
           <p>
             {search.trim() || statusFilter !== 'all'
-              ? 'Nenhuma rotina corresponde aos filtros selecionados.'
-              : 'Crie uma rotina para começar a automatizar suas tarefas.'}
+              ? tr('routinesPage.nenhumaRotinaCorrespondeAosFiltros')
+              : tr('routinesPage.crieUmaRotinaParaComecar')}
           </p>
           {!search.trim() && statusFilter === 'all' ? (
             <Button variant="outline" onClick={openNewRoutine}>
-              <Plus size={15} /> Criar rotina
+              <Plus size={15} /> {tr('routinesPage.criarRotina')}
             </Button>
           ) : (
             <Button
@@ -982,7 +1010,7 @@ export function RoutinesPage(): React.JSX.Element {
                 setSortBy('name')
               }}
             >
-              Limpar filtros
+              {tr('taskFilters.limparFiltros')}
             </Button>
           )}
         </div>
@@ -1008,14 +1036,22 @@ export function RoutinesPage(): React.JSX.Element {
       {pendingDeleteRoutines && (
         <ConfirmationDialog
           title={
-            pendingDeleteRoutines.length === 1 ? 'Excluir rotina?' : 'Excluir rotinas selecionadas?'
+            pendingDeleteRoutines.length === 1
+              ? tr('routinesPage.excluirRotina')
+              : tr('routinesPage.excluirRotinasSelecionadas')
           }
           message={
             pendingDeleteRoutines.length === 1
-              ? `Excluir “${pendingDeleteRoutines[0].name}”? A rotina e seu histórico de execuções serão removidos, e ela deixará de criar tarefas. As tarefas já criadas serão mantidas. Esta ação não pode ser desfeita.`
-              : `Excluir ${pendingDeleteRoutines.length} rotinas selecionadas? Elas e seus históricos de execuções serão removidos e deixarão de criar tarefas. As tarefas já criadas serão mantidas. Esta ação não pode ser desfeita.`
+              ? tr('routinesPage.excluirARotinaESeu', { name: pendingDeleteRoutines[0].name })
+              : tr('routinesPage.excluirRotinasSelecionadasElasE', {
+                  count: pendingDeleteRoutines.length
+                })
           }
-          confirmLabel={pendingDeleteRoutines.length === 1 ? 'Excluir rotina' : 'Excluir rotinas'}
+          confirmLabel={
+            pendingDeleteRoutines.length === 1
+              ? tr('routinesPage.excluirRotina2')
+              : tr('routinesPage.excluirRotinas')
+          }
           onCancel={() => setPendingDeleteRoutines(null)}
           onConfirm={() => {
             const targets = pendingDeleteRoutines
@@ -1060,7 +1096,8 @@ function RoutineCard({
         <div className="routine-card-checkbox">
           <Checkbox checked={selected} onChange={onSelect}>
             <span className="sr-only">
-              {selected ? 'Desmarcar' : 'Selecionar'} rotina {routine.name}
+              {selected ? tr('routinesPage.desmarcar') : tr('routinesPage.selecionar')}{' '}
+              {tr('routinesPage.rotina', { name: routine.name })}
             </span>
           </Checkbox>
         </div>
@@ -1070,7 +1107,9 @@ function RoutineCard({
           </span>
           <h2>{routine.name}</h2>
           <span className={`routine-status routine-status-${routine.status}`}>
-            {routine.setupPending ? 'Configuração pendente' : routineStatusLabel(routine.status)}
+            {routine.setupPending
+              ? tr('routinesPage.configuracaoPendente')
+              : routineStatusLabel(routine.status)}
           </span>
         </div>
         {routine.description && <p className="routine-context">{routine.description}</p>}
@@ -1085,37 +1124,37 @@ function RoutineCard({
           >
             <WorkspaceIconGlyph icon={workspace.icon} size={13} />
             <span>
-              Workspace: <strong>{workspace.name}</strong>
+              Workspace: <strong>{displayName(workspace.name)}</strong>
             </span>
           </div>
         )}
         <div className="routine-validity">
           <CalendarClock size={14} />
-          <span>Vigência:</span>
+          <span>{tr('routinesPage.vigencia')}</span>
           <strong>
             {formatDateTime(routine.startsAt, humanDateOptions)}
             {routine.endsAt
-              ? ` — até ${formatDateTime(routine.endsAt, humanDateOptions)}`
-              : ' — sem término'}
+              ? tr('routinesPage.ate', { v: formatDateTime(routine.endsAt, humanDateOptions) })
+              : tr('routinesPage.semTermino')}
           </strong>
         </div>
         {nextActivity && (
           <div className="routine-next-activity">
             <Clock3 size={14} aria-hidden="true" />
-            <span>Próxima atividade:</span>
+            <span>{tr('routinesPage.proximaAtividade2')}</span>
             <strong>{nextActivity.title}</strong>
             <span className="routine-next-activity-time">{formatTimeUntil(nextActivity.at)}</span>
           </div>
         )}
         <div className="routine-actions">
           <Button type="button" variant="outline" onClick={onEdit} disabled={busy}>
-            Editar rotina
+            {tr('routinesPage.editarRotina')}
           </Button>
           <Button
             type="button"
             variant="ghost"
             iconOnly
-            aria-label={`Copiar rotina ${routine.name}`}
+            aria-label={tr('routinesPage.copiarRotina', { name: routine.name })}
             onClick={onCopy}
             disabled={busy}
           >
@@ -1126,7 +1165,7 @@ function RoutineCard({
               type="button"
               variant="ghost"
               iconOnly
-              aria-label={`Retomar rotina ${routine.name}`}
+              aria-label={tr('routinesPage.retomarRotina', { name: routine.name })}
               onClick={() => onPause(false)}
               disabled={busy}
             >
@@ -1138,7 +1177,7 @@ function RoutineCard({
                 type="button"
                 variant="ghost"
                 iconOnly
-                aria-label={`Pausar rotina ${routine.name}`}
+                aria-label={tr('routinesPage.pausarRotina', { name: routine.name })}
                 onClick={() => onPause(true)}
                 disabled={busy}
               >
@@ -1150,7 +1189,7 @@ function RoutineCard({
             type="button"
             variant="ghost"
             iconOnly
-            aria-label={`Excluir rotina ${routine.name}`}
+            aria-label={tr('routinesPage.excluirRotina3', { name: routine.name })}
             onClick={onDelete}
             disabled={busy}
           >
@@ -1164,23 +1203,27 @@ function RoutineCard({
             <div className="routine-summary-item" key={item.id}>
               <strong>{item.content.title}</strong>
               <span className="routine-summary-frequency">
-                <small>{item.frequency === 'once' ? 'Frequência' : 'Intervalo'}</small>
+                <small>
+                  {item.frequency === 'once'
+                    ? tr('routinesPage.frequencia')
+                    : tr('autoBackupSettings.intervalo')}
+                </small>
                 <span>{frequencyLabel(item)}</span>
               </span>
               <span className="routine-next-run">
                 <Clock3 size={12} />
                 <span className="routine-summary-detail">
-                  <small>Próxima ativação</small>
+                  <small>{tr('routinesPage.proximaAtivacao')}</small>
                   <span>
                     {routine.status === 'paused'
-                      ? 'Rotina pausada'
+                      ? tr('routinesPage.rotinaPausada')
                       : item.status === 'ended'
-                        ? 'Encerrado'
+                        ? tr('routinesPage.encerrado')
                         : item.status === 'paused'
-                          ? 'Pausada'
+                          ? tr('routinesPage.pausada')
                           : item.nextRunAt
                             ? formatDateTime(item.nextRunAt, humanDateOptions)
-                            : 'Calculando próximo horário'}
+                            : tr('routinesPage.calculandoProximoHorario')}
                   </span>
                 </span>
               </span>
@@ -1257,11 +1300,11 @@ function RoutineItemEditor({
   async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (!content.title.trim()) {
-      setError('Informe o título da tarefa.')
+      setError(tr('routinesPage.informeOTituloDaTarefa'))
       return
     }
     if (frequency === 'recurring' && unit === 'weekdays' && weekdays.length === 0) {
-      setError('Selecione ao menos um dia da semana.')
+      setError(tr('routinesPage.selecioneAoMenosUmDia'))
       return
     }
     setBusy(true)
@@ -1282,7 +1325,7 @@ function RoutineItemEditor({
         addedAt: item?.addedAt ?? now
       })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar a tarefa.')
+      setError(cause instanceof Error ? cause.message : tr('taskBlock.naoFoiPossivelSalvarA'))
     } finally {
       setBusy(false)
     }
@@ -1292,14 +1335,17 @@ function RoutineItemEditor({
     <section className="page-section routine-page routine-subpage routine-item-editor-page">
       <header className="routine-subpage-heading">
         <Button data-sound="back" variant="ghost" onClick={onClose}>
-          <ArrowLeft size={16} /> Voltar às tarefas
+          <ArrowLeft size={16} /> {tr('routinesPage.voltarAsTarefas')}
         </Button>
         <div className="routine-subpage-heading-copy">
-          <p className="eyebrow">TAREFA · CONTEÚDO E FREQUÊNCIA</p>
-          <h1>{item ? 'Editar tarefa da rotina' : 'Configurar nova tarefa'}</h1>
+          <p className="eyebrow">{tr('routinesPage.tarefaConteudoEFrequencia')}</p>
+          <h1>
+            {item
+              ? tr('routinesPage.editarTarefaDaRotina')
+              : tr('routinesPage.configurarNovaTarefa')}
+          </h1>
           <p className="setting-description">
-            Os horários relativos são calculados a partir do momento programado para esta
-            ocorrência.
+            {tr('routinesPage.osHorariosRelativosSaoCalculados')}
           </p>
         </div>
         <Button
@@ -1307,8 +1353,12 @@ function RoutineItemEditor({
           variant="ghost"
           iconOnly
           className={content.board ? 'routine-board-action has-board' : 'routine-board-action'}
-          aria-label={content.board ? 'Editar mural' : 'Montar mural'}
-          title="Mural das próximas tarefas"
+          aria-label={
+            content.board
+              ? tr('taskTemplatesDialog.editarMural')
+              : tr('taskTemplatesDialog.montarMural')
+          }
+          title={tr('routinesPage.muralDasProximasTarefas')}
           onClick={() => setBoardOpen(true)}
         >
           <Network size={17} />
@@ -1316,21 +1366,21 @@ function RoutineItemEditor({
       </header>
       <form className="routine-item-editor" onSubmit={(event) => void submit(event)}>
         <section className="routine-form-section">
-          <h2>Conteúdo da tarefa</h2>
+          <h2>{tr('routinesPage.conteudoDaTarefa')}</h2>
           <div className="form-field">
-            <span>Usar um modelo como ponto de partida</span>
+            <span>{tr('routinesPage.usarUmModeloComoPonto')}</span>
             <SelectPicker
-              label="Modelo para preencher a tarefa"
+              label={tr('routinesPage.modeloParaPreencherATarefa')}
               value={templateId}
               onChange={useTemplate}
               options={[
-                { value: '', label: 'Criar do zero' },
+                { value: '', label: tr('routinesPage.criarDoZero') },
                 ...templates.map((template) => ({ value: template.id, label: template.name }))
               ]}
             />
           </div>
           <label className="form-field">
-            <span>Título</span>
+            <span>{tr('taskDetailsDialog.titulo')}</span>
             <Input
               required
               maxLength={MAX_TASK_TITLE_LENGTH}
@@ -1339,7 +1389,7 @@ function RoutineItemEditor({
             />
           </label>
           <div className="form-field">
-            <span>Descrição</span>
+            <span>{tr('boardCard.descricao')}</span>
             <MarkdownDescription
               value={content.description}
               onChange={(description) => updateContent({ description })}
@@ -1347,9 +1397,9 @@ function RoutineItemEditor({
           </div>
           <div className="routine-item-content-grid">
             <div className="form-field">
-              <span>Prioridade</span>
+              <span>{tr('taskDetailsDialog.prioridade')}</span>
               <SelectPicker
-                label="Prioridade"
+                label={tr('taskDetailsDialog.prioridade')}
                 value={content.priority ?? ''}
                 options={priorityOptions}
                 onChange={(value) =>
@@ -1358,7 +1408,7 @@ function RoutineItemEditor({
               />
             </div>
             <label className="form-field">
-              <span>Estimativa</span>
+              <span>{tr('taskDetailsDialog.estimativa')}</span>
               <Input
                 placeholder="Ex.: 1h 20m"
                 value={estimate}
@@ -1378,21 +1428,21 @@ function RoutineItemEditor({
         <section className="routine-form-section">
           <div className="routine-editor-section-heading">
             <div>
-              <h2>Subtarefas</h2>
-              <p>As subtarefas começam incompletas quando a tarefa é gerada.</p>
+              <h2>{tr('kanbanBoard.subtarefas')}</h2>
+              <p>{tr('routinesPage.asSubtarefasComecamIncompletasQuando')}</p>
             </div>
             <Button
               type="button"
               variant="outline"
               onClick={() => updateContent({ subtasks: [...content.subtasks, { title: '' }] })}
             >
-              <Plus size={14} /> Adicionar subtarefa
+              <Plus size={14} /> {tr('routinesPage.adicionarSubtarefa')}
             </Button>
           </div>
           {content.subtasks.map((subtask, index) => (
             <div className="routine-subtask-row" key={index}>
               <Input
-                aria-label={`Título da subtarefa ${index + 1}`}
+                aria-label={tr('taskTemplatesDialog.tituloDaSubtarefa', { v: index + 1 })}
                 value={subtask.title}
                 onChange={(event) =>
                   updateContent({
@@ -1401,13 +1451,13 @@ function RoutineItemEditor({
                     )
                   })
                 }
-                placeholder="Título da subtarefa"
+                placeholder={tr('routinesPage.tituloDaSubtarefa')}
               />
               <Button
                 type="button"
                 variant="ghost"
                 iconOnly
-                aria-label={`Remover subtarefa ${index + 1}`}
+                aria-label={tr('taskTemplatesDialog.removerSubtarefa', { v: index + 1 })}
                 onClick={() =>
                   updateContent({
                     subtasks: content.subtasks.filter((_, entryIndex) => entryIndex !== index)
@@ -1422,8 +1472,8 @@ function RoutineItemEditor({
         <section className="routine-form-section routine-frequency-section">
           <div className="routine-section-heading">
             <div>
-              <h2>Frequência da tarefa</h2>
-              <p>Defina quando esta tarefa será criada automaticamente.</p>
+              <h2>{tr('routinesPage.frequenciaDaTarefa')}</h2>
+              <p>{tr('routinesPage.definaQuandoEstaTarefaSera')}</p>
             </div>
           </div>
           <div className="routine-frequency-panel">
@@ -1433,34 +1483,34 @@ function RoutineItemEditor({
               }`}
             >
               <div className="form-field">
-                <span>Repetição</span>
+                <span>{tr('routinesPage.repeticao')}</span>
                 <SelectPicker
-                  label="Repetição da tarefa"
+                  label={tr('routinesPage.repeticaoDaTarefa')}
                   value={frequency}
                   onChange={(value) => setFrequency(value as RoutineItem['frequency'])}
                   options={[
-                    { value: 'once', label: 'Uma vez' },
-                    { value: 'recurring', label: 'Recorrente' }
+                    { value: 'once', label: tr('routinesPage.umaVez') },
+                    { value: 'recurring', label: tr('routinesPage.recorrente') }
                   ]}
                 />
               </div>
               {frequency === 'recurring' && unit !== 'weekdays' && (
                 <label className="form-field">
-                  <span>A cada</span>
+                  <span>{tr('routinesPage.aCada2')}</span>
                   <NumberInput
                     value={interval}
                     min={1}
                     max={10000}
-                    label="Intervalo"
+                    label={tr('autoBackupSettings.intervalo')}
                     onChange={setInterval}
                   />
                 </label>
               )}
               {frequency === 'recurring' && (
                 <div className="form-field">
-                  <span>Unidade</span>
+                  <span>{tr('routinesPage.unidade')}</span>
                   <SelectPicker
-                    label="Unidade da frequência"
+                    label={tr('routinesPage.unidadeDaFrequencia')}
                     value={unit}
                     onChange={(value) => setUnit(value as RoutineFrequencyUnit)}
                     options={unitOptions}
@@ -1471,10 +1521,10 @@ function RoutineItemEditor({
             {frequency === 'recurring' && (unit === 'days' || unit === 'weekdays') && (
               <div className="routine-frequency-time">
                 <label className="form-field">
-                  <span>Horário exato da ocorrência</span>
+                  <span>{tr('routinesPage.horarioExatoDaOcorrencia')}</span>
                   <TimePicker
                     value={dailyTime}
-                    label="Horário exato da ocorrência"
+                    label={tr('routinesPage.horarioExatoDaOcorrencia')}
                     onChange={setDailyTime}
                   />
                 </label>
@@ -1482,8 +1532,8 @@ function RoutineItemEditor({
             )}
             {frequency === 'recurring' && unit === 'weekdays' && (
               <fieldset className="routine-weekday-picker">
-                <legend>Dias da semana</legend>
-                <p>Selecione um ou mais dias em que esta tarefa deve ser criada.</p>
+                <legend>{tr('routinesPage.diasDaSemana')}</legend>
+                <p>{tr('routinesPage.selecioneUmOuMaisDias')}</p>
                 <div>
                   {weekDays.map((day) => (
                     <Checkbox
@@ -1501,12 +1551,34 @@ function RoutineItemEditor({
               <Clock3 size={14} aria-hidden="true" />
               <span>
                 {frequency === 'once'
-                  ? 'Esta tarefa será criada uma única vez.'
+                  ? tr('routinesPage.estaTarefaSeraCriadaUma')
                   : unit === 'weekdays'
-                    ? `Será criada ${weekdays.length > 0 ? `nos dias selecionados, às ${dailyTime}` : 'quando os dias forem selecionados'}.`
+                    ? tr('routinesPage.seraCriada', {
+                        v:
+                          weekdays.length > 0
+                            ? tr('routinesPage.nosDiasSelecionadosAs', { dailyTime })
+                            : tr('routinesPage.quandoOsDiasForemSelecionados')
+                      })
                     : unit === 'days'
-                      ? `Será criada a cada ${interval} ${interval === 1 ? 'dia' : 'dias'}, às ${dailyTime}.`
-                      : `Será criada a cada ${interval} ${unit === 'hours' ? (interval === 1 ? 'hora' : 'horas') : interval === 1 ? 'minuto' : 'minutos'}.`}
+                      ? tr('routinesPage.seraCriadaACadaAs', {
+                          interval,
+                          v:
+                            interval === 1
+                              ? tr('taskTemplatesDialog.dia')
+                              : tr('taskTemplatesDialog.dias'),
+                          dailyTime
+                        })
+                      : tr('routinesPage.seraCriadaACada', {
+                          interval,
+                          v:
+                            unit === 'hours'
+                              ? interval === 1
+                                ? tr('ui.hora3')
+                                : tr('taskReminderSettings.horas')
+                              : interval === 1
+                                ? tr('taskReminderSettings.minuto')
+                                : tr('ui.minutos')
+                        })}
               </span>
             </div>
           </div>
@@ -1514,8 +1586,8 @@ function RoutineItemEditor({
         <section className="routine-form-section routine-dates-section">
           <div className="routine-section-heading">
             <div>
-              <h2>Datas da tarefa</h2>
-              <p>Opcional. Se a tarefa veio de um modelo, estes valores podem ser ajustados.</p>
+              <h2>{tr('routinesPage.datasDaTarefa')}</h2>
+              <p>{tr('routinesPage.opcionalSeATarefaVeio')}</p>
             </div>
           </div>
           <TemplateDateFields
@@ -1545,14 +1617,14 @@ function RoutineItemEditor({
               ? COMMON_TEXT.saving
               : item
                 ? COMMON_TEXT.saveChanges
-                : 'Adicionar tarefa à rotina'}
+                : tr('routinesPage.adicionarTarefaARotina')}
           </Button>
         </footer>
       </form>
       {boardOpen && (
         <TaskBoard
           draft={{
-            title: content.title || 'Nova tarefa',
+            title: content.title || tr('routinesPage.novaTarefa'),
             content: content.board ?? null,
             onChange: (board) => setContent((current) => withBoard(current, board))
           }}
@@ -1611,54 +1683,56 @@ function RoutineDetailsForm({
       <section className="routine-form-section">
         <div className="routine-section-heading">
           <div>
-            <h2>Identificação</h2>
-            <p>Dê um nome claro e reconhecível para esta rotina.</p>
+            <h2>{tr('routinesPage.identificacao')}</h2>
+            <p>{tr('routinesPage.deUmNomeClaroE')}</p>
           </div>
         </div>
         <div className="routine-identification-grid">
           <div className="routine-identification-main">
             <label className="form-field">
-              <span>Nome da rotina</span>
+              <span>{tr('routinesPage.nomeDaRotina')}</span>
               <Input
                 required
                 maxLength={MAX_ROUTINE_NAME_LENGTH}
                 value={routineName}
                 onChange={(event) => setRoutineName(event.target.value)}
-                placeholder="Ex.: Reuniões"
+                placeholder={tr('routinesPage.exReunioes')}
               />
             </label>
             <label className="form-field">
               <span>
-                Descrição ou contexto <small>(opcional)</small>
+                {tr('routinesPage.descricaoOuContexto')}{' '}
+                <small>{tr('workspaceDialog.opcional')}</small>
               </span>
               <Textarea
                 rows={4}
                 maxLength={MAX_ROUTINE_DESCRIPTION_LENGTH}
                 value={routineDescription}
                 onChange={(event) => setRoutineDescription(event.target.value)}
-                placeholder="Explique o objetivo deste grupo de tarefas."
+                placeholder={tr('routinesPage.expliqueOObjetivoDesteGrupo')}
               />
             </label>
             <div className="form-field">
               <span>
-                Workspace das tarefas <small>(obrigatório)</small>
+                {tr('routinesPage.workspaceDasTarefas')}{' '}
+                <small>{tr('routinesPage.obrigatorio')}</small>
               </span>
               <SelectPicker
-                label="Workspace das tarefas"
+                label={tr('routinesPage.workspaceDasTarefas')}
                 value={routineWorkspaceId}
                 options={workspaces.map((workspace) => ({
                   value: workspace.id,
-                  label: workspace.name
+                  label: displayName(workspace.name)
                 }))}
                 onChange={setRoutineWorkspaceId}
               />
               <small className="routine-workspace-hint">
-                As tarefas criadas por esta rotina serão adicionadas a este workspace.
+                {tr('routinesPage.asTarefasCriadasPorEsta')}
               </small>
             </div>
           </div>
           <IconPicker
-            label="Ícone da rotina"
+            label={tr('routinesPage.iconeDaRotina')}
             value={routineIcon}
             options={routineIconOptions}
             onChange={setRoutineIcon}
@@ -1666,25 +1740,27 @@ function RoutineDetailsForm({
         </div>
       </section>
       <section className="routine-form-section">
-        <h2>Vigência</h2>
-        <p>Escolha quando a rotina começa e, se necessário, quando termina.</p>
+        <h2>{tr('routinesPage.vigencia2')}</h2>
+        <p>{tr('routinesPage.escolhaQuandoARotinaComeca')}</p>
         <div className="routine-date-grid">
           <div className="form-field">
             <span>
-              Data e hora de início <small>(obrigatório)</small>
+              {tr('taskDetailsDialog.dataEHoraDeInicio')}{' '}
+              <small>{tr('routinesPage.obrigatorio')}</small>
             </span>
             <DateTimePicker
-              label="Data e hora de início da rotina"
+              label={tr('routinesPage.dataEHoraDeInicio')}
               value={startsAt}
               onChange={setStartsAt}
             />
           </div>
           <div className="form-field">
             <span>
-              Data e hora de término <small>(opcional)</small>
+              {tr('routinesPage.dataEHoraDeTermino')}{' '}
+              <small>{tr('workspaceDialog.opcional')}</small>
             </span>
             <DateTimePicker
-              label="Data e hora de término da rotina"
+              label={tr('routinesPage.dataEHoraDeTermino2')}
               value={endsAt}
               onChange={setEndsAt}
             />
@@ -1693,11 +1769,11 @@ function RoutineDetailsForm({
       </section>
       {!routineTarget && (
         <section className="routine-form-section routine-first-run-section">
-          <h2>Primeira execução</h2>
+          <h2>{tr('routinesPage.primeiraExecucao')}</h2>
           <Checkbox checked={runImmediately} onChange={setRunImmediately}>
-            Criar as tarefas quando a rotina iniciar
+            {tr('routinesPage.criarAsTarefasQuandoA')}
           </Checkbox>
-          <p>Se desativada, cada tarefa será criada no próximo horário programado.</p>
+          <p>{tr('routinesPage.seDesativadaCadaTarefaSera')}</p>
         </section>
       )}
       {error && (
@@ -1710,7 +1786,7 @@ function RoutineDetailsForm({
           {COMMON_TEXT.cancel}
         </Button>
         <Button type="submit" disabled={busy}>
-          {busy ? COMMON_TEXT.saving : 'Continuar para configurar tarefas'}
+          {busy ? COMMON_TEXT.saving : tr('routinesPage.continuarParaConfigurarTarefas')}
         </Button>
       </footer>
     </form>

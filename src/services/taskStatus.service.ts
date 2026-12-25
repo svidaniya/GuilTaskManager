@@ -6,6 +6,7 @@ import type { TaskStatusData } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { MAX_TASK_STATUSES, MIN_TASK_STATUSES } from '../shared/config'
 import { conflict, rule, uniqueName } from './rules'
+import { tr } from '../shared/i18n'
 
 const roles = ['isInitial', 'isCompleted', 'isCancelled'] as const
 export function findAll(filters: Parameters<typeof model.findAll>[0] = {}): Promise<TaskStatus[]> {
@@ -17,12 +18,11 @@ export async function findById(id: string): Promise<TaskStatus> {
 async function prepare(data: TaskStatusData, previous?: TaskStatus): Promise<void> {
   const all = await model.findAll()
   uniqueName(all, data.name, previous?.name)
-  rule(roles.filter((role) => data[role]).length <= 1, 'Um status só pode ter uma função especial.')
+  rule(roles.filter((role) => data[role]).length <= 1, tr('taskStatusService.umStatusSoPodeTer'))
   if (!previous && MAX_TASK_STATUSES > 0 && all.length >= MAX_TASK_STATUSES)
-    conflict('Limite de status atingido.')
+    conflict(tr('taskStatusService.limiteDeStatusAtingido'))
   for (const role of roles) {
-    if (previous?.[role] && !data[role])
-      conflict('Defina outro status para essa função antes de removê-la.')
+    if (previous?.[role] && !data[role]) conflict(tr('taskStatusService.definaOutroStatusParaEssa'))
     if (data[role]) {
       const except = previous?.name ?? data.name
       await model.clearRole(role, except)
@@ -64,13 +64,12 @@ export function update(id: string, data: Partial<TaskStatusData>): Promise<TaskS
 export function remove(id: string, replacement?: string): Promise<TaskStatus> {
   return atomic(async () => {
     const current = await findById(id)
-    if (roles.some((role) => current[role]))
-      conflict('Não é possível excluir um status com função especial.')
+    if (roles.some((role) => current[role])) conflict(tr('taskStatusService.naoEPossivelExcluirUm'))
     if ((await model.findAll()).length <= MIN_TASK_STATUSES)
-      conflict('Número mínimo de status atingido.')
+      conflict(tr('taskStatusService.numeroMinimoDeStatusAtingido'))
     if ((await tasks.findAll({ statusName: id })).length) {
       if (!replacement || replacement === id)
-        conflict('Informe outro status para receber as tarefas.')
+        conflict(tr('taskStatusService.informeOutroStatusParaReceber'))
       const next = await findById(replacement)
       await tasks.replaceStatus(id, next.name, next.isCompleted)
     }

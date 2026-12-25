@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { dirname, isAbsolute, join } from 'node:path'
 import { homedir } from 'node:os'
+import { tr } from '../shared/i18n'
 
 export const API_HOST = '127.0.0.1'
 export const API_CONNECT_SOURCE = `http://${API_HOST}:*`
@@ -35,9 +36,9 @@ export function readApiConfig({
   const portText = process.env.GUIL_API_PORT ?? '0'
   const port = Number(portText)
   if (!/^\d+$/.test(portText) || !Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error('GUIL_API_PORT deve ser um inteiro entre 0 e 65535.')
+    throw new Error(tr('api.guilApiPortDeveSer'))
   }
-  if (isPackaged && !userDataPath) throw new Error('Diretório de dados do aplicativo ausente.')
+  if (isPackaged && !userDataPath) throw new Error(tr('api.diretorioDeDadosDoAplicativo'))
   const dataDirectory = userDataPath ?? cliUserDataPath()
   const databasePath = join(dataDirectory, 'api', 'guil.sqlite')
   const schemaRoot = isPackaged ? join(dirname(appPath), 'prisma') : join(appPath, 'src', 'prisma')
@@ -84,10 +85,10 @@ function readAppVersion(appPath: string): string {
       version?: unknown
     }
   } catch {
-    throw new Error('Não foi possível ler a versão do aplicativo em package.json.')
+    throw new Error(tr('api.naoFoiPossivelLerA'))
   }
   if (typeof manifest.version !== 'string' || !manifest.version.trim())
-    throw new Error('A versão do aplicativo está ausente em package.json.')
+    throw new Error(tr('api.aVersaoDoAplicativoEsta'))
   return manifest.version
 }
 
@@ -95,7 +96,7 @@ function readAppVersion(appPath: string): string {
 function cliUserDataPath(): string {
   const override = process.env.GUIL_API_USER_DATA_PATH
   if (override) {
-    if (!isAbsolute(override)) throw new Error('GUIL_API_USER_DATA_PATH deve ser absoluto.')
+    if (!isAbsolute(override)) throw new Error(tr('api.guilApiUserDataPath'))
     return override
   }
   const appDataPath =
@@ -104,7 +105,7 @@ function cliUserDataPath(): string {
       : process.platform === 'darwin'
         ? join(homedir(), 'Library', 'Application Support')
         : process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  if (!appDataPath) throw new Error('Não foi possível localizar o diretório de dados do usuário.')
+  if (!appDataPath) throw new Error(tr('api.naoFoiPossivelLocalizarO'))
   return join(appDataPath, 'guil')
 }
 
@@ -113,7 +114,7 @@ export function profileRegistryPath(config: ApiConfig): string {
 }
 export function profileDatabasePath(config: ApiConfig, id: string): string {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
-    throw new Error('Perfil inválido.')
+    throw new Error(tr('api.perfilInvalido'))
   return join(config.userDataPath, 'api', 'profiles', `${id}.sqlite`)
 }
 /**
@@ -139,6 +140,6 @@ export function defaultBackupDirectory(config: ApiConfig): string {
 
 export function syncTokenPath(config: ApiConfig, id: string): string {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
-    throw new Error('Perfil inválido.')
+    throw new Error(tr('api.perfilInvalido'))
   return join(config.userDataPath, 'api', 'profiles', `${id}.sync-token`)
 }

@@ -17,11 +17,12 @@ import {
   type WorkspaceSelection,
   type WorkspaceSummary
 } from '../shared/workspace'
+import { tr } from '../shared/i18n'
 
 function normalizeIcon(icon: unknown): WorkspaceIcon {
   rule(
     typeof icon === 'string' && workspaceIcons.includes(icon as WorkspaceIcon),
-    'Selecione um ícone válido.'
+    tr('workspaceService.selecioneUmIconeValido')
   )
   return icon as WorkspaceIcon
 }
@@ -31,16 +32,16 @@ function normalizeInput(
   current?: model.Workspace
 ): { name: string; icon: WorkspaceIcon; description: string } {
   const name = (data.name ?? current?.name ?? '').trim()
-  rule(name.length > 0, 'Informe um título para o workspace.')
+  rule(name.length > 0, tr('workspaceDialog.informeUmTituloParaO'))
   rule(
     name.length <= MAX_WORKSPACE_NAME_LENGTH,
-    `O título deve ter no máximo ${MAX_WORKSPACE_NAME_LENGTH} caracteres.`
+    tr('workspaceService.oTituloDeveTerNo', { MAX_WORKSPACE_NAME_LENGTH })
   )
   const icon = normalizeIcon(data.icon ?? current?.icon)
   const description = (data.description ?? current?.description ?? '').trim()
   rule(
     description.length <= MAX_WORKSPACE_DESCRIPTION_LENGTH,
-    `A descrição deve ter no máximo ${MAX_WORKSPACE_DESCRIPTION_LENGTH} caracteres.`
+    tr('workspaceService.aDescricaoDeveTerNo', { MAX_WORKSPACE_DESCRIPTION_LENGTH })
   )
   return { name, icon, description }
 }
@@ -91,23 +92,27 @@ export async function findAll(): Promise<WorkspaceList> {
   }
 }
 
-function assertCustom(workspace: model.Workspace, action: 'editado' | 'excluído'): void {
+function assertCustom(workspace: model.Workspace, action: 'edit' | 'delete'): void {
   if (workspace.isDefault || workspace.id === GENERAL_WORKSPACE_ID)
-    conflict(`O workspace Geral é padrão do GuiL e não pode ser ${action}.`)
+    conflict(
+      tr('workspaceService.oWorkspaceGeralEPadrao', {
+        action: action === 'edit' ? tr('defaults.editedAction') : tr('workspaceService.excluido')
+      })
+    )
 }
 
-async function assertUnused(
-  workspace: model.Workspace,
-  action: 'editado' | 'excluído'
-): Promise<void> {
+async function assertUnused(workspace: model.Workspace, action: 'edit' | 'delete'): Promise<void> {
   const routineCount = await model.countRoutines(workspace.id)
   if (routineCount > 0)
     conflict(
-      `Este workspace está em uso por ${
-        routineCount === 1 ? 'uma rotina' : `${routineCount} rotinas`
-      }. Troque o workspace ${routineCount === 1 ? 'da rotina' : 'das rotinas'} antes de ${
-        action === 'editado' ? 'editá-lo' : 'excluí-lo'
-      }.`
+      tr('workspaceService.esteWorkspaceEstaEmUso', {
+        v:
+          routineCount === 1
+            ? tr('workspaceDialog.umaRotina')
+            : tr('workspaceDialog.rotinas', { routineCount }),
+        v2: routineCount === 1 ? tr('workspaceDialog.daRotina') : tr('workspaceDialog.dasRotinas'),
+        v3: action === 'edit' ? tr('workspaceService.editaLo') : tr('workspaceService.excluiLo')
+      })
     )
 }
 
@@ -123,8 +128,8 @@ export function create(data: WorkspaceInput): Promise<WorkspaceSummary> {
 export function update(id: string, data: Partial<WorkspaceInput>): Promise<WorkspaceSummary> {
   return atomic(async () => {
     const current = requireRecord(await model.findById(id))
-    assertCustom(current, 'editado')
-    await assertUnused(current, 'editado')
+    assertCustom(current, 'edit')
+    await assertUnused(current, 'edit')
     const input = normalizeInput(data, current)
     uniqueName(await model.findAll(), input.name, current.name)
     const workspace = await model.update(id, input)
@@ -135,8 +140,8 @@ export function update(id: string, data: Partial<WorkspaceInput>): Promise<Works
 export function remove(id: string): Promise<WorkspaceDeleteResult> {
   return atomic(async () => {
     const current = requireRecord(await model.findById(id))
-    assertCustom(current, 'excluído')
-    await assertUnused(current, 'excluído')
+    assertCustom(current, 'delete')
+    await assertUnused(current, 'delete')
     const deletedTaskCount = await model.countTasks(id)
     await model.remove(id)
     if ((await storedActiveId()) === id) await writeActiveId(defaultWorkspaceId())

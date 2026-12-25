@@ -1,9 +1,10 @@
 import type { Request } from 'express'
 import { ApiError } from '../shared/apiError'
 import { GENERAL_WORKSPACE_ID } from '../shared/workspace'
+import { tr } from '../shared/i18n'
 
 type Parser = (value: unknown) => unknown
-export function invalid(message = 'Entrada inválida.'): never {
+export function invalid(message = tr('validation.entradaInvalida')): never {
   throw new ApiError(400, 'VALIDATION_ERROR', message)
 }
 export function body<T>(
@@ -11,11 +12,13 @@ export function body<T>(
   fields: Record<string, Parser>,
   required: string[] = []
 ): T {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('Envie um objeto JSON.')
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    invalid(tr('validation.envieUmObjetoJson'))
   const input = value as Record<string, unknown>
   for (const key of Object.keys(input))
-    if (!Object.hasOwn(fields, key)) invalid(`Campo não permitido: ${key}.`)
-  for (const key of required) if (!Object.hasOwn(input, key)) invalid(`Campo obrigatório: ${key}.`)
+    if (!Object.hasOwn(fields, key)) invalid(tr('validation.campoNaoPermitido', { key }))
+  for (const key of required)
+    if (!Object.hasOwn(input, key)) invalid(tr('validation.campoObrigatorio', { key }))
   return Object.fromEntries(
     Object.entries(input).map(([key, item]) => [key, fields[key](item)])
   ) as T
@@ -23,13 +26,13 @@ export function body<T>(
 export function text(max: number, allowEmpty = false): (value: unknown) => string {
   return (value) => {
     if (typeof value !== 'string' || value.length > max || (!allowEmpty && !value.trim()))
-      invalid('Texto inválido ou fora do limite permitido.')
+      invalid(tr('validation.textoInvalidoOuForaDo'))
     return allowEmpty ? value : value.trim()
   }
 }
 export function uuid(value: unknown): string {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))
-    invalid('Identificador inválido.')
+    invalid(tr('validation.identificadorInvalido'))
   return value
 }
 export function workspaceId(value: unknown): string {
@@ -39,12 +42,12 @@ export function workspaceId(value: unknown): string {
 export function integer(min = 0, max = 2147483647): (value: unknown) => number {
   return (value) => {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max)
-      invalid('Número inteiro fora do intervalo permitido.')
+      invalid(tr('validation.numeroInteiroForaDoIntervalo'))
     return value
   }
 }
 export function boolean(value: unknown): boolean {
-  if (typeof value !== 'boolean') invalid('Informe um booleano.')
+  if (typeof value !== 'boolean') invalid(tr('validation.informeUmBooleano'))
   return value
 }
 export function date(value: unknown): Date {
@@ -55,10 +58,10 @@ export function date(value: unknown): Date {
     ) ||
     !Number.isFinite(Date.parse(value))
   )
-    invalid('Informe uma data ISO válida com fuso horário.')
+    invalid(tr('validation.informeUmaDataIsoValida'))
   const day = new Date(`${value.slice(0, 10)}T00:00:00Z`)
   if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== value.slice(0, 10))
-    invalid('Data do calendário inválida.')
+    invalid(tr('validation.dataDoCalendarioInvalida'))
   return new Date(value)
 }
 
@@ -67,18 +70,19 @@ export function nullable<T>(parser: (value: unknown) => T): (value: unknown) => 
 }
 export function choice<T extends string>(values: readonly T[]): (value: unknown) => T {
   return (value) => {
-    if (typeof value !== 'string' || !values.includes(value as T)) invalid('Opção inválida.')
+    if (typeof value !== 'string' || !values.includes(value as T))
+      invalid(tr('validation.opcaoInvalida'))
     return value as T
   }
 }
 export function color(value: unknown): string {
   if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value))
-    invalid('Informe uma cor hexadecimal.')
+    invalid(tr('validation.informeUmaCorHexadecimal'))
   return value.toLowerCase()
 }
 export function json(value: unknown): import('../shared/api').JsonValue {
   // express.json has already parsed JSON; null, arrays and scalar settings are valid.
-  if (value === undefined) invalid('Valor JSON obrigatório.')
+  if (value === undefined) invalid(tr('validation.valorJsonObrigatorio'))
   return value as import('../shared/api').JsonValue
 }
 export function param(request: Request, name = 'id', parser: Parser = uuid): string {

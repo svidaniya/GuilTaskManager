@@ -1,5 +1,6 @@
 import type { TaskStatusDefinition } from './task'
 import type { TaskReminderOption, TaskReminderPreferences } from './preferences'
+import { tr } from './i18n'
 
 export interface ReminderTask {
   id: string
@@ -25,10 +26,13 @@ function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
   const parts: string[] = []
-  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hora' : 'horas'}`)
+  if (hours > 0)
+    parts.push(`${hours} ${hours === 1 ? tr('ui.hora3') : tr('taskReminderSettings.horas')}`)
   if (remainingMinutes > 0)
-    parts.push(`${remainingMinutes} ${remainingMinutes === 1 ? 'minuto' : 'minutos'}`)
-  return parts.join(' e ')
+    parts.push(
+      `${remainingMinutes} ${remainingMinutes === 1 ? tr('taskReminderSettings.minuto') : tr('ui.minutos')}`
+    )
+  return parts.join(` ${tr('common.and')} `)
 }
 
 function flattenTasks(tasks: readonly ReminderTask[]): ReminderTask[] {
@@ -71,11 +75,11 @@ export function getDueTaskReminders(
         const title =
           schedule.kind === 'start'
             ? minutes === 0
-              ? 'Atividade marcada para começar agora'
-              : `Início da atividade em ${formatDuration(minutes)}`
+              ? tr('taskReminders.atividadeMarcadaParaComecarAgora')
+              : tr('taskReminders.inicioDaAtividadeEm', { v: formatDuration(minutes) })
             : minutes === 0
-              ? 'Prazo da atividade atingido'
-              : `Prazo da atividade vence em ${formatDuration(minutes)}`
+              ? tr('taskReminders.prazoDaAtividadeAtingido')
+              : tr('taskReminders.prazoDaAtividadeVenceEm', { v: formatDuration(minutes) })
         reminders.push({
           taskId: task.id,
           workspaceId: task.workspaceId,

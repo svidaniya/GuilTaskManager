@@ -4,6 +4,7 @@ import { CirclePlus, Trash2 } from 'lucide-react'
 import type { Tag, TagInput } from '../../../../shared/task'
 import { Button, ColorPicker, ContentSection, Input } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { tr } from '../../../../shared/i18n'
 
 export function TagSettings(): React.JSX.Element {
   const [tags, setTags] = useState<Tag[]>([])
@@ -15,14 +16,16 @@ export function TagSettings(): React.JSX.Element {
     apiData.tags
       .list()
       .then(setTags)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar tags.'))
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : tr('tagSettings.falhaAoCarregarTags'))
+      )
   }, [])
   async function save(input: TagInput, id?: string): Promise<void> {
     try {
       setTags(await apiData.tags.save(input, id))
       setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível salvar a tag.')
+      setError(e instanceof Error ? e.message : tr('tagSettings.naoFoiPossivelSalvarA'))
     }
   }
   async function remove(tag: Tag): Promise<void> {
@@ -30,17 +33,22 @@ export function TagSettings(): React.JSX.Element {
       setTags(await apiData.tags.delete(tag.id))
       setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível excluir a tag.')
+      setError(e instanceof Error ? e.message : tr('tagSettings.naoFoiPossivelExcluirA'))
     }
   }
   return (
     <>
-      <ContentSection title="Tags" className="settings-content-section status-settings tag-settings">
-        <p className="setting-description">Crie tags reutilizáveis para organizar as tarefas.</p>
+      <ContentSection
+        title="Tags"
+        className="settings-content-section status-settings tag-settings"
+      >
+        <p className="setting-description">
+          {tr('tagSettings.crieTagsReutilizaveisParaOrganizar')}
+        </p>
         {tags.map((tag) => (
           <div className="status-setting-row" key={tag.id}>
             <Input
-              aria-label={`Nome da tag ${tag.name}`}
+              aria-label={tr('tagSettings.nomeDaTag', { name: tag.name })}
               maxLength={40}
               defaultValue={tag.name}
               onBlur={(e) => {
@@ -49,7 +57,7 @@ export function TagSettings(): React.JSX.Element {
               }}
             />
             <ColorPicker
-              label={`Cor da tag ${tag.name}`}
+              label={tr('tagSettings.corDaTag', { name: tag.name })}
               value={tag.color}
               onChange={(color) => void save({ name: tag.name, color }, tag.id)}
             />
@@ -58,8 +66,8 @@ export function TagSettings(): React.JSX.Element {
               className="settings-icon-button"
               type="button"
               iconOnly
-              aria-label={`Excluir tag ${tag.name}`}
-              title="Excluir tag"
+              aria-label={tr('tagSettings.excluirTag', { name: tag.name })}
+              title={tr('tagSettings.excluirTag2')}
               onClick={() => setPendingDelete(tag)}
             >
               <Trash2 size={14} />
@@ -74,16 +82,16 @@ export function TagSettings(): React.JSX.Element {
           }}
         >
           <Input
-            aria-label="Nome da nova tag"
-            placeholder="Nova tag"
+            aria-label={tr('tagSettings.nomeDaNovaTag')}
+            placeholder={tr('tagSettings.novaTag')}
             maxLength={40}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
-          <ColorPicker label="Cor da nova tag" value={color} onChange={setColor} />
+          <ColorPicker label={tr('tagSettings.corDaNovaTag')} value={color} onChange={setColor} />
           <Button variant="primary" className="settings-add-button" type="submit">
-            <CirclePlus size={14} /> Adicionar
+            <CirclePlus size={14} /> {tr('statusSettings.adicionar')}
           </Button>
         </form>
         {error && (
@@ -94,9 +102,9 @@ export function TagSettings(): React.JSX.Element {
       </ContentSection>
       {pendingDelete && (
         <ConfirmationDialog
-          title="Excluir tag?"
-          message={`Excluir a tag “${pendingDelete.name}”? Ela será removida das tarefas associadas.`}
-          confirmLabel="Excluir tag"
+          title={tr('tagSettings.excluirTag3')}
+          message={tr('tagSettings.excluirATagElaSera', { name: pendingDelete.name })}
+          confirmLabel={tr('tagSettings.excluirTag2')}
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => {
             const tag = pendingDelete

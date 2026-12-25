@@ -1,3 +1,4 @@
+import { tr } from '../../shared/i18n'
 import { AUDIO_PATHS } from './config/audio'
 import type { Profile } from '../../shared/profile'
 import type { WorkspaceMusicEffects } from '../../shared/preferences'
@@ -42,12 +43,13 @@ import {
 
 type Section = 'home' | 'pomodoro' | 'routines' | 'appearance' | 'ai'
 
+// Os rótulos vêm de `nav.<id>` nos arquivos de idioma.
 const sections = [
-  { id: 'home' as const, label: 'Tarefas', icon: ListTodo },
-  { id: 'routines' as const, label: 'Rotinas', icon: CalendarClock },
-  { id: 'pomodoro' as const, label: 'Pomodoro', icon: Timer },
-  //{ id: 'ai' as const, label: 'Assistente GuiL', icon: Bot },
-  { id: 'appearance' as const, label: 'Configurações', icon: Settings2 }
+  { id: 'home' as const, icon: ListTodo },
+  { id: 'routines' as const, icon: CalendarClock },
+  { id: 'pomodoro' as const, icon: Timer },
+  //{ id: 'ai' as const, icon: Bot },
+  { id: 'appearance' as const, icon: Settings2 }
 ]
 
 function App({
@@ -67,10 +69,10 @@ function App({
   if (!loaded)
     return (
       <div className="preferences-loading" role="status">
-        <p>{error || 'Carregando preferências…'}</p>
+        <p>{error || tr('app.loadingPreferences')}</p>
         {error && (
           <Button type="button" onClick={reload}>
-            Tentar novamente
+            {tr('common.retry')}
           </Button>
         )}
       </div>
@@ -93,15 +95,15 @@ function WorkspaceGate({
   if (loading)
     return (
       <div className="preferences-loading" role="status">
-        <p>Carregando workspaces…</p>
+        <p>{tr('app.loadingWorkspaces')}</p>
       </div>
     )
   if (error)
     return (
       <div className="preferences-loading" role="alert">
-        <p>Não foi possível carregar os workspaces. {error}</p>
+        <p>{tr('app.workspacesError', { error })}</p>
         <Button type="button" onClick={() => void refresh()}>
-          Tentar novamente
+          {tr('common.retry')}
         </Button>
       </div>
     )
@@ -177,11 +179,11 @@ function AppContent({
       const targetWorkspaceId = target.workspaceId ?? activeWorkspaceId
       if (targetWorkspaceId !== activeWorkspaceId) {
         if (!workspaces.some((workspace) => workspace.id === targetWorkspaceId)) {
-          setNavigationNotice('A tarefa deste lembrete não está mais disponível.')
+          setNavigationNotice(tr('app.reminderTaskMissing'))
           return
         }
         if (!selectWorkspace(targetWorkspaceId)) {
-          setNavigationNotice('Não foi possível abrir o workspace desta tarefa.')
+          setNavigationNotice(tr('app.reminderWorkspaceError'))
           return
         }
       }
@@ -248,33 +250,33 @@ function AppContent({
           onSwitchProfile()
         }}
       />
-      <aside className="sidebar" aria-label="Navegação principal">
+      <aside className="sidebar" aria-label={tr('nav.label')}>
         <div className="workspace-switcher">
           <span className="brand-mark" aria-hidden="true">
             <Check size={17} strokeWidth={2.8} />
           </span>
           <span className="workspace-copy">
             <span className="workspace-name">GuiL</span>
-            <span className="workspace-caption">Pessoal</span>
+            <span className="workspace-caption">{tr('nav.personal')}</span>
           </span>
         </div>
 
-        <div className="sidebar-section-label">ESPAÇO DE TRABALHO</div>
+        <div className="sidebar-section-label">{tr('nav.section').toUpperCase()}</div>
         <nav className="primary-nav">
-          {sections.map(({ id, label, icon: Icon }) => (
+          {sections.map(({ id, icon: Icon }) => (
             <button
               key={id}
               className={`nav-item${section === id ? ' active' : ''}`}
               type="button"
-              aria-label={label}
-              title={label}
+              aria-label={tr(`nav.${id}`)}
+              title={tr(`nav.${id}`)}
               aria-current={section === id ? 'page' : undefined}
               onClick={() => {
                 setSection(id)
               }}
             >
               <Icon size={17} strokeWidth={1.8} />
-              <span>{label}</span>
+              <span>{tr(`nav.${id}`)}</span>
             </button>
           ))}
         </nav>
@@ -283,9 +285,9 @@ function AppContent({
           <button
             type="button"
             className={`profile-card profile-switch${switchProfilePending ? ' pending' : ''}`}
-            aria-label="Trocar perfil"
+            aria-label={tr('nav.switchProfile')}
             aria-busy={switchProfilePending}
-            title="Trocar perfil"
+            title={tr('nav.switchProfile')}
             onClick={() => {
               switchProfileHandledRef.current = false
               if (!preferences.workspaceMusicEnabled) {
@@ -302,7 +304,7 @@ function AppContent({
             </span>
             <span className="profile-copy">
               <span className="profile-name">{profile.name}</span>
-              <span className="profile-caption">Trocar perfil</span>
+              <span className="profile-caption">{tr('nav.switchProfile')}</span>
             </span>
             <SyncConnectionIndicator key={profile.id} profileId={profile.id} dotOnly />
           </button>
@@ -311,10 +313,10 @@ function AppContent({
 
       <main className="main-panel">
         <header className="topbar">
-          <div className="breadcrumbs" aria-label="Localização atual">
+          <div className="breadcrumbs" aria-label={tr('nav.currentLocation')}>
             <span>GuiL</span>
             <span className="breadcrumb-divider">/</span>
-            <span className="breadcrumb-current">{currentSection.label}</span>
+            <span className="breadcrumb-current">{tr(`nav.${currentSection.id}`)}</span>
           </div>
           <div className="topbar-actions">
             {version && <span className="version-badge topbar-version">v{version}</span>}
@@ -329,8 +331,8 @@ function AppContent({
               disabled={saving}
               className="icon-button theme-quick-toggle"
               type="button"
-              aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
-              title={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}
+              aria-label={theme === 'dark' ? tr('app.lightTheme') : tr('app.darkTheme')}
+              title={theme === 'dark' ? tr('app.lightTheme') : tr('app.darkTheme')}
               onClick={() => selectTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
@@ -339,15 +341,9 @@ function AppContent({
               className="icon-button music-toggle"
               type="button"
               aria-label={
-                preferences.workspaceMusicEnabled
-                  ? 'Silenciar música da aplicação'
-                  : 'Tocar música da aplicação'
+                preferences.workspaceMusicEnabled ? tr('app.muteMusic') : tr('app.playMusic')
               }
-              title={
-                preferences.workspaceMusicEnabled
-                  ? 'Silenciar música da aplicação'
-                  : 'Tocar música da aplicação'
-              }
+              title={preferences.workspaceMusicEnabled ? tr('app.muteMusic') : tr('app.playMusic')}
               aria-pressed={preferences.workspaceMusicEnabled}
               onClick={() =>
                 void save({
@@ -381,7 +377,7 @@ function AppContent({
                 <AlertTriangle size={17} />
               </span>
               <div className="pomodoro-toast-copy">
-                <strong>Não foi possível abrir o lembrete</strong>
+                <strong>{tr('app.reminderError')}</strong>
                 <p>{navigationNotice}</p>
               </div>
               <Button
@@ -390,7 +386,7 @@ function AppContent({
                 className="pomodoro-toast-close"
                 type="button"
                 iconOnly
-                aria-label="Fechar aviso de lembrete"
+                aria-label={tr('app.closeReminder')}
                 onClick={() => setNavigationNotice(null)}
               >
                 <X size={15} />
@@ -407,7 +403,7 @@ function AppContent({
                 <AlertTriangle size={17} />
               </span>
               <div className="pomodoro-toast-copy">
-                <strong>Não foi possível concluir a ação</strong>
+                <strong>{tr('app.actionError')}</strong>
                 <p>{persistenceError}</p>
               </div>
               <Button
@@ -416,7 +412,7 @@ function AppContent({
                 className="pomodoro-toast-close"
                 type="button"
                 iconOnly
-                aria-label="Fechar aviso de workspace"
+                aria-label={tr('app.closeWorkspaceNotice')}
                 onClick={dismissPersistenceError}
               >
                 <X size={15} />
@@ -434,10 +430,10 @@ function AppContent({
                 <Timer size={17} />
               </span>
               <div className="pomodoro-toast-copy">
-                <strong>Etapa do Pomodoro concluída</strong>
+                <strong>{tr('app.pomodoroDone')}</strong>
                 <p>{pomodoroToast}</p>
                 <Button variant="ghost" type="button" onClick={() => setSection('pomodoro')}>
-                  Abrir Pomodoro
+                  {tr('app.openPomodoro')}
                 </Button>
               </div>
               <Button
@@ -446,7 +442,7 @@ function AppContent({
                 className="pomodoro-toast-close"
                 type="button"
                 iconOnly
-                aria-label="Fechar notificação do Pomodoro"
+                aria-label={tr('app.closePomodoro')}
                 onClick={() => setPomodoroToast('')}
               >
                 <X size={15} />
@@ -474,7 +470,7 @@ function AppContent({
           ) : section === 'ai' ? (
             <section className="page-section" aria-labelledby="page-title">
               <div className="page-heading">
-                <h1 id="page-title">Assistente GuiL</h1>
+                <h1 id="page-title">{tr('nav.ai')}</h1>
               </div>
               <FeatureUnavailable />
             </section>

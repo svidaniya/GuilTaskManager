@@ -1,68 +1,69 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, Search, X } from 'lucide-react'
 import type { SyncDiffItem, SyncPullPreview } from '../../../../shared/sync'
+import { tr } from '../../../../shared/i18n'
 
 const DIFF_FIELD_LABELS: Record<string, string> = {
-  title: 'título',
+  title: tr('profileDiffView.titulo'),
   statusName: 'status',
-  description: 'descrição',
-  startAt: 'início',
-  dueAt: 'prazo',
-  estimatedSeconds: 'tempo estimado',
-  priority: 'prioridade',
-  completedAt: 'conclusão',
-  completeWhenSubtasksComplete: 'conclusão por subtarefas',
-  parentTaskId: 'tarefa pai',
-  position: 'posição',
-  color: 'cor',
-  name: 'nome',
-  icon: 'ícone',
-  startsAt: 'início',
-  endsAt: 'término',
+  description: tr('profileDiffView.descricao'),
+  startAt: tr('profileDiffView.inicio'),
+  dueAt: tr('profileDiffView.prazo'),
+  estimatedSeconds: tr('profileDiffView.tempoEstimado'),
+  priority: tr('profileDiffView.prioridade'),
+  completedAt: tr('profileDiffView.conclusao'),
+  completeWhenSubtasksComplete: tr('profileDiffView.conclusaoPorSubtarefas'),
+  parentTaskId: tr('profileDiffView.tarefaPai'),
+  position: tr('profileDiffView.posicao'),
+  color: tr('profileDiffView.cor'),
+  name: tr('profileDiffView.nome'),
+  icon: tr('profileDiffView.icone'),
+  startsAt: tr('profileDiffView.inicio'),
+  endsAt: tr('profileDiffView.termino'),
   status: 'status',
-  items: 'itens',
-  pausedItemStates: 'pausas',
-  setupPending: 'configuração pendente',
-  runImmediately: 'execução imediata',
-  updatedAt: 'atualização',
-  createdAt: 'criação',
-  taskId: 'tarefa',
+  items: tr('profileDiffView.itens'),
+  pausedItemStates: tr('profileDiffView.pausas'),
+  setupPending: tr('profileDiffView.configuracaoPendente'),
+  runImmediately: tr('profileDiffView.execucaoImediata'),
+  updatedAt: tr('profileDiffView.atualizacao'),
+  createdAt: tr('profileDiffView.criacao'),
+  taskId: tr('profileDiffView.tarefa'),
   tagId: 'tag',
-  seconds: 'segundos',
-  startedAt: 'início',
-  endedAt: 'fim',
-  error: 'erro',
-  occurrenceAt: 'ocorrência',
-  frequency: 'frequência',
-  interval: 'intervalo',
-  unit: 'unidade',
-  weekdays: 'dias da semana',
-  dailyTime: 'horário',
-  nextRunAt: 'próxima execução',
-  addedAt: 'inclusão',
+  seconds: tr('profileDiffView.segundos'),
+  startedAt: tr('profileDiffView.inicio'),
+  endedAt: tr('profileDiffView.fim'),
+  error: tr('profileDiffView.erro'),
+  occurrenceAt: tr('profileDiffView.ocorrencia'),
+  frequency: tr('profileDiffView.frequencia'),
+  interval: tr('profileDiffView.intervalo'),
+  unit: tr('profileDiffView.unidade'),
+  weekdays: tr('profileDiffView.diasDaSemana'),
+  dailyTime: tr('profileDiffView.horario'),
+  nextRunAt: tr('profileDiffView.proximaExecucao'),
+  addedAt: tr('profileDiffView.inclusao'),
   tagIds: 'tags',
-  subtasks: 'subtarefas',
-  theme: 'tema',
-  primaryColor: 'cor primária',
-  customPrimaryColors: 'cores personalizadas',
-  density: 'densidade',
-  reduceMotion: 'reduzir animações',
-  customCursor: 'cursor do aplicativo',
-  board: 'mural',
-  uiSoundsEnabled: 'sons da interface',
-  uiSoundsVolume: 'volume dos sons',
-  workspaceMusicEnabled: 'música da aplicação',
-  workspaceMusicVolume: 'volume da música',
-  workspaceMusicEffects: 'efeitos da música',
-  workspaceBackgroundOpacity: 'opacidade do fundo',
-  workspaceBackgroundBlur: 'desfoque do fundo',
-  workspaceBackgroundScope: 'escopo do fundo',
-  humanDateLabels: 'rótulos de data',
-  humanDateRange: 'intervalo de datas',
-  initialView: 'visualização inicial',
-  taskOrganization: 'organização das tarefas',
-  taskReminders: 'lembretes',
-  priorities: 'prioridades'
+  subtasks: tr('profileDiffView.subtarefas'),
+  theme: tr('profileDiffView.tema'),
+  primaryColor: tr('profileDiffView.corPrimaria'),
+  customPrimaryColors: tr('profileDiffView.coresPersonalizadas'),
+  density: tr('profileDiffView.densidade'),
+  reduceMotion: tr('profileDiffView.reduzirAnimacoes'),
+  customCursor: tr('profileDiffView.cursorDoAplicativo'),
+  board: tr('profileDiffView.mural'),
+  uiSoundsEnabled: tr('profileDiffView.sonsDaInterface'),
+  uiSoundsVolume: tr('profileDiffView.volumeDosSons'),
+  workspaceMusicEnabled: tr('profileDiffView.musicaDaAplicacao'),
+  workspaceMusicVolume: tr('profileDiffView.volumeDaMusica'),
+  workspaceMusicEffects: tr('profileDiffView.efeitosDaMusica'),
+  workspaceBackgroundOpacity: tr('profileDiffView.opacidadeDoFundo'),
+  workspaceBackgroundBlur: tr('profileDiffView.desfoqueDoFundo'),
+  workspaceBackgroundScope: tr('profileDiffView.escopoDoFundo'),
+  humanDateLabels: tr('profileDiffView.rotulosDeData'),
+  humanDateRange: tr('profileDiffView.intervaloDeDatas'),
+  initialView: tr('profileDiffView.visualizacaoInicial'),
+  taskOrganization: tr('profileDiffView.organizacaoDasTarefas'),
+  taskReminders: tr('profileDiffView.lembretes'),
+  priorities: tr('profileDiffView.prioridades')
 }
 
 function diffFieldLabel(field: string): string {
@@ -72,9 +73,17 @@ function diffFieldLabel(field: string): string {
 type DiffKind = 'added' | 'removed' | 'updated'
 
 const DIFF_SECTIONS: { kind: DiffKind; title: string; statLabel: string }[] = [
-  { kind: 'added', title: 'Vão entrar', statLabel: 'Entram' },
-  { kind: 'removed', title: 'Vão sair', statLabel: 'Saem' },
-  { kind: 'updated', title: 'Vão atualizar', statLabel: 'Atualizam' }
+  {
+    kind: 'added',
+    title: tr('profileDiffView.vaoEntrar'),
+    statLabel: tr('profileDiffView.entram')
+  },
+  { kind: 'removed', title: tr('profileDiffView.vaoSair'), statLabel: tr('profileDiffView.saem') },
+  {
+    kind: 'updated',
+    title: tr('profileDiffView.vaoAtualizar'),
+    statLabel: tr('profileDiffView.atualizam')
+  }
 ]
 const DIFF_PAGE_SIZE = 8
 const DIFF_PAGE_INCREMENT = 20
@@ -139,7 +148,7 @@ export function ProfileDiffView({
 
   return (
     <>
-      <div className="sync-diff-stats" aria-label="Resumo das mudanças">
+      <div className="sync-diff-stats" aria-label={tr('profileDiffView.resumoDasMudancas')}>
         {DIFF_SECTIONS.map(({ kind, statLabel }) => (
           <div className={`sync-diff-stat is-${kind}`} key={kind}>
             <span>{statLabel}</span>
@@ -148,7 +157,7 @@ export function ProfileDiffView({
         ))}
         {preview.totals.unchanged > 0 && (
           <div className="sync-diff-stat is-unchanged">
-            <span>Sem alteração</span>
+            <span>{tr('profileDiffView.semAlteracao')}</span>
             <strong>{preview.totals.unchanged}</strong>
           </div>
         )}
@@ -161,15 +170,15 @@ export function ProfileDiffView({
             type="text"
             value={query}
             spellCheck={false}
-            placeholder="Buscar nas mudanças…"
-            aria-label="Buscar nas mudanças"
+            placeholder={tr('profileDiffView.buscarNasMudancas')}
+            aria-label={tr('profileDiffView.buscarNasMudancas2')}
             onChange={(event) => updateQuery(event.target.value)}
           />
           {query && (
             <button
               type="button"
               className="sync-diff-search-clear"
-              aria-label="Limpar busca"
+              aria-label={tr('profileDiffView.limparBusca')}
               onClick={() => updateQuery('')}
             >
               <X size={14} />
@@ -178,13 +187,16 @@ export function ProfileDiffView({
         </label>
         {normalizedQuery && (
           <span className="sync-diff-result-count" role="status">
-            {matchedTotal} de {totalChanges} mudança{totalChanges === 1 ? '' : 's'}
+            {tr('profileDiffView.deMudanca', { matchedTotal, totalChanges })}
+            {totalChanges === 1 ? '' : 's'}
           </span>
         )}
       </div>
 
       {normalizedQuery && matchedTotal === 0 ? (
-        <p className="sync-diff-empty">Nenhuma mudança encontrada para “{query.trim()}”.</p>
+        <p className="sync-diff-empty">
+          {tr('profileDiffView.nenhumaMudancaEncontradaPara', { v: query.trim() })}
+        </p>
       ) : (
         <div className="sync-diff-sections">
           {DIFF_SECTIONS.map(({ kind, title }) => {
@@ -260,7 +272,8 @@ export function ProfileDiffView({
                                     }))
                                   }
                                 >
-                                  Mostrar mais ({remaining} restante{remaining === 1 ? '' : 's'})
+                                  {tr('profileDiffView.mostrarMaisRestante', { remaining })}
+                                  {remaining === 1 ? '' : 's'})
                                 </button>
                               ) : (
                                 <button
@@ -273,7 +286,7 @@ export function ProfileDiffView({
                                     }))
                                   }
                                 >
-                                  Mostrar menos
+                                  {tr('profileDiffView.mostrarMenos')}
                                 </button>
                               )}
                             </div>

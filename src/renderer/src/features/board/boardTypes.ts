@@ -17,6 +17,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { BoardItem, BoardItemType } from '../../../../shared/board'
+import { tr } from '../../../../shared/i18n'
 
 export const BOARD_TYPES: Record<
   BoardItemType,
@@ -28,46 +29,46 @@ export const BOARD_TYPES: Record<
     initial?: () => Partial<BoardItem>
   }
 > = {
-  note: { label: 'Nota', icon: StickyNote, width: 260, height: 180 },
-  checklist: { label: 'Lista', icon: ListChecks, width: 260, height: 220 },
+  note: { label: tr('boardTypes.nota'), icon: StickyNote, width: 260, height: 180 },
+  checklist: { label: tr('boardTypes.lista'), icon: ListChecks, width: 260, height: 220 },
   link: { label: 'Link', icon: Link2, width: 260, height: 250 },
-  image: { label: 'Imagem', icon: ImageIcon, width: 300, height: 260 },
-  youtube: { label: 'Vídeo', icon: SquarePlay, width: 420, height: 320 },
-  code: { label: 'Código', icon: Code2, width: 340, height: 220 },
-  quote: { label: 'Citação', icon: Quote, width: 280, height: 160 },
+  image: { label: tr('boardTypes.imagem'), icon: ImageIcon, width: 300, height: 260 },
+  youtube: { label: tr('boardTypes.video'), icon: SquarePlay, width: 420, height: 320 },
+  code: { label: tr('boardTypes.codigo'), icon: Code2, width: 340, height: 220 },
+  quote: { label: tr('boardTypes.citacao'), icon: Quote, width: 280, height: 160 },
   table: {
-    label: 'Tabela',
+    label: tr('boardTypes.tabela'),
     icon: Table2,
     width: 380,
     height: 220,
     initial: () => ({ rows: Array.from({ length: 3 }, () => ['', '', '']) })
   },
   progress: {
-    label: 'Progresso',
+    label: tr('boardTypes.progresso'),
     icon: Gauge,
     width: 260,
     height: 150,
     initial: () => ({ value: 0, total: 10 })
   },
   date: {
-    label: 'Prazo',
+    label: tr('boardTypes.prazo'),
     icon: CalendarDays,
     width: 240,
     height: 140,
     initial: () => ({ date: '' })
   },
-  timer: { label: 'Tempo', icon: Timer, width: 240, height: 150 },
-  group: { label: 'Grupo', icon: Frame, width: 520, height: 360 },
-  text: { label: 'Texto', icon: Type, width: 260, height: 100 },
+  timer: { label: tr('boardTypes.tempo'), icon: Timer, width: 240, height: 150 },
+  group: { label: tr('boardTypes.grupo'), icon: Frame, width: 520, height: 360 },
+  text: { label: tr('boardTypes.texto'), icon: Type, width: 260, height: 100 },
   flashcard: {
-    label: 'Pergunta',
+    label: tr('blocks.pergunta'),
     icon: CircleHelp,
     width: 280,
     height: 200,
     initial: () => ({ answer: '' })
   },
   taskref: {
-    label: 'Tarefa',
+    label: tr('boardTypes.tarefa'),
     icon: CircleCheckBig,
     width: 360,
     height: 320,

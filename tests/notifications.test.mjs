@@ -40,6 +40,7 @@ function loadNotifications({
     require: (name) => {
       if (name === '../../../shared/notifications') return load('src/shared/notifications.ts')
       if (name === '../config/audio') return load('src/renderer/src/config/audio.ts')
+      if (name === '../../../shared/i18n') return load('src/shared/i18n/index.ts')
       assert.equal(name, '../components/uiSounds')
       return { getUiSoundsVolume: () => 1 }
     }

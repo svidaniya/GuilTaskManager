@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CloudUpload } from 'lucide-react'
+import { tr } from '../../../shared/i18n'
 
 // O envio costuma ser rápido; o aviso fica tempo suficiente para ser visto.
 const MIN_VISIBLE_MS = 3000
@@ -28,9 +29,13 @@ export function SyncActivityIndicator(): React.JSX.Element | null {
 
   if (!visible) return null
   return (
-    <span className="version-badge backup-indicator" role="status" title="Enviando dados…">
+    <span
+      className="version-badge backup-indicator"
+      role="status"
+      title={tr('syncActivityIndicator.enviandoDados')}
+    >
       <CloudUpload size={14} aria-hidden="true" />
-      <span>Enviando…</span>
+      <span>{tr('syncActivityIndicator.enviando')}</span>
     </span>
   )
 }

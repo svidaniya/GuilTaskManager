@@ -14,6 +14,7 @@ import { notifyProfileDataChanged } from '../workspaces/profileDataEvent'
 import { usePreferences } from './preferencesContext'
 import { backupBeforePull } from './pullBackup'
 import { PullBackupChoice } from './PullBackupChoice'
+import { tr } from '../../../../shared/i18n'
 
 type Operation = 'commit' | 'preview-pull' | 'pull' | null
 
@@ -24,16 +25,19 @@ interface QuickToast {
 }
 
 function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : 'Não foi possível concluir a sincronização.'
+  return cause instanceof Error ? cause.message : tr('syncQuickActions.naoFoiPossivelConcluirA')
 }
 
 function pullConfirmMessage(preview: SyncPullPreview): string {
   const { added, removed, updated } = preview.totals
-  return `O pull vai substituir os dados locais pelos dados do servidor: ${added} ${
-    added === 1 ? 'item entra' : 'itens entram'
-  }, ${removed} ${removed === 1 ? 'sai' : 'saem'} e ${updated} ${
-    updated === 1 ? 'atualiza' : 'atualizam'
-  }. O nome deste perfil não será alterado. Sem um backup, esta ação não pode ser desfeita.`
+  return tr('syncQuickActions.oPullVaiSubstituirOs', {
+    added,
+    v: added === 1 ? tr('syncQuickActions.itemEntra') : tr('syncQuickActions.itensEntram'),
+    removed,
+    v2: removed === 1 ? tr('syncQuickActions.sai') : tr('syncQuickActions.saem'),
+    updated,
+    v3: updated === 1 ? tr('syncQuickActions.atualiza') : tr('syncQuickActions.atualizam')
+  })
 }
 
 export function SyncQuickActions({ profileId }: { profileId: string }): React.JSX.Element | null {
@@ -91,10 +95,10 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
       const result = await data.sync.commit()
       setConfirmCommit(false)
       if (result.unchanged) {
-        showToast('info', 'Os dados já estão iguais aos do servidor. Nada foi enviado.')
+        showToast('info', tr('syncQuickActions.osDadosJaEstaoIguais'))
       } else {
         const size = result.sentBytes ? ` (${formatSyncSize(result.sentBytes)})` : ''
-        showToast('success', `Dados enviados para o servidor${size}.`)
+        showToast('success', tr('syncQuickActions.dadosEnviadosParaOServidor', { size }))
       }
       refreshStatus()
     } catch (cause) {
@@ -113,12 +117,12 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
     try {
       const preview = await data.sync.previewPull()
       if (!preview.hasRemoteData) {
-        if (!automatic) showToast('info', 'Ainda não há dados no servidor. Nada foi alterado.')
+        if (!automatic) showToast('info', tr('syncQuickActions.aindaNaoHaDadosNo'))
         return
       }
       if (!preview.hasChanges) {
         if (automatic) refreshStatus()
-        else showToast('info', 'Os dados locais já estão iguais aos do servidor.')
+        else showToast('info', tr('syncQuickActions.osDadosLocaisJaEstao'))
         return
       }
       setBackupFirst(true)
@@ -139,9 +143,9 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
       setPullPreview(null)
       if (result.applied) {
         notifyProfileDataChanged()
-        showToast('success', 'Dados do servidor aplicados. A interface foi atualizada.')
+        showToast('success', tr('syncQuickActions.dadosDoServidorAplicadosA'))
       } else {
-        showToast('info', 'Ainda não há dados no servidor. Nada foi alterado.')
+        showToast('info', tr('syncQuickActions.aindaNaoHaDadosNo'))
       }
       refreshStatus()
     } catch (cause) {
@@ -177,18 +181,30 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
   const pullBusy = operation === 'preview-pull' || operation === 'pull'
   const pullLabel = pullBusy
     ? operation === 'preview-pull'
-      ? 'Analisando servidor…'
-      : 'Baixando dados…'
-    : 'Receber dados (pull)'
+      ? tr('syncQuickActions.analisandoServidor')
+      : tr('syncQuickActions.baixandoDados')
+    : tr('syncQuickActions.receberDadosPull')
 
   return (
     <>
-      <div className="sync-quick-actions" role="group" aria-label="Atalhos de sincronização">
+      <div
+        className="sync-quick-actions"
+        role="group"
+        aria-label={tr('syncQuickActions.atalhosDeSincronizacao')}
+      >
         <button
           type="button"
           className={`sync-shortcut${commitBusy ? ' is-busy' : ''}`}
-          aria-label={commitBusy ? 'Enviando dados…' : 'Enviar dados (commit)'}
-          title={commitBusy ? 'Enviando dados…' : 'Enviar dados (commit)'}
+          aria-label={
+            commitBusy
+              ? tr('syncActivityIndicator.enviandoDados')
+              : tr('syncQuickActions.enviarDadosCommit')
+          }
+          title={
+            commitBusy
+              ? tr('syncActivityIndicator.enviandoDados')
+              : tr('syncQuickActions.enviarDadosCommit')
+          }
           disabled={busy}
           onClick={() => setConfirmCommit(true)}
         >
@@ -216,11 +232,11 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
 
       {confirmCommit && (
         <ConfirmationDialog
-          title="Enviar dados (commit)?"
-          message="O último dado salvo no servidor será sobrescrito. Se outra máquina tiver uma versão mais recente, ela será perdida. Esta ação não pode ser desfeita."
-          confirmLabel="Enviar dados"
+          title={tr('syncQuickActions.enviarDadosCommit2')}
+          message={tr('syncQuickActions.oUltimoDadoSalvoNo')}
+          confirmLabel={tr('syncQuickActions.enviarDados')}
           busy={operation === 'commit'}
-          busyLabel="Enviando dados…"
+          busyLabel={tr('syncActivityIndicator.enviandoDados')}
           onCancel={() => {
             if (!operation) setConfirmCommit(false)
           }}
@@ -230,17 +246,23 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
       {pullPreview && (
         <ConfirmationDialog
           title={
-            fromServer ? 'Há novidades de outro dispositivo' : 'Baixar e substituir dados (pull)?'
+            fromServer
+              ? tr('syncQuickActions.haNovidadesDeOutroDispositivo')
+              : tr('syncQuickActions.baixarESubstituirDadosPull')
           }
           message={
             fromServer
-              ? 'Seus dados foram atualizados em outro lugar. Quer trazer as novidades agora? Elas vão substituir o que está neste computador.'
+              ? tr('syncQuickActions.seusDadosForamAtualizadosEm')
               : pullConfirmMessage(pullPreview)
           }
-          confirmLabel={fromServer ? 'Atualizar agora' : 'Baixar e substituir'}
-          cancelLabel={fromServer ? 'Agora não' : undefined}
+          confirmLabel={
+            fromServer
+              ? tr('syncQuickActions.atualizarAgora')
+              : tr('syncQuickActions.baixarESubstituir')
+          }
+          cancelLabel={fromServer ? tr('syncQuickActions.agoraNao') : undefined}
           busy={operation === 'pull'}
-          busyLabel="Baixando dados…"
+          busyLabel={tr('syncQuickActions.baixandoDados')}
           onCancel={() => {
             if (!operation) setPullPreview(null)
           }}
@@ -262,7 +284,7 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
             type="button"
             variant="ghost"
             iconOnly
-            aria-label="Fechar aviso"
+            aria-label={tr('reloadNotice.fecharAviso')}
             onClick={() => setToast(null)}
           >
             <X size={15} />
@@ -281,7 +303,7 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
             <AlertTriangle size={17} />
           </span>
           <div className="pomodoro-toast-copy">
-            <strong>Não foi possível sincronizar</strong>
+            <strong>{tr('syncQuickActions.naoFoiPossivelSincronizar')}</strong>
             <p>{toast.message}</p>
           </div>
           <Button
@@ -290,7 +312,7 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
             className="pomodoro-toast-close"
             type="button"
             iconOnly
-            aria-label="Fechar aviso"
+            aria-label={tr('reloadNotice.fecharAviso')}
             onClick={() => setToast(null)}
           >
             <X size={15} />

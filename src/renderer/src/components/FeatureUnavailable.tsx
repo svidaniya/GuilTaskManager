@@ -1,7 +1,8 @@
+import { tr } from '../../../shared/i18n'
 export function FeatureUnavailable(): React.JSX.Element {
   return (
     <p className="setting-feedback" role="status">
-      Funcionalidade indisponível
+      {tr('featureUnavailable.funcionalidadeIndisponivel')}
     </p>
   )
 }

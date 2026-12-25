@@ -4,10 +4,12 @@ import * as tasks from '../models/task.model'
 import { ApiError } from '../shared/apiError'
 import { emptyBoard, validateBoardContent } from '../shared/board'
 import * as v from './validation'
+import { tr } from '../shared/i18n'
 
 async function existingTaskId(request: Request): Promise<string> {
   const id = v.param(request)
-  if (!(await tasks.findById(id))) throw new ApiError(404, 'NOT_FOUND', 'Tarefa não encontrada.')
+  if (!(await tasks.findById(id)))
+    throw new ApiError(404, 'NOT_FOUND', tr('taskBoardController.tarefaNaoEncontrada'))
   return id
 }
 

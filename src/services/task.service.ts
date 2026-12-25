@@ -8,6 +8,7 @@ import type { TaskInput, TaskFilters } from '../shared/api'
 import type { ReminderTask } from '../shared/taskReminders'
 import { requireRecord } from '../shared/apiError'
 import { dateRange, rule } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(filters: TaskFilters = {}): Promise<Task[]> {
   return model.findAll(filters)
@@ -39,14 +40,14 @@ async function parentCheck(
   current?: Task
 ): Promise<void> {
   if (!parentId) return
-  rule(parentId !== current?.id, 'Uma tarefa não pode ser sua própria subtarefa.')
+  rule(parentId !== current?.id, tr('taskService.umaTarefaNaoPodeSer'))
   const parent = await findById(parentId)
-  rule(parent.workspaceId === workspaceId, 'A subtarefa deve pertencer ao mesmo workspace do pai.')
-  rule(parent.parentTaskId === null, 'Subtarefas não podem conter subtarefas.')
+  rule(parent.workspaceId === workspaceId, tr('taskService.aSubtarefaDevePertencerAo'))
+  rule(parent.parentTaskId === null, tr('profileValidation.subtarefasNaoPodemConterSubtarefas'))
   if (current)
     rule(
       (await model.findAll({ parentTaskId: current.id })).length === 0,
-      'Uma tarefa com subtarefas não pode se tornar subtarefa.'
+      tr('taskService.umaTarefaComSubtarefasNao')
     )
 }
 async function syncParent(parentId: string | null): Promise<void> {
@@ -90,7 +91,7 @@ export function update(id: string, data: Partial<TaskInput>): Promise<Task> {
   return atomic(async () => {
     rule(
       !Object.prototype.hasOwnProperty.call(data, 'workspaceId'),
-      'O workspace da tarefa não pode ser alterado.'
+      tr('taskService.oWorkspaceDaTarefaNao')
     )
     const current = await findById(id)
     const input = { ...current, ...data }
@@ -115,8 +116,8 @@ export function move(id: string, workspaceId: string): Promise<void> {
   return atomic(async () => {
     const current = await findById(id)
     requireRecord(await workspaces.findById(workspaceId))
-    rule(current.workspaceId !== workspaceId, 'A tarefa já está neste workspace.')
-    rule(current.parentTaskId === null, 'Uma subtarefa não pode ser movida para outro workspace.')
+    rule(current.workspaceId !== workspaceId, tr('taskService.aTarefaJaEstaNeste'))
+    rule(current.parentTaskId === null, tr('taskService.umaSubtarefaNaoPodeSer'))
     const siblings = await model.findAll({ workspaceId, parentTaskId: null })
     const position = Math.max(-1, ...siblings.map((task) => task.position)) + 1
     await model.moveTree(id, workspaceId, position)

@@ -1,5 +1,6 @@
 import type { NotificationOptions } from '../shared/notifications'
 import { validateNotificationOptions } from '../shared/notifications'
+import { tr } from '../shared/i18n'
 
 export type { NotificationOptions, NotificationSound } from '../shared/notifications'
 
@@ -12,6 +13,6 @@ export function setNotificationSender(callback: (options: NotificationOptions) =
 // Resolves after forwarding to the renderer, which displays the notification and plays its sound.
 export async function notify(options: NotificationOptions): Promise<void> {
   validateNotificationOptions(options)
-  if (!sender) throw new Error('O envio de notificações não foi inicializado.')
+  if (!sender) throw new Error(tr('notifications.oEnvioDeNotificacoesNao'))
   sender(options)
 }

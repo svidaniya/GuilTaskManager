@@ -14,6 +14,7 @@ import { requireRecord } from '../shared/apiError'
 import { dateRange, rule } from './rules'
 import { checkContent } from './taskTemplate.service'
 import { defaultWorkspaceId } from '../models/workspaceDefaults'
+import { tr } from '../shared/i18n'
 
 export function findAll(filters: Parameters<typeof model.findAll>[0] = {}): Promise<TaskRoutine[]> {
   return model.findAll(filters)
@@ -25,7 +26,7 @@ async function check(data: TaskRoutineData, id?: string): Promise<TaskRoutineDat
   dateRange(data.startsAt, data.endsAt)
   const items = data.items ?? []
   const ids = new Set(items.map((item) => item.id))
-  rule(ids.size === items.length, 'Não repita identificadores de itens.')
+  rule(ids.size === items.length, tr('taskRoutineService.naoRepitaIdentificadoresDeItens'))
   data.pausedItemStates = Object.fromEntries(
     Object.entries(data.pausedItemStates ?? {}).filter(([id]) => ids.has(id))
   )
@@ -33,15 +34,18 @@ async function check(data: TaskRoutineData, id?: string): Promise<TaskRoutineDat
     if (routine.id !== id)
       rule(
         !(routine.items as unknown as RoutineItem[]).some((item) => ids.has(item.id)),
-        'O item já pertence a outra rotina.'
+        tr('taskRoutineService.oItemJaPertenceA')
       )
   }
   for (const item of items) {
     await checkContent(item.content)
-    rule(item.frequency !== 'recurring' || item.interval > 0, 'O intervalo deve ser positivo.')
+    rule(
+      item.frequency !== 'recurring' || item.interval > 0,
+      tr('taskRoutineService.oIntervaloDeveSerPositivo')
+    )
     rule(
       item.unit !== 'weekdays' || item.frequency !== 'recurring' || item.weekdays.length > 0,
-      'Selecione dias da semana.'
+      tr('taskRoutineService.selecioneDiasDaSemana')
     )
   }
   const now = new Date()
@@ -86,9 +90,12 @@ function normalize(data: TaskRoutineData, old?: TaskRoutine): TaskRoutineData {
   }
 }
 async function existingWorkspaceId(value: unknown): Promise<string> {
-  rule(typeof value === 'string' && value.length > 0, 'Selecione um workspace válido.')
+  rule(
+    typeof value === 'string' && value.length > 0,
+    tr('taskRoutineService.selecioneUmWorkspaceValido')
+  )
   const workspace = await workspaces.findById(value)
-  rule(workspace !== null, 'O workspace informado não existe.')
+  rule(workspace !== null, tr('taskRoutineService.oWorkspaceInformadoNaoExiste'))
   return value
 }
 export function create(data: TaskRoutineData, id?: string): Promise<TaskRoutine> {
@@ -284,7 +291,8 @@ export async function processDue(now = new Date()): Promise<RoutineNotice[]> {
           })
           notice.taskTitles.push(created.title)
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Falha ao gerar a tarefa.'
+          const message =
+            error instanceof Error ? error.message : tr('taskRoutineService.falhaAoGerarATarefa')
           if (await executions.findById(key)) await executions.update(key, { error: message })
           else await executions.create({ ...key, error: message })
           notice.failures.push(`${item.content.title}: ${message}`)

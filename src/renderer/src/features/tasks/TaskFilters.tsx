@@ -13,11 +13,12 @@ import {
 } from '../../components/ui'
 import { formatDateTime, parseDuration } from './taskUtils'
 import { EMPTY_TASK_FILTERS, NO_PRIORITY_FILTER, type TaskFiltersState } from './filterTasks'
+import { displayName, tr } from '../../../../shared/i18n'
 
 const dueDateOptions = [
-  { value: 'overdue', label: 'Atrasadas' },
-  { value: 'today', label: 'Com prazo hoje' },
-  { value: 'no-due-date', label: 'Sem prazo' }
+  { value: 'overdue', label: tr('taskFilters.atrasadas') },
+  { value: 'today', label: tr('taskFilters.comPrazoHoje') },
+  { value: 'no-due-date', label: tr('taskFilters.semPrazo') }
 ]
 
 function validateDuration(value: string, fieldLabel: string): string {
@@ -26,7 +27,7 @@ function validateDuration(value: string, fieldLabel: string): string {
     parseDuration(value)
     return ''
   } catch {
-    return `${fieldLabel}: use formatos como 1d 2h 30m.`
+    return tr('taskFilters.useFormatosComo1d2h', { fieldLabel })
   }
 }
 
@@ -68,7 +69,7 @@ export function TaskFilters({
   }
   const priorityOptions = [
     ...PRIORITIES.map((id) => ({ value: id, label: priorityLabel(id) })),
-    { value: NO_PRIORITY_FILTER, label: 'Sem prioridade' }
+    { value: NO_PRIORITY_FILTER, label: tr('preferencesContext.semPrioridade') }
   ]
   const [open, setOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -80,22 +81,25 @@ export function TaskFilters({
     onChange({ ...value, ...next })
   }
 
-  const statusOptions = statuses.map((status) => ({ value: status.name, label: status.name }))
+  const statusOptions = statuses.map((status) => ({
+    value: status.name,
+    label: displayName(status.name)
+  }))
   const selectedDueDates = value.duePresets
-  const estimateMinError = validateDuration(value.estimateMin, 'Estimativa mínima')
-  const estimateMaxError = validateDuration(value.estimateMax, 'Estimativa máxima')
-  const trackedMinError = validateDuration(value.trackedMin, 'Tempo gasto mínimo')
-  const trackedMaxError = validateDuration(value.trackedMax, 'Tempo gasto máximo')
+  const estimateMinError = validateDuration(value.estimateMin, tr('taskFilters.estimativaMinima'))
+  const estimateMaxError = validateDuration(value.estimateMax, tr('taskFilters.estimativaMaxima'))
+  const trackedMinError = validateDuration(value.trackedMin, tr('taskFilters.tempoGastoMinimo'))
+  const trackedMaxError = validateDuration(value.trackedMax, tr('taskFilters.tempoGastoMaximo'))
   const dueRangeError =
     value.dueFrom && value.dueTo && new Date(value.dueFrom) > new Date(value.dueTo)
-      ? 'A data inicial deve ser anterior à data final.'
+      ? tr('taskFilters.aDataInicialDeveSer')
       : ''
 
   const chips: { key: string; label: string; remove: () => void }[] = []
   if (value.query.trim())
     chips.push({
       key: 'query',
-      label: `Busca: ${value.query.trim()}`,
+      label: tr('taskFilters.busca', { v: value.query.trim() }),
       remove: () => update({ query: '' })
     })
   value.statuses.forEach((status) =>
@@ -108,7 +112,12 @@ export function TaskFilters({
   value.priorities.forEach((priority) =>
     chips.push({
       key: `priority:${priority}`,
-      label: `Prioridade: ${priority === NO_PRIORITY_FILTER ? 'Sem prioridade' : priorityLabel(priority)}`,
+      label: tr('taskFilters.prioridade', {
+        v:
+          priority === NO_PRIORITY_FILTER
+            ? tr('preferencesContext.semPrioridade')
+            : priorityLabel(priority)
+      }),
       remove: () => update({ priorities: value.priorities.filter((item) => item !== priority) })
     })
   )
@@ -125,27 +134,27 @@ export function TaskFilters({
     const label = dueDateOptions.find((option) => option.value === preset)?.label ?? preset
     chips.push({
       key: `due:${preset}`,
-      label: `Data: ${label}`,
+      label: tr('taskFilters.data', { label }),
       remove: () => update({ duePresets: value.duePresets.filter((item) => item !== preset) })
     })
   })
   if (value.dueFrom)
     chips.push({
       key: 'dueFrom',
-      label: `Prazo após: ${dateLabel(value.dueFrom, humanDateOptions)}`,
+      label: tr('taskFilters.prazoApos', { v: dateLabel(value.dueFrom, humanDateOptions) }),
       remove: () => update({ dueFrom: '' })
     })
   if (value.dueTo)
     chips.push({
       key: 'dueTo',
-      label: `Prazo até: ${dateLabel(value.dueTo, humanDateOptions)}`,
+      label: tr('taskFilters.prazoAte', { v: dateLabel(value.dueTo, humanDateOptions) }),
       remove: () => update({ dueTo: '' })
     })
   ;[
     ['estimateMin', 'Estimativa ≥', value.estimateMin],
     ['estimateMax', 'Estimativa ≤', value.estimateMax],
-    ['trackedMin', 'Tempo gasto ≥', value.trackedMin],
-    ['trackedMax', 'Tempo gasto ≤', value.trackedMax]
+    ['trackedMin', tr('taskFilters.tempoGasto'), value.trackedMin],
+    ['trackedMax', tr('taskFilters.tempoGasto2'), value.trackedMax]
   ].forEach(([key, label, filterValue]) => {
     if (filterValue)
       chips.push({
@@ -160,23 +169,23 @@ export function TaskFilters({
     !estimateMinError &&
     !estimateMaxError &&
     isReversedDurationRange(value.estimateMin, value.estimateMax)
-      ? 'A estimativa mínima deve ser menor ou igual à máxima.'
+      ? tr('taskFilters.aEstimativaMinimaDeveSer')
       : !trackedMinError &&
           !trackedMaxError &&
           isReversedDurationRange(value.trackedMin, value.trackedMax)
-        ? 'O tempo mínimo deve ser menor ou igual ao máximo.'
+        ? tr('taskFilters.oTempoMinimoDeveSer')
         : ''
 
   return (
-    <section className="task-filters" aria-label="Busca e filtros de tarefas">
+    <section className="task-filters" aria-label={tr('taskFilters.buscaEFiltrosDeTarefas')}>
       <div className="task-filter-toolbar task-command-bar">
         {searching ? (
           <div className="task-search-field">
             <Search size={15} aria-hidden="true" />
             <Input
               autoFocus
-              aria-label="Buscar por título ou descrição"
-              placeholder="Buscar tarefas..."
+              aria-label={tr('taskFilters.buscarPorTituloOuDescricao')}
+              placeholder={tr('taskFilters.buscarTarefas')}
               value={value.query}
               onChange={(event) => update({ query: event.target.value })}
               onKeyDown={(event) => {
@@ -194,8 +203,8 @@ export function TaskFilters({
           iconOnly
           type="button"
           className={`task-search-toggle${value.query ? ' has-filters' : ''}`}
-          aria-label={searching ? 'Fechar busca' : 'Buscar tarefas'}
-          title={searching ? 'Fechar busca (Esc)' : 'Buscar tarefas'}
+          aria-label={searching ? tr('taskFilters.fecharBusca') : tr('taskFilters.buscarTarefas2')}
+          title={searching ? tr('taskFilters.fecharBuscaEsc') : tr('taskFilters.buscarTarefas2')}
           onClick={() => {
             if (searching) update({ query: '' })
             setSearchOpen(!searching)
@@ -210,8 +219,8 @@ export function TaskFilters({
             type="button"
             aria-expanded={open}
             aria-haspopup="dialog"
-            aria-label="Filtros"
-            title="Filtros"
+            aria-label={tr('taskFilters.filtros')}
+            title={tr('taskFilters.filtros')}
             onClick={() => setOpen((current) => !current)}
           >
             <Filter size={14} />
@@ -223,11 +232,15 @@ export function TaskFilters({
               containerRef={popoverRef}
               onDismiss={() => setOpen(false)}
             >
-              <div className="task-filter-popover" role="dialog" aria-label="Filtros de tarefas">
+              <div
+                className="task-filter-popover"
+                role="dialog"
+                aria-label={tr('taskFilters.filtrosDeTarefas')}
+              >
                 <div className="task-filter-popover-heading">
                   <div>
-                    <strong>Filtrar tarefas</strong>
-                    <span>Combine critérios para refinar os resultados</span>
+                    <strong>{tr('taskFilters.filtrarTarefas')}</strong>
+                    <span>{tr('taskFilters.combineCriteriosParaRefinarOs')}</span>
                   </div>
                   {activeFilterCount > 0 && (
                     <Button
@@ -235,7 +248,7 @@ export function TaskFilters({
                       type="button"
                       onClick={() => onChange({ ...EMPTY_TASK_FILTERS })}
                     >
-                      Limpar filtros
+                      {tr('taskFilters.limparFiltros')}
                     </Button>
                   )}
                 </div>
@@ -243,18 +256,18 @@ export function TaskFilters({
                   <div className="form-field">
                     <span>Status</span>
                     <MultiSelectPicker
-                      label="Filtrar por status"
-                      placeholder="Todos os status"
+                      label={tr('taskFilters.filtrarPorStatus')}
+                      placeholder={tr('taskFilters.todosOsStatus')}
                       options={statusOptions}
                       value={value.statuses}
                       onChange={(statuses) => update({ statuses })}
                     />
                   </div>
                   <div className="form-field">
-                    <span>Prioridade</span>
+                    <span>{tr('taskDetailsDialog.prioridade')}</span>
                     <MultiSelectPicker
-                      label="Filtrar por prioridade"
-                      placeholder="Todas as prioridades"
+                      label={tr('taskFilters.filtrarPorPrioridade')}
+                      placeholder={tr('taskFilters.todasAsPrioridades')}
                       options={priorityOptions}
                       value={value.priorities}
                       onChange={(priorities) => update({ priorities })}
@@ -267,14 +280,14 @@ export function TaskFilters({
                       value={value.tagIds}
                       onChange={(tagIds) => update({ tagIds })}
                       maxSelected={tags.length}
-                      label="Filtrar por tags"
+                      label={tr('taskFilters.filtrarPorTags')}
                     />
                   </div>
                   <div className="form-field task-filter-full-field">
-                    <span>Prazo</span>
+                    <span>{tr('boardTypes.prazo')}</span>
                     <MultiSelectPicker
-                      label="Filtrar por prazo"
-                      placeholder="Qualquer prazo"
+                      label={tr('taskFilters.filtrarPorPrazo')}
+                      placeholder={tr('taskFilters.qualquerPrazo')}
                       options={dueDateOptions}
                       value={selectedDueDates}
                       onChange={(duePresets) =>
@@ -284,17 +297,17 @@ export function TaskFilters({
                   </div>
                   <div className="task-filter-date-range task-filter-full-field">
                     <div className="form-field">
-                      <span>Prazo a partir de</span>
+                      <span>{tr('taskFilters.prazoAPartirDe')}</span>
                       <DateTimePicker
-                        label="Filtrar prazo a partir de"
+                        label={tr('taskFilters.filtrarPrazoAPartirDe')}
                         value={value.dueFrom}
                         onChange={(dueFrom) => update({ dueFrom })}
                       />
                     </div>
                     <div className="form-field">
-                      <span>Prazo até</span>
+                      <span>{tr('taskFilters.prazoAte2')}</span>
                       <DateTimePicker
-                        label="Filtrar prazo até"
+                        label={tr('taskFilters.filtrarPrazoAte')}
                         value={value.dueTo}
                         onChange={(dueTo) => update({ dueTo })}
                       />
@@ -306,9 +319,9 @@ export function TaskFilters({
                     </p>
                   )}
                   <DurationRange
-                    title="Estimativa"
-                    minimumLabel="Mínima"
-                    maximumLabel="Máxima"
+                    title={tr('taskDetailsDialog.estimativa')}
+                    minimumLabel={tr('taskFilters.minima')}
+                    maximumLabel={tr('taskFilters.maxima')}
                     minimum={value.estimateMin}
                     maximum={value.estimateMax}
                     minimumError={estimateMinError}
@@ -317,9 +330,9 @@ export function TaskFilters({
                     onMaximumChange={(estimateMax) => update({ estimateMax })}
                   />
                   <DurationRange
-                    title="Tempo gasto"
-                    minimumLabel="Mínimo"
-                    maximumLabel="Máximo"
+                    title={tr('taskFilters.tempoGasto3')}
+                    minimumLabel={tr('taskFilters.minimo')}
+                    maximumLabel={tr('taskFilters.maximo')}
                     minimum={value.trackedMin}
                     maximum={value.trackedMax}
                     minimumError={trackedMinError}
@@ -339,13 +352,13 @@ export function TaskFilters({
         </div>
       </div>
       {chips.length > 0 && (
-        <div className="task-active-filters" aria-label="Filtros ativos">
+        <div className="task-active-filters" aria-label={tr('taskFilters.filtrosAtivos')}>
           {chips.map((chip) => (
             <button
               key={chip.key}
               className="task-active-filter-chip"
               type="button"
-              aria-label={`Remover ${chip.label}`}
+              aria-label={tr('taskFilters.remover', { label: chip.label })}
               onClick={chip.remove}
             >
               <span>{chip.label}</span>

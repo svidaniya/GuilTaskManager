@@ -7,6 +7,7 @@ import type { RoutineExecutionData, RoutineExecutionId } from '../shared/api'
 import type { RoutineItem } from '../shared/task'
 import { requireRecord } from '../shared/apiError'
 import { rule } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(
   filters: Parameters<typeof model.findAll>[0] = {}
@@ -21,12 +22,12 @@ async function check(data: RoutineExecutionData): Promise<void> {
     (await routines.findAll()).some((routine) =>
       (routine.items as unknown as RoutineItem[]).some((item) => item.id === data.itemId)
     ),
-    'Item de rotina não encontrado.'
+    tr('routineExecutionService.itemDeRotinaNaoEncontrado')
   )
   if (data.taskId) requireRecord(await tasks.findById(data.taskId))
   rule(
     !data.completedAt || (!data.error && data.taskId),
-    'Uma execução concluída deve apontar para uma tarefa e não pode conter erro.'
+    tr('routineExecutionService.umaExecucaoConcluidaDeveApontar')
   )
 }
 export function create(data: RoutineExecutionData): Promise<RoutineExecution> {

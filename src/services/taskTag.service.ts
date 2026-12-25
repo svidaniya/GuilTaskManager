@@ -7,6 +7,7 @@ import type { TaskTagData, TaskTagId } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { MAX_TAGS_PER_TASK } from '../shared/config'
 import { conflict } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(filters: Parameters<typeof model.findAll>[0] = {}): Promise<TaskTag[]> {
   return model.findAll(filters)
@@ -22,7 +23,7 @@ async function check(data: TaskTagData, previous?: TaskTagId): Promise<void> {
     MAX_TAGS_PER_TASK > 0 &&
     count - Number(previous?.taskId === data.taskId) >= MAX_TAGS_PER_TASK
   )
-    conflict('Limite de tags por tarefa atingido.')
+    conflict(tr('taskTagService.limiteDeTagsPorTarefa'))
 }
 export function create(data: TaskTagData): Promise<TaskTag> {
   return atomic(async () => {

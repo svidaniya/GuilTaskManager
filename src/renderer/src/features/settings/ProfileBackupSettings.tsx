@@ -8,6 +8,7 @@ import { AutoBackupSettings } from './AutoBackupSettings'
 import type { ProfileImportResult } from '../../../../shared/profileSync'
 import { PROFILE_ENTITIES } from '../../../../shared/profileEntities'
 import { reloadWithNotice } from '../../components/pendingNotice'
+import { tr } from '../../../../shared/i18n'
 
 // Same ceiling as API_JSON_LIMIT in config/api.ts.
 const MAX_BACKUP_FILE_BYTES = 8 * 1024 * 1024
@@ -21,7 +22,7 @@ function backupFileName(profileName: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^0-9a-z._-]+/gi, '-')
     .replace(/^-+|-+$/g, '')
-  return `guil-perfil-${normalized || 'perfil'}-${new Date().toISOString().slice(0, 10)}.json`
+  return `guil-perfil-${normalized || tr('profileBackupSettings.perfil')}-${new Date().toISOString().slice(0, 10)}.json`
 }
 
 function downloadJson(content: string, fileName: string): void {
@@ -58,15 +59,14 @@ export function ProfileBackupSettings(): React.JSX.Element {
       downloadJson(JSON.stringify(json, null, 2), backupFileName(json.profile.name))
       setFeedback({
         error: false,
-        message:
-          'Backup exportado. Se o sistema pedir um local, escolha onde salvar; o JSON também fica em api/profile-export.json na pasta de dados do GuiL.'
+        message: tr('profileBackupSettings.backupExportadoSeOSistema')
       })
     } catch (cause) {
       setFeedback({
         error: true,
-        message: `Não foi possível exportar o backup: ${
-          cause instanceof Error ? cause.message : 'erro desconhecido.'
-        }`
+        message: tr('profileBackupSettings.naoFoiPossivelExportarO', {
+          v: cause instanceof Error ? cause.message : tr('backupController.erroDesconhecido')
+        })
       })
     } finally {
       setOperation(null)
@@ -78,19 +78,20 @@ export function ProfileBackupSettings(): React.JSX.Element {
     setFeedback(null)
     try {
       if (file.size > MAX_BACKUP_FILE_BYTES)
-        throw new Error('O arquivo tem mais de 8 MB, acima do limite da API local.')
+        throw new Error(tr('profileBackupSettings.oArquivoTemMaisDe'))
       const content = (await file.text()).replace(/^\uFEFF/, '')
-      if (!content.trim()) throw new Error('O arquivo selecionado está vazio.')
+      if (!content.trim()) throw new Error(tr('profileBackupSettings.oArquivoSelecionadoEstaVazio'))
       const result = await data.profile.importJson(content)
-      reloadWithNotice(`Backup importado: ${importSummary(result)}.`)
+      reloadWithNotice(tr('profileBackupSettings.backupImportado', { v: importSummary(result) }))
     } catch (cause) {
-      const detail = cause instanceof Error ? cause.message : 'erro desconhecido.'
+      const detail =
+        cause instanceof Error ? cause.message : tr('backupController.erroDesconhecido')
       const unchanged = /Nenhum dado foi alterado\.?$/.test(detail.trim())
         ? ''
-        : ' Nenhum dado foi alterado.'
+        : tr('profileBackupSettings.nenhumDadoFoiAlterado')
       setFeedback({
         error: true,
-        message: `Não foi possível importar o backup: ${detail}${unchanged}`
+        message: tr('profileBackupSettings.naoFoiPossivelImportarO', { detail, unchanged })
       })
     } finally {
       setOperation(null)
@@ -105,17 +106,14 @@ export function ProfileBackupSettings(): React.JSX.Element {
 
   return (
     <ContentSection
-      title="Backup e recuperação"
+      title={tr('profileBackupSettings.backupERecuperacao')}
       className="settings-content-section backup-section"
     >
-      <p className="setting-description">
-        Exporta e importa os dados do perfil em JSON: tarefas, rotinas, status, tags, modelos, tempo
-        e configurações. Músicas, imagens de fundo e avatar não entram no arquivo.
-      </p>
+      <p className="setting-description">{tr('profileBackupSettings.exportaEImportaOsDados')}</p>
       <div className="profile-actions">
         <Button type="button" variant="primary" disabled={busy} onClick={() => void exportBackup()}>
           <Download size={16} />
-          Exportar backup
+          {tr('profileBackupSettings.exportarBackup')}
         </Button>
         <Button
           type="button"
@@ -127,7 +125,7 @@ export function ProfileBackupSettings(): React.JSX.Element {
           }}
         >
           <Upload size={16} />
-          Importar backup
+          {tr('profileBackupSettings.importarBackup')}
         </Button>
         <input
           ref={fileInput}
@@ -139,7 +137,9 @@ export function ProfileBackupSettings(): React.JSX.Element {
       </div>
       {busy && (
         <p className="setting-feedback" role="status">
-          {operation === 'export' ? 'Exportando backup…' : 'Importando backup…'}
+          {operation === 'export'
+            ? tr('profileBackupSettings.exportandoBackup')
+            : tr('profileBackupSettings.importandoBackup')}
         </p>
       )}
       {feedback && (
@@ -153,9 +153,9 @@ export function ProfileBackupSettings(): React.JSX.Element {
       <AutoBackupSettings />
       {confirmingImport && (
         <ConfirmationDialog
-          title="Importar backup?"
-          message="O arquivo JSON escolhido substituirá tarefas, status, tags, modelos, rotinas, histórico de tempo e configurações deste perfil. Músicas, imagens de fundo e avatar serão mantidos. Esta ação não pode ser desfeita."
-          confirmLabel="Escolher arquivo"
+          title={tr('profileBackupSettings.importarBackup2')}
+          message={tr('profileBackupSettings.oArquivoJsonEscolhidoSubstituira')}
+          confirmLabel={tr('profileBackupSettings.escolherArquivo')}
           onCancel={() => setConfirmingImport(false)}
           onConfirm={() => {
             setConfirmingImport(false)

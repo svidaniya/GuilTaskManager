@@ -29,25 +29,31 @@ import { DateBody, Flashcard, Progress, TableBody, TimerBody } from './blocks'
 import { TaskBlock } from './TaskBlock'
 import { MarkdownPreview } from '../tasks/MarkdownDescription'
 import type { Task } from '../../../../shared/task'
+import { tr } from '../../../../shared/i18n'
 
 const SIDE_NAMES = {
-  top: 'por cima',
-  right: 'pela direita',
-  bottom: 'por baixo',
-  left: 'pela esquerda'
+  top: tr('boardCard.porCima'),
+  right: tr('boardCard.pelaDireita'),
+  bottom: tr('boardCard.porBaixo'),
+  left: tr('boardCard.pelaEsquerda')
 }
 
-const TEXT_SIZES = ['Pequeno', 'Médio', 'Grande', 'Enorme']
+const TEXT_SIZES = [
+  tr('boardCard.pequeno'),
+  tr('boardCard.medio'),
+  tr('boardCard.grande'),
+  tr('boardCard.enorme')
+]
 
 const GROWS = new Set(['progress', 'date', 'timer'])
 
 const COLOR_NAMES = {
-  purple: 'Roxo',
-  blue: 'Azul',
-  green: 'Verde',
-  yellow: 'Amarelo',
-  red: 'Vermelho',
-  pink: 'Rosa'
+  purple: tr('boardCard.roxo'),
+  blue: tr('boardCard.azul'),
+  green: tr('boardCard.verde'),
+  yellow: tr('boardCard.amarelo'),
+  red: tr('boardCard.vermelho'),
+  pink: tr('boardCard.rosa')
 }
 
 export type CardPatch = Partial<Omit<BoardItem, 'id' | 'type'>>
@@ -124,7 +130,7 @@ export function BoardCard({
           <>
             <input
               className="board-card-title"
-              aria-label="Título do bloco"
+              aria-label={tr('boardCard.tituloDoBloco')}
               placeholder={label}
               maxLength={MAX_BOARD_TITLE_LENGTH}
               value={item.title}
@@ -133,8 +139,8 @@ export function BoardCard({
             <button
               ref={pickerButtonRef}
               type="button"
-              aria-label="Cor e etiqueta"
-              title="Cor e etiqueta"
+              aria-label={tr('boardCard.corEEtiqueta')}
+              title={tr('boardCard.corEEtiqueta')}
               aria-expanded={picking}
               onClick={() => setPicking((open) => !open)}
             >
@@ -142,8 +148,8 @@ export function BoardCard({
             </button>
             <button
               type="button"
-              aria-label="Salvar bloco"
-              title="Salvar"
+              aria-label={tr('boardCard.salvarBloco')}
+              title={tr('boardCard.salvar')}
               data-sound="confirm"
               onClick={() => {
                 setPicking(false)
@@ -159,8 +165,8 @@ export function BoardCard({
             {item.url && (
               <button
                 type="button"
-                aria-label="Abrir no navegador"
-                title="Abrir no navegador"
+                aria-label={tr('boardCard.abrirNoNavegador')}
+                title={tr('boardCard.abrirNoNavegador')}
                 onClick={() => window.open(item.url, '_blank')}
               >
                 <ExternalLink size={13} />
@@ -168,8 +174,8 @@ export function BoardCard({
             )}
             <button
               type="button"
-              aria-label="Editar bloco"
-              title="Editar"
+              aria-label={tr('boardCard.editarBloco')}
+              title={tr('boardCard.editar')}
               onClick={() => onEditingChange(true)}
             >
               <Pencil size={13} />
@@ -178,8 +184,8 @@ export function BoardCard({
         )}
         <button
           type="button"
-          aria-label="Excluir bloco"
-          title="Excluir bloco"
+          aria-label={tr('boardCard.excluirBloco')}
+          title={tr('boardCard.excluirBloco')}
           data-sound="delete"
           onClick={onRemove}
         >
@@ -189,7 +195,7 @@ export function BoardCard({
       {editing && picking && (
         <div className="board-card-picker" ref={pickerRef}>
           {item.type === 'text' && (
-            <div role="group" aria-label="Tamanho do texto">
+            <div role="group" aria-label={tr('boardCard.tamanhoDoTexto')}>
               {TEXT_SIZES.map((name, size) => (
                 <button
                   key={name}
@@ -206,12 +212,17 @@ export function BoardCard({
               ))}
             </div>
           )}
-          <div role="group" aria-label={item.type === 'text' ? 'Cor do texto' : 'Cor do bloco'}>
+          <div
+            role="group"
+            aria-label={
+              item.type === 'text' ? tr('boardCard.corDoTexto') : tr('boardCard.corDoBloco')
+            }
+          >
             <button
               type="button"
               className="board-swatch"
-              aria-label="Sem cor"
-              title="Sem cor"
+              aria-label={tr('boardCard.semCor')}
+              title={tr('boardCard.semCor')}
               aria-pressed={item.color === null}
               onClick={() => onChange({ color: null })}
             />
@@ -229,7 +240,7 @@ export function BoardCard({
             ))}
           </div>
           <input
-            aria-label="Etiqueta do bloco"
+            aria-label={tr('boardCard.etiquetaDoBloco')}
             placeholder="Etiqueta (opcional)"
             maxLength={MAX_BOARD_LABEL_LENGTH}
             value={item.label}
@@ -253,7 +264,7 @@ export function BoardCard({
           key={side}
           type="button"
           className={`board-card-port ${side}`}
-          aria-label={`Puxar ligação ${SIDE_NAMES[side]}`}
+          aria-label={tr('boardCard.puxarLigacao', { v: SIDE_NAMES[side] })}
           onPointerDown={(event) => onLinkStart(event, side)}
         />
       ))}
@@ -321,15 +332,15 @@ function CardBody({
       }
       return (
         <textarea
-          aria-label="Texto do bloco"
+          aria-label={tr('boardCard.textoDoBloco')}
           placeholder={
             item.type === 'code'
-              ? 'Cole o código aqui…'
+              ? tr('boardCard.coleOCodigoAqui')
               : item.type === 'quote'
-                ? 'Cole a citação aqui…'
+                ? tr('boardCard.coleACitacaoAqui')
                 : item.type === 'note'
-                  ? 'Escreva em Markdown…'
-                  : 'Escreva aqui…'
+                  ? tr('boardCard.escrevaEmMarkdown')
+                  : tr('boardCard.escrevaAqui')
           }
           spellCheck={item.type !== 'code'}
           maxLength={MAX_BOARD_TEXT_LENGTH}
@@ -367,21 +378,21 @@ function Checklist({
         <li key={entry.id} className={entry.done ? 'done' : undefined}>
           <input
             type="checkbox"
-            aria-label={`Marcar ${entry.text}`}
+            aria-label={tr('boardCard.marcar', { text: entry.text })}
             checked={entry.done}
             onChange={(event) => update(entry.id, { done: event.target.checked })}
           />
           {editing ? (
             <>
               <input
-                aria-label="Item da lista"
+                aria-label={tr('boardCard.itemDaLista')}
                 maxLength={MAX_BOARD_TITLE_LENGTH}
                 value={entry.text}
                 onChange={(event) => update(entry.id, { text: event.target.value })}
               />
               <button
                 type="button"
-                aria-label={`Remover ${entry.text}`}
+                aria-label={tr('boardCard.remover', { text: entry.text })}
                 onClick={() =>
                   onChange({ entries: item.entries.filter((other) => other.id !== entry.id) })
                 }
@@ -398,8 +409,8 @@ function Checklist({
         <li>
           <Plus size={13} aria-hidden="true" />
           <input
-            aria-label="Novo item da lista"
-            placeholder="Novo item…"
+            aria-label={tr('boardCard.novoItemDaLista')}
+            placeholder={tr('boardCard.novoItem')}
             maxLength={MAX_BOARD_TITLE_LENGTH}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -465,7 +476,7 @@ function UrlField({
 function ChangeUrl({ onClear }: { onClear: () => void }): React.JSX.Element {
   return (
     <button type="button" className="board-change-url" onClick={onClear}>
-      Trocar endereço
+      {tr('boardCard.trocarEndereco')}
     </button>
   )
 }
@@ -487,16 +498,16 @@ function LinkBody({
         <UrlField
           key={item.url}
           initial={item.url}
-          placeholder="Cole o link"
+          placeholder={tr('boardCard.coleOLink')}
           accepts={isWebUrl}
-          error="Endereço inválido."
+          error={tr('boardCard.enderecoInvalido')}
           onSubmit={(url) => onChange({ url })}
         />
       </label>
       <label className="board-flash-field board-link-field">
-        Descrição
+        {tr('boardCard.descricao')}
         <textarea
-          placeholder="Opcional"
+          placeholder={tr('boardCard.opcional')}
           maxLength={MAX_BOARD_TEXT_LENGTH}
           value={item.text}
           onChange={(event) => onChange({ text: event.target.value })}
@@ -509,7 +520,7 @@ function LinkBody({
 /** Capa montada só com o endereço: nada da página é baixado além do ícone do site. */
 function LinkPreview({ url, text }: { url: string; text: string }): React.JSX.Element {
   const [broken, setBroken] = useState<string[]>([])
-  if (!url) return <p className="board-card-copy">{text || 'Sem endereço.'}</p>
+  if (!url) return <p className="board-card-copy">{text || tr('boardCard.semEndereco')}</p>
   const { hostname, pathname, search, origin } = new URL(url)
   const host = hostname.replace(/^www\./, '')
   const video = youtubeVideoId(url)
@@ -542,8 +553,8 @@ function LinkPreview({ url, text }: { url: string; text: string }): React.JSX.El
         </span>
         <button
           type="button"
-          aria-label="Abrir link"
-          title="Abrir link"
+          aria-label={tr('boardCard.abrirLink')}
+          title={tr('boardCard.abrirLink')}
           onClick={() => window.open(url, '_blank')}
         >
           <ArrowUpRight size={15} />
@@ -566,12 +577,12 @@ function ImageBody({
   const [broken, setBroken] = useState(false)
   if (!item.url)
     return !editing ? (
-      <p className="board-card-copy">Sem imagem.</p>
+      <p className="board-card-copy">{tr('boardCard.semImagem')}</p>
     ) : (
       <UrlField
-        placeholder="Cole o link da imagem (https)"
+        placeholder={tr('boardCard.coleOLinkDaImagem')}
         accepts={(url) => isWebUrl(url) && url.startsWith('https://')}
-        error="Use um endereço https."
+        error={tr('boardCard.useUmEnderecoHttps')}
         onSubmit={(url) => onChange({ url })}
       />
     )
@@ -579,8 +590,7 @@ function ImageBody({
     <>
       {broken ? (
         <p className="board-media-error" role="alert">
-          Não foi possível carregar a imagem. Confira se o link abre direto o arquivo e se há
-          internet.
+          {tr('boardCard.naoFoiPossivelCarregarA')}
         </p>
       ) : (
         <img
@@ -610,12 +620,12 @@ function VideoBody({
   const videoId = youtubeVideoId(item.url)
   if (!videoId)
     return !editing ? (
-      <p className="board-card-copy">Sem vídeo.</p>
+      <p className="board-card-copy">{tr('boardCard.semVideo')}</p>
     ) : (
       <UrlField
-        placeholder="Cole o link do YouTube"
+        placeholder={tr('boardCard.coleOLinkDoYoutube')}
         accepts={(url) => youtubeVideoId(url) !== null}
-        error="Esse não parece um vídeo do YouTube."
+        error={tr('boardCard.esseNaoPareceUmVideo')}
         onSubmit={(url) => onChange({ url })}
       />
     )
@@ -625,12 +635,16 @@ function VideoBody({
         {playing ? (
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`}
-            title={item.title || 'Vídeo do YouTube'}
+            title={item.title || tr('boardCard.videoDoYoutube')}
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
             referrerPolicy="strict-origin-when-cross-origin"
           />
         ) : (
-          <button type="button" aria-label="Tocar vídeo" onClick={() => setPlaying(true)}>
+          <button
+            type="button"
+            aria-label={tr('boardCard.tocarVideo')}
+            onClick={() => setPlaying(true)}
+          >
             <img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt="" draggable={false} />
             <Play size={28} fill="currentColor" aria-hidden="true" />
           </button>

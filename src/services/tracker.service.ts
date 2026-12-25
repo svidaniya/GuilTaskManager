@@ -4,6 +4,7 @@ import * as tasks from '../models/task.model'
 import { atomic } from '../models/database'
 import { ApiError, requireRecord } from '../shared/apiError'
 import type { TimeTrackerState } from '../shared/task'
+import { tr } from '../shared/i18n'
 
 export async function get(): Promise<TimeTrackerState> {
   const totals: Record<string, number> = {}
@@ -34,18 +35,10 @@ export function start(taskId: string): Promise<TimeTrackerState> {
 export function pause(taskId: string, endedAt = new Date()): Promise<TimeTrackerState> {
   return atomic(async () => {
     if (endedAt.getTime() > Date.now())
-      throw new ApiError(
-        400,
-        'VALIDATION_ERROR',
-        'Informe um término válido que não esteja no futuro.'
-      )
+      throw new ApiError(400, 'VALIDATION_ERROR', tr('trackerService.informeUmTerminoValidoQue'))
     const current = (await sessions.findActive()).find((session) => session.taskId === taskId)
     if (current && endedAt <= current.startedAt)
-      throw new ApiError(
-        400,
-        'VALIDATION_ERROR',
-        'O término deve ser posterior ao início do rastreamento.'
-      )
+      throw new ApiError(400, 'VALIDATION_ERROR', tr('trackerService.oTerminoDeveSerPosterior'))
     await sessions.stopForTask(taskId, endedAt)
     return get()
   })

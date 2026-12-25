@@ -21,6 +21,7 @@ declare global {
         onBackupActivity: (callback: (active: boolean) => void) => () => void
         onSyncActivity: (callback: (active: boolean) => void) => () => void
         pickBackupDirectory: () => Promise<string | null>
+        setLanguage: (language: string) => Promise<void>
         getStartOnLogin: () => Promise<{ enabled: boolean; canChange: boolean }>
         setStartOnLogin: (enabled: boolean) => Promise<boolean>
         isWindowVisible: () => Promise<boolean>

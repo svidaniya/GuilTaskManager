@@ -1,3 +1,4 @@
+import { displayName } from '../../../../shared/i18n'
 import { useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import type { TaskStatus, TaskStatusDefinition } from '../../../../shared/task'
@@ -17,7 +18,9 @@ export function StatusPicker({
   const menuRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const definition = statuses.find((item) => item.name === status)
-  const colorStyle = { '--status-color': definition?.color ?? 'var(--status-neutral)' } as React.CSSProperties
+  const colorStyle = {
+    '--status-color': definition?.color ?? 'var(--status-neutral)'
+  } as React.CSSProperties
 
   return (
     <details
@@ -59,7 +62,7 @@ export function StatusPicker({
                 }}
               >
                 <i />
-                <span>{item.name}</span>
+                <span>{displayName(item.name)}</span>
                 {status === item.name && <Check size={14} />}
               </button>
             ))}

@@ -5,15 +5,16 @@ import {
   MINUTES_PER_HOUR
 } from '../../../../shared/config'
 import { Checkbox, NumberInput, SelectPicker, TimePicker } from '../../components/ui'
+import { tr } from '../../../../shared/i18n'
 
 const dayOptions = [
-  { value: '0', label: 'No mesmo dia' },
-  { value: 'after', label: 'Após X dias' }
+  { value: '0', label: tr('templateDateFields.noMesmoDia') },
+  { value: 'after', label: tr('templateDateFields.aposXDias') }
 ]
 
 const timeOptions = [
-  { value: 'fixed', label: 'Horário fixo' },
-  { value: 'after', label: 'Horas e minutos após a ocorrência' }
+  { value: 'fixed', label: tr('templateDateFields.horarioFixo') },
+  { value: 'after', label: tr('templateDateFields.horasEMinutosAposA') }
 ]
 
 function TemplateDateField({
@@ -96,9 +97,9 @@ function TemplateDateField({
       {enabled && (
         <div className="task-template-schedule-controls">
           <div className="form-field">
-            <span>Dia</span>
+            <span>{tr('templateDateFields.dia')}</span>
             <SelectPicker
-              label={`${title}: dia`}
+              label={tr('templateDateFields.dia2', { title })}
               value={dayValue}
               options={dayOptions}
               onChange={(value) => {
@@ -109,20 +110,20 @@ function TemplateDateField({
           </div>
           {dayValue === 'after' && (
             <label className="form-field">
-              <span>Quantidade de dias</span>
+              <span>{tr('templateDateFields.quantidadeDeDias')}</span>
               <NumberInput
                 value={dayOffset ?? 1}
                 min={1}
                 max={MAX_SCHEDULE_DAY_OFFSET}
-                label={`${title}: quantidade de dias`}
+                label={tr('templateDateFields.quantidadeDeDias2', { title })}
                 onChange={setDayOffset}
               />
             </label>
           )}
           <div className="form-field">
-            <span>Horário</span>
+            <span>{tr('ui.horario')}</span>
             <SelectPicker
-              label={`${title}: horário`}
+              label={tr('templateDateFields.horario', { title })}
               value={scheduleMode ?? 'fixed'}
               options={timeOptions}
               onChange={setScheduleMode}
@@ -130,10 +131,10 @@ function TemplateDateField({
           </div>
           {scheduleMode === 'fixed' ? (
             <label className="form-field">
-              <span>Definir horário</span>
+              <span>{tr('templateDateFields.definirHorario')}</span>
               <TimePicker
                 value={fixedTime ?? DEFAULT_SCHEDULE_TIME}
-                label={`${title}: horário fixo`}
+                label={tr('templateDateFields.horarioFixo2', { title })}
                 onChange={(fixedTime) =>
                   onChange({
                     scheduleMode: 'fixed',
@@ -147,22 +148,22 @@ function TemplateDateField({
           ) : (
             <div className="task-template-elapsed-time">
               <label className="form-field">
-                <span>Horas após a ocorrência</span>
+                <span>{tr('templateDateFields.horasAposAOcorrencia')}</span>
                 <NumberInput
                   value={hours}
                   min={0}
                   max={HOURS_PER_DAY - 1}
-                  label="Horas após a ocorrência"
+                  label={tr('templateDateFields.horasAposAOcorrencia')}
                   onChange={(value) => setElapsedPart('hours', value)}
                 />
               </label>
               <label className="form-field">
-                <span>Minutos após a ocorrência</span>
+                <span>{tr('templateDateFields.minutosAposAOcorrencia')}</span>
                 <NumberInput
                   value={minutes}
                   min={0}
                   max={MINUTES_PER_HOUR - 1}
-                  label="Minutos após a ocorrência"
+                  label={tr('templateDateFields.minutosAposAOcorrencia')}
                   onChange={(value) => setElapsedPart('minutes', value)}
                 />
               </label>
@@ -210,12 +211,11 @@ export function TemplateDateFields({
   return (
     <>
       <p className="setting-description task-template-date-note">
-        Escolha o mesmo dia ou quantos dias depois. O horário pode ser fixo ou calculado a partir da
-        ocorrência.
+        {tr('templateDateFields.escolhaOMesmoDiaOu')}
       </p>
       <div className="task-template-date-grid">
         <TemplateDateField
-          title="Início"
+          title={tr('ganttBoard.inicio2')}
           scheduleMode={startScheduleMode}
           dayOffset={startDayOffset}
           fixedTime={startFixedTime}
@@ -230,7 +230,7 @@ export function TemplateDateFields({
           }
         />
         <TemplateDateField
-          title="Vencimento"
+          title={tr('templateDateFields.vencimento')}
           scheduleMode={dueScheduleMode}
           dayOffset={dueDayOffset}
           fixedTime={dueFixedTime}

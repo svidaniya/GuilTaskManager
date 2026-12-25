@@ -12,6 +12,7 @@ import { readablePriorityColor } from '../../../../shared/preferenceColors'
 import { setUiSoundsEnabledAndVolume } from '../../components/uiSounds'
 
 import { PreferencesContext } from './preferencesContext'
+import { tr } from '../../../../shared/i18n'
 
 export function PreferencesProvider({
   children
@@ -41,7 +42,9 @@ export function PreferencesProvider({
       } catch (cause) {
         if (!cancelled)
           setError(
-            cause instanceof Error ? cause.message : 'Não foi possível carregar as preferências.'
+            cause instanceof Error
+              ? cause.message
+              : tr('preferencesProvider.naoFoiPossivelCarregarAs')
           )
       }
     }
@@ -76,7 +79,8 @@ export function PreferencesProvider({
   async function save(next: Preferences): Promise<boolean> {
     if (!loaded) return false
     const colorOnly = (Object.keys(next) as (keyof Preferences)[]).every(
-      (key) => key === 'primaryColor' || key === 'customPrimaryColors' || next[key] === preferences[key]
+      (key) =>
+        key === 'primaryColor' || key === 'customPrimaryColors' || next[key] === preferences[key]
     )
     const validated = validatePreferences(next)
     if (busy.current) {
@@ -92,7 +96,9 @@ export function PreferencesProvider({
       setError('')
       return true
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as preferências.')
+      setError(
+        cause instanceof Error ? cause.message : tr('preferencesProvider.naoFoiPossivelSalvarAs')
+      )
       return false
     } finally {
       busy.current = false

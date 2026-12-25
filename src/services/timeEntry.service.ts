@@ -5,6 +5,7 @@ import { atomic } from '../models/database'
 import type { TimeEntryData } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { conflict, dateRange, rule } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(filters: Parameters<typeof model.findAll>[0] = {}): Promise<TimeEntry[]> {
   return model.findAll(filters)
@@ -17,13 +18,13 @@ async function check(data: TimeEntryData, id?: string): Promise<void> {
   const start = data.startedAt ?? new Date()
   const end = data.endedAt
   dateRange(start, end)
-  rule(!end || end > start, 'A sessão deve ter duração positiva.')
+  rule(!end || end > start, tr('timeEntryService.aSessaoDeveTerDuracao'))
   rule(
     start.getTime() <= Date.now() && (!end || end.getTime() <= Date.now()),
-    'A sessão não pode estar no futuro.'
+    tr('timeEntryService.aSessaoNaoPodeEstar')
   )
   if ((await model.findActive()).some((entry) => entry.id !== id))
-    conflict('Pause o cronômetro antes de alterar sessões.')
+    conflict(tr('timeEntryService.pauseOCronometroAntesDe'))
 }
 export function create(data: TimeEntryData): Promise<TimeEntry> {
   return atomic(async () => {
@@ -42,7 +43,7 @@ export function remove(id: string): Promise<TimeEntry> {
   return atomic(async () => {
     const current = await findById(id)
     if (!current.endedAt || (await model.findActive()).length)
-      conflict('Pause o cronômetro antes de excluir sessões.')
+      conflict(tr('timeEntryService.pauseOCronometroAntesDe2'))
     return model.remove(id)
   })
 }

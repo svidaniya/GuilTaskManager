@@ -1,5 +1,6 @@
 import type { ProfileImportResult } from './profileSync'
 import type { ProfileEntityKey } from './profileEntities'
+import { language, tr } from './i18n'
 
 export const DEFAULT_SYNC_API_URL = 'https://guil-sync-server.vercel.app'
 export const SYNC_STATE_KEY = 'sync.state'
@@ -61,7 +62,7 @@ export interface SyncCommitResult {
 /** "820 KB" ou "3,2 MB", para mostrar quanto foi enviado. */
 export function formatSyncSize(bytes: number): string {
   if (bytes < 1024 ** 2) return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  return `${(bytes / 1024 ** 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+  return `${(bytes / 1024 ** 2).toLocaleString(language(), { maximumFractionDigits: 1 })} MB`
 }
 
 export interface SyncPullResult {
@@ -111,22 +112,19 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
  * A URL base não pode conter credenciais, query ou fragmento.
  */
 export function normalizeSyncApiUrl(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim())
-    throw new Error('Informe a rota da API de sincronização.')
+  if (typeof value !== 'string' || !value.trim()) throw new Error(tr('sync.informeARotaDaApi'))
   let url: URL
   try {
     url = new URL(value.trim())
   } catch {
-    throw new Error('A rota da API de sincronização é inválida.')
+    throw new Error(tr('sync.aRotaDaApiDe'))
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:')
-    throw new Error('A rota da API deve usar http:// (localhost) ou https://.')
+    throw new Error(tr('sync.aRotaDaApiDeve'))
   if (url.protocol === 'http:' && !LOCAL_HOSTS.has(url.hostname))
-    throw new Error('Use https:// para uma API que não esteja em localhost.')
-  if (url.username || url.password)
-    throw new Error('A rota da API não pode conter usuário ou senha.')
-  if (url.search || url.hash)
-    throw new Error('A rota da API não pode conter query string ou fragmento.')
+    throw new Error(tr('sync.useHttpsParaUmaApi'))
+  if (url.username || url.password) throw new Error(tr('sync.aRotaDaApiNao'))
+  if (url.search || url.hash) throw new Error(tr('sync.aRotaDaApiNao2'))
   const path = url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '')
   return `${url.origin}${path}`
 }
@@ -141,9 +139,9 @@ export function isValidSyncToken(value: unknown): value is string {
 }
 
 export function normalizeSyncToken(value: unknown): string {
-  if (typeof value !== 'string') throw new Error('O token é inválido.')
+  if (typeof value !== 'string') throw new Error(tr('syncService.oTokenEInvalido'))
   const token = value.trim()
-  if (!isValidSyncToken(token)) throw new Error('O token é inválido.')
+  if (!isValidSyncToken(token)) throw new Error(tr('syncService.oTokenEInvalido'))
   return token
 }
 

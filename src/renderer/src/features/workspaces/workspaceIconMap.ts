@@ -17,23 +17,24 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { workspaceIcons, type WorkspaceIcon } from '../../../../shared/workspace'
+import { tr } from '../../../../shared/i18n'
 
 const workspaceIconLabels: Record<WorkspaceIcon, string> = {
-  LayoutGrid: 'Geral',
-  Briefcase: 'Trabalho',
-  GraduationCap: 'Estudos',
-  Home: 'Casa',
-  Heart: 'Saúde',
-  Dumbbell: 'Exercícios',
-  BookOpen: 'Leitura',
-  Coffee: 'Pausa',
-  Code2: 'Programação',
-  Target: 'Metas',
-  ListChecks: 'Lista',
-  CalendarDays: 'Agenda',
-  Users: 'Pessoas',
-  Wallet: 'Finanças',
-  Plane: 'Viagem'
+  LayoutGrid: tr('workspaceIconMap.geral'),
+  Briefcase: tr('workspaceIconMap.trabalho'),
+  GraduationCap: tr('workspaceIconMap.estudos'),
+  Home: tr('workspaceIconMap.casa'),
+  Heart: tr('workspaceIconMap.saude'),
+  Dumbbell: tr('workspaceIconMap.exercicios'),
+  BookOpen: tr('workspaceIconMap.leitura'),
+  Coffee: tr('workspaceIconMap.pausa'),
+  Code2: tr('workspaceIconMap.programacao'),
+  Target: tr('workspaceIconMap.metas'),
+  ListChecks: tr('boardTypes.lista'),
+  CalendarDays: tr('workspaceIconMap.agenda'),
+  Users: tr('workspaceIconMap.pessoas'),
+  Wallet: tr('workspaceIconMap.financas'),
+  Plane: tr('workspaceIconMap.viagem')
 }
 
 export const workspaceIconMap: Record<WorkspaceIcon, LucideIcon> = {

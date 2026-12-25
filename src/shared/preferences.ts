@@ -5,6 +5,7 @@ import {
 } from './media'
 import { DEFAULT_SYNC_API_URL, normalizeSyncApiUrl } from './sync'
 import { taskPriorities, type TaskPriority } from './task'
+import { tr } from './i18n'
 
 export interface WorkspaceMusicEffects {
   lowpassEnabled: boolean
@@ -174,7 +175,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function validateReminderSchedule(value: unknown, name: string): TaskReminderOption[] {
-  if (!Array.isArray(value)) throw new Error(`Lembretes de ${name} inválidos.`)
+  if (!Array.isArray(value)) throw new Error(tr('preferences.lembretesDeInvalidos', { name }))
   const options: TaskReminderOption[] = []
   const minutesSeen = new Set<number>()
   for (const option of value) {
@@ -185,15 +186,15 @@ function validateReminderSchedule(value: unknown, name: string): TaskReminderOpt
       option.minutes < 1 ||
       typeof option.enabled !== 'boolean'
     )
-      throw new Error(`Opção de lembrete de ${name} inválida.`)
+      throw new Error(tr('preferences.opcaoDeLembreteDeInvalida', { name }))
     if (minutesSeen.has(option.minutes))
-      throw new Error(`Os intervalos de lembrete de ${name} não podem se repetir.`)
+      throw new Error(tr('preferences.osIntervalosDeLembreteDe', { name }))
     minutesSeen.add(option.minutes)
     options.push({ minutes: option.minutes, enabled: option.enabled })
   }
   for (const minutes of DEFAULT_REMINDER_MINUTES) {
     if (!minutesSeen.has(minutes))
-      throw new Error(`Os intervalos padrão de lembrete de ${name} devem ser mantidos.`)
+      throw new Error(tr('preferences.osIntervalosPadraoDeLembrete', { name }))
   }
   return options.sort((a, b) => a.minutes - b.minutes)
 }
@@ -207,16 +208,16 @@ function defaultTaskReminders(): TaskReminderPreferences {
 
 function validateTaskReminders(value: unknown): TaskReminderPreferences {
   if (value === undefined) return defaultTaskReminders()
-  if (!isRecord(value)) throw new Error('Preferências de lembretes inválidas.')
+  if (!isRecord(value)) throw new Error(tr('preferences.preferenciasDeLembretesInvalidas'))
   return {
-    start: validateReminderSchedule(value.start, 'início'),
-    due: validateReminderSchedule(value.due, 'prazo')
+    start: validateReminderSchedule(value.start, tr('profileDiffView.inicio')),
+    due: validateReminderSchedule(value.due, tr('profileDiffView.prazo'))
   }
 }
 
 function validateTaskOrganization(value: unknown): TaskOrganization {
   if (value === undefined) return { ...DEFAULT_TASK_ORGANIZATION }
-  if (!isRecord(value)) throw new Error('Preferência de agrupamento e ordenação inválida.')
+  if (!isRecord(value)) throw new Error(tr('preferences.preferenciaDeAgrupamentoEOrdenacao'))
   const fields: TaskSortField[] = [
     'title',
     'priority',
@@ -227,9 +228,9 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
     'createdAt'
   ]
   if (!fields.includes(value.field as TaskSortField))
-    throw new Error('Campo de ordenação inválido.')
+    throw new Error(tr('preferences.campoDeOrdenacaoInvalido'))
   if (value.direction !== 'asc' && value.direction !== 'desc')
-    throw new Error('Ordem de classificação inválida.')
+    throw new Error(tr('preferences.ordemDeClassificacaoInvalida'))
   const legacyGroupByStatus = value.groupByStatus
   const groupBy =
     value.groupBy === undefined && typeof legacyGroupByStatus === 'boolean'
@@ -244,7 +245,7 @@ function validateTaskOrganization(value: unknown): TaskOrganization {
     groupBy !== 'priority' &&
     groupBy !== 'workspace'
   )
-    throw new Error('Preferência de agrupamento inválida.')
+    throw new Error(tr('preferences.preferenciaDeAgrupamentoInvalida'))
   return {
     field: value.field as TaskSortField,
     direction: value.direction,
@@ -279,7 +280,7 @@ function validateAutoBackup(value: unknown): AutoBackupPreferences {
         !value.directory.trim() ||
         value.directory.length > 4096))
   )
-    throw new Error('As preferências de backup automático são inválidas.')
+    throw new Error(tr('preferences.asPreferenciasDeBackupAutomatico'))
   return {
     enabled: value.enabled,
     mode: value.mode,
@@ -294,7 +295,7 @@ function validateAutoBackup(value: unknown): AutoBackupPreferences {
 
 /** Strict validation at the persistence boundary; stable priority IDs never change. */
 export function validatePreferences(value: unknown): Preferences {
-  if (!isRecord(value)) throw new Error('Preferências inválidas.')
+  if (!isRecord(value)) throw new Error(tr('appSettingService.preferenciasInvalidas'))
   const rawEffects = value.workspaceMusicEffects ?? DEFAULT_PREFERENCES.workspaceMusicEffects
   if (
     !isRecord(rawEffects) ||
@@ -309,7 +310,7 @@ export function validatePreferences(value: unknown): Preferences {
     rawEffects.reverb < 0 ||
     rawEffects.reverb > 100
   )
-    throw new Error('Os efeitos da música são inválidos.')
+    throw new Error(tr('preferences.osEfeitosDaMusicaSao'))
   const workspaceMusicEffects: WorkspaceMusicEffects = {
     lowpassEnabled: rawEffects.lowpassEnabled,
     lowpass: rawEffects.lowpass,
@@ -321,7 +322,7 @@ export function validatePreferences(value: unknown): Preferences {
     !Array.isArray(rawColors) ||
     rawColors.some((color) => typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))
   )
-    throw new Error('A lista de cores primárias é inválida.')
+    throw new Error(tr('preferences.aListaDeCoresPrimarias'))
   const customPrimaryColors = [
     ...new Set<string>(rawColors.map((color: string) => color.toLowerCase()))
   ]
@@ -331,19 +332,23 @@ export function validatePreferences(value: unknown): Preferences {
     (typeof rawPrimaryColor !== 'string' ||
       !customPrimaryColors.includes(rawPrimaryColor.toLowerCase()))
   )
-    throw new Error('A cor primária selecionada é inválida.')
+    throw new Error(tr('preferences.aCorPrimariaSelecionadaE'))
   const primaryColor = typeof rawPrimaryColor === 'string' ? rawPrimaryColor.toLowerCase() : null
-  if (value.theme !== 'dark' && value.theme !== 'light') throw new Error('Tema inválido.')
+  if (value.theme !== 'dark' && value.theme !== 'light')
+    throw new Error(tr('preferences.temaInvalido'))
   if (value.density !== 'comfortable' && value.density !== 'compact')
-    throw new Error('Densidade inválida.')
-  if (typeof value.reduceMotion !== 'boolean') throw new Error('Preferência de animação inválida.')
+    throw new Error(tr('preferences.densidadeInvalida'))
+  if (typeof value.reduceMotion !== 'boolean')
+    throw new Error(tr('preferences.preferenciaDeAnimacaoInvalida'))
   const customCursor = value.customCursor ?? false
-  if (typeof customCursor !== 'boolean') throw new Error('Preferência de cursor inválida.')
+  if (typeof customCursor !== 'boolean')
+    throw new Error(tr('preferences.preferenciaDeCursorInvalida'))
   const uiSoundsEnabled =
     value.uiSoundsEnabled === undefined
       ? DEFAULT_PREFERENCES.uiSoundsEnabled
       : value.uiSoundsEnabled
-  if (typeof uiSoundsEnabled !== 'boolean') throw new Error('Preferência de sons inválida.')
+  if (typeof uiSoundsEnabled !== 'boolean')
+    throw new Error(tr('preferences.preferenciaDeSonsInvalida'))
   const uiSoundsVolume = value.uiSoundsVolume === undefined ? 100 : value.uiSoundsVolume
   if (
     typeof uiSoundsVolume !== 'number' ||
@@ -351,11 +356,11 @@ export function validatePreferences(value: unknown): Preferences {
     uiSoundsVolume < 0 ||
     uiSoundsVolume > 100
   )
-    throw new Error('O volume dos sons da interface deve estar entre 0 e 100.')
+    throw new Error(tr('preferences.oVolumeDosSonsDa'))
   const workspaceMusicEnabled =
     value.workspaceMusicEnabled === undefined ? true : value.workspaceMusicEnabled
   if (typeof workspaceMusicEnabled !== 'boolean')
-    throw new Error('A preferência da música de fundo é inválida.')
+    throw new Error(tr('preferences.aPreferenciaDaMusicaDe'))
   const workspaceMusicVolume =
     value.workspaceMusicVolume === undefined ? 18 : value.workspaceMusicVolume
   if (
@@ -364,7 +369,7 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceMusicVolume < 0 ||
     workspaceMusicVolume > 100
   )
-    throw new Error('O volume da música deve estar entre 0 e 100.')
+    throw new Error(tr('preferences.oVolumeDaMusicaDeve'))
   const workspaceMusicCustomUrl =
     value.workspaceMusicCustomUrl === undefined ? null : value.workspaceMusicCustomUrl
   if (
@@ -373,7 +378,7 @@ export function validatePreferences(value: unknown): Preferences {
       (!workspaceMusicCustomUrl.startsWith('file:') &&
         !WORKSPACE_MUSIC_URL_PATTERN.test(workspaceMusicCustomUrl)))
   )
-    throw new Error('O arquivo da música personalizada é inválido.')
+    throw new Error(tr('preferences.oArquivoDaMusicaPersonalizada'))
   const workspaceMusicCustomName =
     value.workspaceMusicCustomName === undefined ? null : value.workspaceMusicCustomName
   if (
@@ -382,24 +387,24 @@ export function validatePreferences(value: unknown): Preferences {
       !workspaceMusicCustomName.trim() ||
       workspaceMusicCustomName.length > 255)
   )
-    throw new Error('O nome da música personalizada é inválido.')
+    throw new Error(tr('preferences.oNomeDaMusicaPersonalizada'))
   if ((workspaceMusicCustomUrl === null) !== (workspaceMusicCustomName === null))
-    throw new Error('Os dados da música personalizada estão incompletos.')
+    throw new Error(tr('preferences.osDadosDaMusicaPersonalizada'))
   const isValidWorkspaceBackgroundSource = (source: unknown): source is string =>
     typeof source === 'string' &&
     ((source.length <= MAX_WORKSPACE_BACKGROUND_IMAGE_DATA_LENGTH &&
       WORKSPACE_BACKGROUND_DATA_URL_PATTERN.test(source)) ||
       WORKSPACE_BACKGROUND_URL_PATTERN.test(source))
   const legacyBackgroundSource = value.workspaceBackgroundImage ?? null
-  const legacyBackgroundName = value.workspaceBackgroundImageName ?? 'Imagem personalizada'
+  const legacyBackgroundName =
+    value.workspaceBackgroundImageName ?? tr('workspaceBackgroundSettings.imagemPersonalizada')
   const rawBackgroundImages =
     value.workspaceBackgroundImages === undefined
       ? legacyBackgroundSource === null
         ? []
         : [{ source: legacyBackgroundSource, name: legacyBackgroundName }]
       : value.workspaceBackgroundImages
-  if (!Array.isArray(rawBackgroundImages))
-    throw new Error('A lista de imagens de fundo é inválida.')
+  if (!Array.isArray(rawBackgroundImages)) throw new Error(tr('preferences.aListaDeImagensDe'))
   const workspaceBackgroundImages = rawBackgroundImages.map((image) => {
     if (
       !isRecord(image) ||
@@ -413,7 +418,7 @@ export function validatePreferences(value: unknown): Preferences {
           image.sizeBytes < 0 ||
           image.sizeBytes > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024))
     )
-      throw new Error('Uma imagem da lista de fundos é inválida.')
+      throw new Error(tr('preferences.umaImagemDaListaDe'))
     const sizeBytes =
       image.sizeBytes ??
       (image.source.startsWith('data:image/')
@@ -438,7 +443,7 @@ export function validatePreferences(value: unknown): Preferences {
       workspaceBackgroundImageIndex < 0 ||
       workspaceBackgroundImageIndex >= workspaceBackgroundImages.length)
   )
-    throw new Error('A imagem de fundo selecionada é inválida.')
+    throw new Error(tr('preferences.aImagemDeFundoSelecionada'))
   const workspaceBackgroundOpacity =
     value.workspaceBackgroundOpacity === undefined
       ? DEFAULT_PREFERENCES.workspaceBackgroundOpacity
@@ -449,11 +454,11 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceBackgroundOpacity < 0 ||
     workspaceBackgroundOpacity > 100
   )
-    throw new Error('A opacidade da imagem de fundo deve estar entre 0 e 100.')
+    throw new Error(tr('preferences.aOpacidadeDaImagemDe'))
   const workspaceBackgroundScope =
     value.workspaceBackgroundScope ?? DEFAULT_PREFERENCES.workspaceBackgroundScope
   if (workspaceBackgroundScope !== 'workspace' && workspaceBackgroundScope !== 'window')
-    throw new Error('A área da imagem de fundo é inválida.')
+    throw new Error(tr('preferences.aAreaDaImagemDe'))
   const workspaceBackgroundBlur =
     value.workspaceBackgroundBlur === undefined
       ? DEFAULT_PREFERENCES.workspaceBackgroundBlur
@@ -464,15 +469,13 @@ export function validatePreferences(value: unknown): Preferences {
     workspaceBackgroundBlur < 0 ||
     workspaceBackgroundBlur > MAX_WORKSPACE_BACKGROUND_BLUR
   )
-    throw new Error(
-      `O desfoque da imagem de fundo deve estar entre 0 e ${MAX_WORKSPACE_BACKGROUND_BLUR} px.`
-    )
+    throw new Error(tr('preferences.oDesfoqueDaImagemDe', { MAX_WORKSPACE_BACKGROUND_BLUR }))
   const humanDateLabels =
     value.humanDateLabels === undefined
       ? DEFAULT_PREFERENCES.humanDateLabels
       : value.humanDateLabels
   if (typeof humanDateLabels !== 'boolean')
-    throw new Error('Preferência de datas relativas inválida.')
+    throw new Error(tr('preferences.preferenciaDeDatasRelativasInvalida'))
   const humanDateRange =
     value.humanDateRange === undefined ? DEFAULT_PREFERENCES.humanDateRange : value.humanDateRange
   if (
@@ -481,12 +484,12 @@ export function validatePreferences(value: unknown): Preferences {
     humanDateRange < 1 ||
     humanDateRange > 30
   )
-    throw new Error('Intervalo de datas relativas inválido.')
+    throw new Error(tr('preferences.intervaloDeDatasRelativasInvalido'))
   if (!['home', 'list', 'table', 'kanban', 'gantt'].includes(value.initialView as string))
-    throw new Error('Visualização inicial inválida.')
+    throw new Error(tr('preferences.visualizacaoInicialInvalida'))
   const taskOrganization = validateTaskOrganization(value.taskOrganization)
   const taskReminders = validateTaskReminders(value.taskReminders)
-  if (!isRecord(value.priorities)) throw new Error('Prioridades inválidas.')
+  if (!isRecord(value.priorities)) throw new Error(tr('preferences.prioridadesInvalidas'))
   const priorities = {} as Preferences['priorities']
   const labels = new Set<string>()
   for (const id of PRIORITIES) {
@@ -497,22 +500,22 @@ export function validatePreferences(value: unknown): Preferences {
       !item.label.trim() ||
       item.label.trim().length > 40
     )
-      throw new Error('O nome de cada prioridade deve ter entre 1 e 40 caracteres.')
+      throw new Error(tr('preferences.oNomeDeCadaPrioridade'))
     const label = item.label.trim()
     const normalized = label.toLocaleLowerCase('pt-BR')
-    if (labels.has(normalized)) throw new Error('Use nomes diferentes para cada prioridade.')
+    if (labels.has(normalized)) throw new Error(tr('preferences.useNomesDiferentesParaCada'))
     labels.add(normalized)
     if (typeof item.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.color))
-      throw new Error('A cor deve usar o formato HEX com seis dígitos.')
+      throw new Error(tr('preferences.aCorDeveUsarO'))
     priorities[id] = { label, color: item.color.toLowerCase() }
   }
   const syncApiUrl = normalizeSyncApiUrl(value.syncApiUrl ?? DEFAULT_SYNC_API_URL)
   const syncEnabled = value.syncEnabled === undefined ? false : value.syncEnabled
   if (typeof syncEnabled !== 'boolean')
-    throw new Error('A preferência de sincronização é inválida.')
+    throw new Error(tr('preferences.aPreferenciaDeSincronizacaoE'))
   const syncAutoCommit = value.syncAutoCommit === undefined ? false : value.syncAutoCommit
   if (typeof syncAutoCommit !== 'boolean')
-    throw new Error('A preferência de sincronização automática é inválida.')
+    throw new Error(tr('preferences.aPreferenciaDeSincronizacaoAutomatica'))
   return {
     theme: value.theme,
     workspaceMusicEffects,

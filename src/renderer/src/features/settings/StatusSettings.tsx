@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, CirclePlus, RotateCcw, Trash2 } from 'lucide-react'
 import type { TaskStatusDefinition } from '../../../../shared/task'
 import { Button, ColorPicker, ContentSection, Input, SelectPicker } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { tr } from '../../../../shared/i18n'
 
 export function StatusSettings(): React.JSX.Element {
   const [statuses, setStatuses] = useState<TaskStatusDefinition[]>([])
@@ -21,7 +22,9 @@ export function StatusSettings(): React.JSX.Element {
     apiData.statuses
       .list()
       .then(setStatuses)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Falha ao carregar status.'))
+      .catch((e: unknown) =>
+        setError(e instanceof Error ? e.message : tr('statusSettings.falhaAoCarregarStatus'))
+      )
   }, [])
   async function save(
     input: {
@@ -38,7 +41,7 @@ export function StatusSettings(): React.JSX.Element {
       setStatuses(await apiData.statuses.save(input, previous))
       setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível salvar o status.')
+      setError(e instanceof Error ? e.message : tr('statusSettings.naoFoiPossivelSalvarO'))
     }
   }
   async function remove(item: TaskStatusDefinition, replacement: string): Promise<void> {
@@ -46,7 +49,7 @@ export function StatusSettings(): React.JSX.Element {
       setStatuses(await apiData.statuses.delete(item.name, replacement))
       setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível excluir o status.')
+      setError(e instanceof Error ? e.message : tr('statusSettings.naoFoiPossivelExcluirO'))
     }
   }
   async function reset(): Promise<void> {
@@ -54,38 +57,38 @@ export function StatusSettings(): React.JSX.Element {
       setStatuses(await apiData.statuses.reset())
       setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'N\u00e3o foi poss\u00edvel restaurar os status.')
+      setError(e instanceof Error ? e.message : tr('statusSettings.naoFoiPossivelRestaurarOs'))
     }
   }
   return (
     <>
-      <ContentSection title="Status das tarefas" className="settings-content-section status-settings">
+      <ContentSection
+        title={tr('statusSettings.statusDasTarefas')}
+        className="settings-content-section status-settings"
+      >
         <div className="status-settings-header">
-          <p className="setting-description">
-            Personalize nomes, cores, ordem e as funções especiais.
-          </p>
+          <p className="setting-description">{tr('statusSettings.personalizeNomesCoresOrdemE')}</p>
           <Button
             variant="outline"
             className="status-reset-button"
             type="button"
             onClick={() =>
               setConfirmation({
-                title: 'Restaurar status padrão?',
-                message:
-                  'Status personalizados comuns irão para Pendente; status personalizados de conclusão ou cancelamento serão mapeados para os equivalentes padrão. Tarefas e demais dados serão mantidos.',
-                confirmLabel: 'Restaurar padrões',
+                title: tr('statusSettings.restaurarStatusPadrao'),
+                message: tr('statusSettings.statusPersonalizadosComunsIraoPara'),
+                confirmLabel: tr('prioritySettings.restaurarPadroes'),
                 destructive: false,
                 onConfirm: () => void reset()
               })
             }
           >
-            <RotateCcw size={13} /> Restaurar padrões
+            <RotateCcw size={13} /> {tr('prioritySettings.restaurarPadroes')}
           </Button>
         </div>
         {statuses.map((item, index) => (
           <div className="status-setting-row" key={item.name}>
             <Input
-              aria-label={`Nome do status ${item.name}`}
+              aria-label={tr('statusSettings.nomeDoStatus', { name: item.name })}
               maxLength={40}
               defaultValue={item.name}
               onBlur={(e) => {
@@ -94,12 +97,12 @@ export function StatusSettings(): React.JSX.Element {
               }}
             />
             <ColorPicker
-              label={`Cor de ${item.name}`}
+              label={tr('statusSettings.corDe', { name: item.name })}
               value={item.color}
               onChange={(color) => void save({ ...item, color }, item.name)}
             />
             <SelectPicker
-              label={`Função de ${item.name}`}
+              label={tr('statusSettings.funcaoDe', { name: item.name })}
               value={
                 item.isInitial
                   ? 'initial'
@@ -122,9 +125,9 @@ export function StatusSettings(): React.JSX.Element {
               }
               options={[
                 { value: 'normal', label: 'Normal' },
-                { value: 'initial', label: 'Inicial' },
-                { value: 'completed', label: 'Conclusão' },
-                { value: 'cancelled', label: 'Cancelamento' }
+                { value: 'initial', label: tr('statusSettings.inicial') },
+                { value: 'completed', label: tr('statusSettings.conclusao') },
+                { value: 'cancelled', label: tr('statusSettings.cancelamento') }
               ]}
             />
             <Button
@@ -132,8 +135,8 @@ export function StatusSettings(): React.JSX.Element {
               className="settings-icon-button"
               type="button"
               iconOnly
-              aria-label={`Mover ${item.name} para cima`}
-              title="Mover para cima"
+              aria-label={tr('statusSettings.moverParaCima', { name: item.name })}
+              title={tr('statusSettings.moverParaCima2')}
               disabled={index === 0}
               onClick={() => void save({ ...item, position: index - 1 }, item.name)}
             >
@@ -144,8 +147,8 @@ export function StatusSettings(): React.JSX.Element {
               className="settings-icon-button"
               type="button"
               iconOnly
-              aria-label={`Mover ${item.name} para baixo`}
-              title="Mover para baixo"
+              aria-label={tr('statusSettings.moverParaBaixo', { name: item.name })}
+              title={tr('statusSettings.moverParaBaixo2')}
               disabled={index === statuses.length - 1}
               onClick={() => void save({ ...item, position: index + 1 }, item.name)}
             >
@@ -156,16 +159,19 @@ export function StatusSettings(): React.JSX.Element {
               className="settings-icon-button"
               type="button"
               iconOnly
-              aria-label={`Excluir status ${item.name}`}
-              title="Excluir status"
+              aria-label={tr('statusSettings.excluirStatus', { name: item.name })}
+              title={tr('statusSettings.excluirStatus2')}
               disabled={item.isInitial || item.isCompleted || item.isCancelled}
               onClick={() => {
                 const replacement = statuses.find((other) => other.name !== item.name)?.name
                 if (!replacement) return
                 setConfirmation({
-                  title: 'Excluir status?',
-                  message: `Excluir o status “${item.name}”? As tarefas associadas serão mantidas e movidas para “${replacement}”.`,
-                  confirmLabel: 'Excluir status',
+                  title: tr('statusSettings.excluirStatus3'),
+                  message: tr('statusSettings.excluirOStatusAsTarefas', {
+                    name: item.name,
+                    replacement
+                  }),
+                  confirmLabel: tr('statusSettings.excluirStatus2'),
                   onConfirm: () => void remove(item, replacement)
                 })
               }}
@@ -182,16 +188,20 @@ export function StatusSettings(): React.JSX.Element {
           }}
         >
           <Input
-            aria-label="Nome do novo status"
-            placeholder="Novo status"
+            aria-label={tr('statusSettings.nomeDoNovoStatus')}
+            placeholder={tr('statusSettings.novoStatus')}
             maxLength={40}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
-          <ColorPicker label="Cor do novo status" value={color} onChange={setColor} />
+          <ColorPicker
+            label={tr('statusSettings.corDoNovoStatus')}
+            value={color}
+            onChange={setColor}
+          />
           <Button variant="primary" className="settings-add-button" type="submit">
-            <CirclePlus size={14} /> Adicionar
+            <CirclePlus size={14} /> {tr('statusSettings.adicionar')}
           </Button>
         </form>
         {error && (

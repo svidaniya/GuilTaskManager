@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import * as service from '../services/autoBackup.service'
 import { ApiError } from '../shared/apiError'
 import * as v from './validation'
+import { tr } from '../shared/i18n'
 
 export async function status(_request: Request, response: Response): Promise<void> {
   response.json({ data: await service.status() })
@@ -14,9 +15,9 @@ export async function run(_request: Request, response: Response): Promise<void> 
     throw new ApiError(
       500,
       'BACKUP_FAILED',
-      `Não foi possível gravar o backup: ${
-        error instanceof Error ? error.message : 'erro desconhecido.'
-      }`
+      tr('backupController.naoFoiPossivelGravarO', {
+        v: error instanceof Error ? error.message : tr('backupController.erroDesconhecido')
+      })
     )
   }
 }

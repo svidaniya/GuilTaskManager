@@ -1,4 +1,5 @@
 import { ApiError } from './apiError'
+import { tr } from './i18n'
 
 /** Mural de uma tarefa: blocos soltos num espaço livre e ligações entre eles. */
 
@@ -133,33 +134,33 @@ function invalid(message: string): never {
 
 function record(value: unknown, keys: readonly string[], where: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
-    invalid(`${where} inválido.`)
+    invalid(tr('board.invalido', { where }))
   for (const key of Object.keys(value))
-    if (!keys.includes(key)) invalid(`Campo não permitido em ${where}: ${key}.`)
+    if (!keys.includes(key)) invalid(tr('profileValidation.campoNaoPermitidoEm', { where, key }))
   return value as Record<string, unknown>
 }
 
 function list(value: unknown, max: number, where: string): unknown[] {
-  if (!Array.isArray(value)) invalid(`${where} deve ser uma lista.`)
-  if (value.length > max) invalid(`${where} aceita no máximo ${max} itens.`)
+  if (!Array.isArray(value)) invalid(tr('board.deveSerUmaLista', { where }))
+  if (value.length > max) invalid(tr('board.aceitaNoMaximoItens', { where, max }))
   return value
 }
 
 function text(value: unknown, max: number, where: string): string {
-  if (typeof value !== 'string' || value.length > max) invalid(`${where} é inválido.`)
+  if (typeof value !== 'string' || value.length > max) invalid(tr('board.eInvalido', { where }))
   return value
 }
 
 function id(value: unknown, seen: Set<string>, where: string): string {
   if (typeof value !== 'string' || !/^[\w-]{1,64}$/.test(value) || seen.has(value))
-    invalid(`Identificador inválido ou repetido em ${where}.`)
+    invalid(tr('board.identificadorInvalidoOuRepetidoEm', { where }))
   seen.add(value)
   return value
 }
 
 function measure(value: unknown, min: number, max: number, where: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
-    invalid(`${where} é inválido.`)
+    invalid(tr('board.eInvalido', { where }))
   return Math.round(value)
 }
 
@@ -188,29 +189,29 @@ const ITEM_KEYS = [
 function extras(item: Record<string, unknown>): Partial<BoardItem> {
   const result: Partial<BoardItem> = {}
   if (item.value !== undefined)
-    result.value = measure(item.value, 0, MAX_BOARD_COUNT, 'O valor do bloco')
+    result.value = measure(item.value, 0, MAX_BOARD_COUNT, tr('board.oValorDoBloco'))
   if (item.total !== undefined)
-    result.total = measure(item.total, 1, MAX_BOARD_COUNT, 'O total do bloco')
+    result.total = measure(item.total, 1, MAX_BOARD_COUNT, tr('board.oTotalDoBloco'))
   if (item.date !== undefined) {
-    const date = text(item.date, 10, 'A data do bloco')
-    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) invalid('A data do bloco é inválida.')
+    const date = text(item.date, 10, tr('board.aDataDoBloco'))
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) invalid(tr('board.aDataDoBlocoE'))
     result.date = date
   }
-  if (item.size !== undefined) result.size = measure(item.size, 0, 3, 'O tamanho do texto')
+  if (item.size !== undefined) result.size = measure(item.size, 0, 3, tr('board.oTamanhoDoTexto'))
   if (item.answer !== undefined)
-    result.answer = text(item.answer, MAX_BOARD_TEXT_LENGTH, 'A resposta do bloco')
+    result.answer = text(item.answer, MAX_BOARD_TEXT_LENGTH, tr('board.aRespostaDoBloco'))
   if (item.rows !== undefined)
     result.rows = list(item.rows, MAX_BOARD_ROWS, 'A tabela').map((row) =>
-      list(row, MAX_BOARD_COLUMNS, 'A linha da tabela').map((cell) =>
-        text(cell, MAX_BOARD_TITLE_LENGTH, 'A célula da tabela')
+      list(row, MAX_BOARD_COLUMNS, tr('board.aLinhaDaTabela')).map((cell) =>
+        text(cell, MAX_BOARD_TITLE_LENGTH, tr('board.aCelulaDaTabela'))
       )
     )
-  if (item.ref !== undefined) result.ref = text(item.ref, 64, 'A tarefa do atalho')
+  if (item.ref !== undefined) result.ref = text(item.ref, 64, tr('board.aTarefaDoAtalho'))
   return result
 }
 
 export function validateBoardContent(value: unknown): BoardContent {
-  const content = record(value, ['items', 'links'], 'Mural')
+  const content = record(value, ['items', 'links'], tr('board.mural'))
   const itemIds = new Set<string>()
   // O antigo bloco de seta virou um estilo de ligação; blocos já salvos são descartados.
   const dropped = new Set<unknown>()
@@ -221,32 +222,43 @@ export function validateBoardContent(value: unknown): BoardContent {
     return false
   })
   const items = rawItems.map((raw): BoardItem => {
-    const item = record(raw, ITEM_KEYS, 'Bloco do mural')
-    if (!BOARD_ITEM_TYPES.includes(item.type as BoardItemType)) invalid('Tipo de bloco inválido.')
+    const item = record(raw, ITEM_KEYS, tr('board.blocoDoMural'))
+    if (!BOARD_ITEM_TYPES.includes(item.type as BoardItemType))
+      invalid(tr('board.tipoDeBlocoInvalido'))
     if (item.color !== null && !BOARD_COLORS.includes(item.color as BoardColor))
-      invalid('Cor de bloco inválida.')
-    const url = text(item.url, MAX_BOARD_URL_LENGTH, 'O endereço do bloco')
-    if (url && !isWebUrl(url)) invalid('O endereço deve começar com http:// ou https://.')
+      invalid(tr('board.corDeBlocoInvalida'))
+    const url = text(item.url, MAX_BOARD_URL_LENGTH, tr('board.oEnderecoDoBloco'))
+    if (url && !isWebUrl(url)) invalid(tr('board.oEnderecoDeveComecarCom'))
     const entryIds = new Set<string>()
     return {
-      id: id(item.id, itemIds, 'bloco do mural'),
+      id: id(item.id, itemIds, tr('board.blocoDoMural2')),
       type: item.type as BoardItemType,
-      x: measure(item.x, -MAX_BOARD_COORDINATE, MAX_BOARD_COORDINATE, 'A posição do bloco'),
-      y: measure(item.y, -MAX_BOARD_COORDINATE, MAX_BOARD_COORDINATE, 'A posição do bloco'),
-      width: measure(item.width, MIN_BOARD_ITEM_WIDTH, MAX_BOARD_ITEM_SIZE, 'A largura do bloco'),
-      height: measure(item.height, MIN_BOARD_ITEM_HEIGHT, MAX_BOARD_ITEM_SIZE, 'A altura do bloco'),
+      x: measure(item.x, -MAX_BOARD_COORDINATE, MAX_BOARD_COORDINATE, tr('board.aPosicaoDoBloco')),
+      y: measure(item.y, -MAX_BOARD_COORDINATE, MAX_BOARD_COORDINATE, tr('board.aPosicaoDoBloco')),
+      width: measure(
+        item.width,
+        MIN_BOARD_ITEM_WIDTH,
+        MAX_BOARD_ITEM_SIZE,
+        tr('board.aLarguraDoBloco')
+      ),
+      height: measure(
+        item.height,
+        MIN_BOARD_ITEM_HEIGHT,
+        MAX_BOARD_ITEM_SIZE,
+        tr('board.aAlturaDoBloco')
+      ),
       color: item.color as BoardColor | null,
-      label: text(item.label, MAX_BOARD_LABEL_LENGTH, 'A etiqueta do bloco'),
-      title: text(item.title, MAX_BOARD_TITLE_LENGTH, 'O título do bloco'),
-      text: text(item.text, MAX_BOARD_TEXT_LENGTH, 'O texto do bloco'),
+      label: text(item.label, MAX_BOARD_LABEL_LENGTH, tr('board.aEtiquetaDoBloco')),
+      title: text(item.title, MAX_BOARD_TITLE_LENGTH, tr('board.oTituloDoBloco')),
+      text: text(item.text, MAX_BOARD_TEXT_LENGTH, tr('board.oTextoDoBloco')),
       url,
       ...extras(item),
-      entries: list(item.entries, MAX_BOARD_ENTRIES, 'A lista do bloco').map((rawEntry) => {
-        const entry = record(rawEntry, ['id', 'text', 'done'], 'Item da lista')
-        if (typeof entry.done !== 'boolean') invalid('Item da lista inválido.')
+      entries: list(item.entries, MAX_BOARD_ENTRIES, tr('board.aListaDoBloco')).map((rawEntry) => {
+        const entry = record(rawEntry, ['id', 'text', 'done'], tr('boardCard.itemDaLista'))
+        if (typeof entry.done !== 'boolean') invalid(tr('board.itemDaListaInvalido'))
         return {
-          id: id(entry.id, entryIds, 'item da lista'),
-          text: text(entry.text, MAX_BOARD_TITLE_LENGTH, 'O item da lista'),
+          id: id(entry.id, entryIds, tr('board.itemDaLista')),
+          text: text(entry.text, MAX_BOARD_TITLE_LENGTH, tr('board.oItemDaLista')),
           done: entry.done
         }
       })
@@ -254,7 +266,7 @@ export function validateBoardContent(value: unknown): BoardContent {
   })
   const linkIds = new Set<string>()
   const pairs = new Set<string>()
-  const rawLinks = list(content.links, MAX_BOARD_LINKS, 'As ligações').filter((raw) => {
+  const rawLinks = list(content.links, MAX_BOARD_LINKS, tr('board.asLigacoes')).filter((raw) => {
     const link = raw as { from?: unknown; to?: unknown } | null
     return !dropped.has(link?.from) && !dropped.has(link?.to)
   })
@@ -262,30 +274,30 @@ export function validateBoardContent(value: unknown): BoardContent {
     const link = record(
       raw,
       ['id', 'from', 'to', 'fromSide', 'toSide', 'dashed', 'arrow'],
-      'Ligação do mural'
+      tr('board.ligacaoDoMural')
     )
     const from = String(link.from)
     const to = String(link.to)
     if (from === to || !itemIds.has(from) || !itemIds.has(to))
-      invalid('Uma ligação aponta para um bloco inexistente.')
+      invalid(tr('board.umaLigacaoApontaParaUm'))
     const pair = [from, to].sort().join('/')
-    if (pairs.has(pair)) invalid('Dois blocos só podem ter uma ligação entre si.')
+    if (pairs.has(pair)) invalid(tr('board.doisBlocosSoPodemTer'))
     pairs.add(pair)
     const sides: Pick<BoardLink, 'fromSide' | 'toSide' | 'dashed' | 'arrow'> = {}
     if (link.dashed !== undefined) {
-      if (typeof link.dashed !== 'boolean') invalid('Estilo de ligação inválido.')
+      if (typeof link.dashed !== 'boolean') invalid(tr('board.estiloDeLigacaoInvalido'))
       sides.dashed = link.dashed
     }
     if (link.arrow !== undefined) {
-      if (link.arrow !== 'end' && link.arrow !== 'both') invalid('Seta de ligação inválida.')
+      if (link.arrow !== 'end' && link.arrow !== 'both') invalid(tr('board.setaDeLigacaoInvalida'))
       sides.arrow = link.arrow
     }
     for (const key of ['fromSide', 'toSide'] as const) {
       if (link[key] === undefined) continue
-      if (!BOARD_SIDES.includes(link[key] as BoardSide)) invalid('Lado de ligação inválido.')
+      if (!BOARD_SIDES.includes(link[key] as BoardSide)) invalid(tr('board.ladoDeLigacaoInvalido'))
       sides[key] = link[key] as BoardSide
     }
-    return { id: id(link.id, linkIds, 'ligação do mural'), from, to, ...sides }
+    return { id: id(link.id, linkIds, tr('board.ligacaoDoMural2')), from, to, ...sides }
   })
   return { items, links }
 }

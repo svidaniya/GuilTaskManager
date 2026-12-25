@@ -7,6 +7,7 @@ import type { TagData } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { MAX_TAGS } from '../shared/config'
 import { conflict, uniqueName } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(filters: Parameters<typeof model.findAll>[0] = {}): Promise<Tag[]> {
   return model.findAll(filters)
@@ -17,7 +18,7 @@ export async function findById(id: string): Promise<Tag> {
 export function create(data: TagData): Promise<Tag> {
   return atomic(async () => {
     const all = await model.findAll()
-    if (MAX_TAGS > 0 && all.length >= MAX_TAGS) conflict('Limite de tags atingido.')
+    if (MAX_TAGS > 0 && all.length >= MAX_TAGS) conflict(tr('tagService.limiteDeTagsAtingido'))
     uniqueName(all, data.name)
     return model.create(data)
   })

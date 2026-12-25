@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import icon from '../../../../resources/icon.png'
+import { tr } from '../../../shared/i18n'
 
 function TitleBar(): React.JSX.Element {
   const [maximized, setMaximized] = useState(false)
@@ -11,7 +12,7 @@ function TitleBar(): React.JSX.Element {
     return window.api.window.onMaximizedChange(setMaximized)
   }, [])
 
-  const maximizeLabel = maximized ? 'Restaurar' : 'Maximizar'
+  const maximizeLabel = maximized ? tr('titleBar.restaurar') : tr('titleBar.maximizar')
   return (
     <header className="titlebar">
       <div className="titlebar-brand">
@@ -19,7 +20,11 @@ function TitleBar(): React.JSX.Element {
         <span>GuiL</span>
       </div>
       <div className="titlebar-controls">
-        <button type="button" aria-label="Minimizar" onClick={window.api.window.minimize}>
+        <button
+          type="button"
+          aria-label={tr('titleBar.minimizar')}
+          onClick={window.api.window.minimize}
+        >
           <Minus size={15} />
         </button>
         <button
@@ -33,7 +38,7 @@ function TitleBar(): React.JSX.Element {
         <button
           type="button"
           className="titlebar-close"
-          aria-label="Fechar"
+          aria-label={tr('modal.fechar')}
           onClick={window.api.window.close}
         >
           <X size={16} />

@@ -68,10 +68,13 @@ export function ProfileGate(): React.JSX.Element {
       })
     }, 600)
   }
-  useEffect(() => () => {
-    if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current)
-    delete document.documentElement.dataset.screenTransition
-  }, [])
+  useEffect(
+    () => () => {
+      if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current)
+      delete document.documentElement.dataset.screenTransition
+    },
+    []
+  )
   useEffect(() => {
     let cancelled = false
     apiData.profiles
@@ -119,12 +122,17 @@ export function ProfileGate(): React.JSX.Element {
       return
     }
     let cancelled = false
-    apiData.profiles.databasePath(editing.id).then((path) => {
-      if (!cancelled) setProfileDatabasePath(path)
-    }).catch(() => {
-      if (!cancelled) setProfileDatabasePath(null)
-    })
-    return () => { cancelled = true }
+    apiData.profiles
+      .databasePath(editing.id)
+      .then((path) => {
+        if (!cancelled) setProfileDatabasePath(path)
+      })
+      .catch(() => {
+        if (!cancelled) setProfileDatabasePath(null)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [editing])
   async function run(action: () => Promise<void>): Promise<void> {
     setBusy(true)
@@ -132,7 +140,7 @@ export function ProfileGate(): React.JSX.Element {
     try {
       await action()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível acessar o perfil.')
+      setError(cause instanceof Error ? cause.message : tr('profileGate.naoFoiPossivelAcessarO'))
     } finally {
       setBusy(false)
     }
@@ -149,396 +157,408 @@ export function ProfileGate(): React.JSX.Element {
   if (active)
     return (
       <>
-      <PreferencesProvider key={active.id}>
-                <ButtonSoundEffects />
-        {error && (
-          <Modal
-            title="Não foi possível trocar de perfil"
-            onClose={() => setError('')}
-          >
-            <p role="alert">{error}</p>
-          </Modal>
-        )}
-        <App
-          profile={active}
-          onSwitchProfile={() =>
-              {
-                setSelectingProfile(false)
-                void run(async () => {
-                  await apiData.profiles.leave()
-                  transitionScreen(() => {
-                    setActive(null)
-                    void load()
-                  })
+        <PreferencesProvider key={active.id}>
+          <ButtonSoundEffects />
+          {error && (
+            <Modal title={tr('profileGate.naoFoiPossivelTrocarDe')} onClose={() => setError('')}>
+              <p role="alert">{error}</p>
+            </Modal>
+          )}
+          <App
+            profile={active}
+            onSwitchProfile={() => {
+              setSelectingProfile(false)
+              void run(async () => {
+                await apiData.profiles.leave()
+                transitionScreen(() => {
+                  setActive(null)
+                  void load()
                 })
-              }
-          }
-        />
-      </PreferencesProvider>
+              })
+            }}
+          />
+        </PreferencesProvider>
       </>
     )
   if (initializing) return <main className="profile-picker-initializing" aria-busy="true" />
   return (
     <>
       <main className="profile-picker">
-      <ButtonSoundEffects />
-      <div className="profile-brand">
-        <img className="profile-brand-icon" src={appIcon} alt="" aria-hidden="true" />
-        GuiL
-      </div>
-      <section className="profile-picker-content" aria-labelledby="profiles-title">
-        <p className="eyebrow">Tudo começa com o seu espaço</p>
-        <h1 id="profiles-title">Quem vai se organizar hoje?</h1>
-        <p className="page-description">
-          Cada perfil tem suas tarefas, preferências e histórico. Tudo neste computador.
-        </p>
-        {!loaded ? (
-          <div role="status">
-            {error || 'Carregando perfis…'}
-            {error && (
-              <Button data-hover-sound onClick={() => void load()}>
-                Tentar novamente
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="profile-grid" aria-busy={busy || selectingProfile}>
-              {profiles.map((profile) => (
+        <ButtonSoundEffects />
+        <div className="profile-brand">
+          <img className="profile-brand-icon" src={appIcon} alt="" aria-hidden="true" />
+          GuiL
+        </div>
+        <section className="profile-picker-content" aria-labelledby="profiles-title">
+          <p className="eyebrow">{tr('profileGate.tudoComecaComOSeu')}</p>
+          <h1 id="profiles-title">{tr('profileGate.quemVaiSeOrganizarHoje')}</h1>
+          <p className="page-description">{tr('profileGate.cadaPerfilTemSuasTarefas')}</p>
+          {!loaded ? (
+            <div role="status">
+              {error || tr('profileGate.carregandoPerfis')}
+              {error && (
+                <Button data-hover-sound onClick={() => void load()}>
+                  {tr('taskBoard.tentarNovamente')}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="profile-grid" aria-busy={busy || selectingProfile}>
+                {profiles.map((profile) => (
+                  <button
+                    type="button"
+                    key={profile.id}
+                    className="profile-choice"
+                    data-sound="dedicated"
+                    data-hover-sound
+                    aria-label={tr('profileGate.perfil', {
+                      v: manage ? tr('boardCard.editar') : tr('profileGate.abrir'),
+                      name: profile.name
+                    })}
+                    disabled={busy || selectingProfile}
+                    onClick={() =>
+                      manage
+                        ? edit(profile)
+                        : void (async () => {
+                            playUiSound('profileEnter')
+                            setSelectingProfile(true)
+                            const activationResult: { profile: Profile | null } = { profile: null }
+                            await run(async () => {
+                              const activated = await apiData.profiles.activate(profile.id)
+                              activationResult.profile = activated
+                            })
+                            if (activationResult.profile) {
+                              transitionScreen(() => {
+                                setActive(activationResult.profile!)
+                                setSelectingProfile(false)
+                              })
+                            }
+                            if (!activationResult.profile) {
+                              setSelectingProfile(false)
+                            }
+                          })()
+                    }
+                  >
+                    <span className="profile-tile">
+                      <ProfileAvatar profile={profile} />
+                      {manage && <Pencil size={20} className="profile-edit-mark" />}
+                    </span>
+                    <span>{profile.name}</span>
+                  </button>
+                ))}
                 <button
                   type="button"
-                  key={profile.id}
                   className="profile-choice"
-                  data-sound="dedicated"
                   data-hover-sound
-                  aria-label={`${manage ? 'Editar' : 'Abrir'} perfil ${profile.name}`}
                   disabled={busy || selectingProfile}
-                  onClick={() =>
-                    manage
-                      ? edit(profile)
-                      : void (async () => {
-                          playUiSound('profileEnter')
-                          setSelectingProfile(true)
-                          const activationResult: { profile: Profile | null } = { profile: null }
-                          await run(async () => {
-                            const activated = await apiData.profiles.activate(profile.id)
-                            activationResult.profile = activated
-
-                          })
-                          if (activationResult.profile) {
-                            transitionScreen(() => {
-                              setActive(activationResult.profile!)
-                              setSelectingProfile(false)
-                            })
-                          }
-                          if (!activationResult.profile) {
-                            setSelectingProfile(false)
-                          }
-                        })()
-                  }
+                  onClick={() => edit('new')}
                 >
-                  <span className="profile-tile">
-                    <ProfileAvatar profile={profile} />
-                    {manage && <Pencil size={20} className="profile-edit-mark" />}
+                  <span className="profile-tile profile-add">
+                    <Plus size={36} />
                   </span>
-                  <span>{profile.name}</span>
+                  <span>{tr('profileGate.adicionarPerfil')}</span>
                 </button>
-              ))}
-              <button
-                type="button"
-                className="profile-choice"
-                data-hover-sound
-                disabled={busy || selectingProfile}
-                onClick={() => edit('new')}
-              >
-                <span className="profile-tile profile-add">
-                  <Plus size={36} />
-                </span>
-                <span>Adicionar perfil</span>
-              </button>
-            </div>
-            {profiles.length > 0 && (
-              <Button
-                variant="outline"
-                data-hover-sound
-                disabled={busy || selectingProfile}
-                onClick={() => setManage(!manage)}
-              >
-                {manage ? 'Concluir' : 'Gerenciar perfis'}
-              </Button>
-            )}
-          </>
-        )}
-        {error && loaded && !editing && (
-          <p className="setting-feedback error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
-      {editing && (
-        <Modal
-          title={
-            confirmDelete
-              ? 'Excluir perfil?'
-              : editing === 'new'
-                ? 'Adicionar perfil'
-                : 'Editar perfil'
-          }
-          busy={busy}
-          attention={confirmDelete}
-          onClose={() => setEditing(null)}
-        >
-          {confirmDelete && editing !== 'new' ? (
-            <>
-              <p>
-                Excluir o perfil <strong>{editing.name}</strong>?
-              </p>
-              <p className="setting-description">
-                As tarefas, tags, status, histórico, preferências e cópias de recuperação deste
-                perfil serão apagados deste computador. Essa ação não pode ser desfeita. Os outros
-                perfis e os backups exportados serão mantidos.
-              </p>
-              <p className="setting-description">
-                A exclusão é permanente. Cancele se quiser manter os dados em vez de
-                continuar.
-              </p>
-              {error && (
-                <p className="setting-feedback error" role="alert">
-                  {error}
-                </p>
-              )}
-              <div className="profile-actions">
-                <Button data-sound="back"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmDelete(false)
-                    setError('')
-                  }}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="destructive"
-                  data-sound="delete"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await apiData.profiles.delete(editing.id)
-
-                      setEditing(null)
-                      setConfirmDelete(false)
-                      setManage(false)
-                      await load()
-                    })
-                  }
-                >
-                  <Trash2 size={16} />
-                  {busy ? 'Excluindo…' : 'Excluir definitivamente'}
-                </Button>
               </div>
+              {profiles.length > 0 && (
+                <Button
+                  variant="outline"
+                  data-hover-sound
+                  disabled={busy || selectingProfile}
+                  onClick={() => setManage(!manage)}
+                >
+                  {manage ? tr('ui.concluir') : tr('profileGate.gerenciarPerfis')}
+                </Button>
+              )}
             </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void run(async () => {
-                  await apiData.profiles.save(
-                    { name, avatar },
-                    editing === 'new' ? undefined : editing.id
-                  )
-                  await load()
-                  setEditing(null)
-                })
-              }}
-            >
-              <fieldset disabled={busy} className="profile-form">
-                <legend className="sr-only">Dados do perfil</legend>
-                <div className="profile-photo-editor">
-                  <span className="profile-tile profile-photo-preview">
-                    <ProfileAvatar profile={{ name, avatar }} />
-                  </span>
-                  <div className="profile-photo-details">
-                    <span className="preference-label">Foto do perfil</span>
-                    <p className="setting-description">PNG, JPEG ou WebP. Até 2 MB.</p>
-                    <div className="profile-photo-actions">
-                      <label className="ui-button ui-button-secondary profile-file">
-                        Importar foto
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="sr-only"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0]
-                            if (!file) return
-                            if (
-                              file.size > MAX_PROFILE_AVATAR_SIZE_BYTES ||
-                              !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
-                            ) {
-                              setError(
-                                `Escolha uma foto PNG, JPEG ou WebP de até ${MAX_PROFILE_AVATAR_SIZE_MB} MB.`
-                              )
-                              return
-                            }
-                            const reader = new FileReader()
-                            reader.onload = () => {
-                              setAvatar(String(reader.result))
-                              setError('')
-                            }
-                            reader.onerror = () => setError('Não foi possível ler a foto.')
-                            reader.readAsDataURL(file)
-                          }}
-                        />
-                      </label>
-                      {avatar && (
-                        <Button type="button" variant="ghost" onClick={() => setAvatar(null)}>
-                          Remover foto
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="profile-form-field">
-                  <span className="preference-label" id="default-avatars-label">
-                    Ou escolha um avatar
-                  </span>
-                  <div
-                    className="profile-avatar-options"
-                    role="group"
-                    aria-labelledby="default-avatars-label"
-                  >
-                    {defaultAvatars.map((option) => (
-                      <Button
-                        key={option.name}
-                        type="button"
-                        variant="ghost"
-                        className={`profile-avatar-option${avatar === option.src ? ' selected' : ''}`}
-                        aria-label={`Usar foto ${option.name}`}
-                        aria-pressed={avatar === option.src}
-                        title={option.name}
-                        onClick={() => {
-                          setAvatar(option.src)
-                          setError('')
-                        }}
-                      >
-                        <img src={option.src} alt="" />
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                {editing !== 'new' && profileDatabasePath && (
-                  <p className="setting-description profile-database-path">
-                    Banco de dados deste perfil: <code>{profileDatabasePath}</code>
+          )}
+          {error && loaded && !editing && (
+            <p className="setting-feedback error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+        {editing && (
+          <Modal
+            title={
+              confirmDelete
+                ? tr('profileGate.excluirPerfil')
+                : editing === 'new'
+                  ? tr('profileGate.adicionarPerfil')
+                  : tr('profileGate.editarPerfil')
+            }
+            busy={busy}
+            attention={confirmDelete}
+            onClose={() => setEditing(null)}
+          >
+            {confirmDelete && editing !== 'new' ? (
+              <>
+                <p>
+                  {tr('profileGate.excluirOPerfil')} <strong>{editing.name}</strong>?
+                </p>
+                <p className="setting-description">
+                  {tr('profileGate.asTarefasTagsStatusHistorico')}
+                </p>
+                <p className="setting-description">
+                  {tr('profileGate.aExclusaoEPermanenteCancele')}
+                </p>
+                {error && (
+                  <p className="setting-feedback error" role="alert">
+                    {error}
                   </p>
                 )}
-                {import.meta.env.DEV && editing !== 'new' && (
-                  <section className="profile-task-cleanup" aria-labelledby="profile-task-cleanup-title">
-                    <div>
-                      <span className="preference-label" id="profile-task-cleanup-title">
-                        Ferramentas de desenvolvimento
-                      </span>
-                      <p className="setting-description">
-                        Apague todas as tarefas e subtarefas deste perfil diretamente do banco de dados.
-                      </p>
+                <div className="profile-actions">
+                  <Button
+                    data-sound="back"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmDelete(false)
+                      setError('')
+                    }}
+                  >
+                    {tr('texts.cancelar')}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    data-sound="delete"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await apiData.profiles.delete(editing.id)
+
+                        setEditing(null)
+                        setConfirmDelete(false)
+                        setManage(false)
+                        await load()
+                      })
+                    }
+                  >
+                    <Trash2 size={16} />
+                    {busy ? tr('profileGate.excluindo') : tr('profileGate.excluirDefinitivamente')}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void run(async () => {
+                    await apiData.profiles.save(
+                      { name, avatar },
+                      editing === 'new' ? undefined : editing.id
+                    )
+                    await load()
+                    setEditing(null)
+                  })
+                }}
+              >
+                <fieldset disabled={busy} className="profile-form">
+                  <legend className="sr-only">{tr('profileGate.dadosDoPerfil')}</legend>
+                  <div className="profile-photo-editor">
+                    <span className="profile-tile profile-photo-preview">
+                      <ProfileAvatar profile={{ name, avatar }} />
+                    </span>
+                    <div className="profile-photo-details">
+                      <span className="preference-label">{tr('profileGate.fotoDoPerfil')}</span>
+                      <p className="setting-description">{tr('profileGate.pngJpegOuWebpAte')}</p>
+                      <div className="profile-photo-actions">
+                        <label className="ui-button ui-button-secondary profile-file">
+                          {tr('profileGate.importarFoto')}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="sr-only"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0]
+                              if (!file) return
+                              if (
+                                file.size > MAX_PROFILE_AVATAR_SIZE_BYTES ||
+                                !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+                              ) {
+                                setError(
+                                  tr('profileController.escolhaUmaFotoPngJpeg', {
+                                    MAX_PROFILE_AVATAR_SIZE_MB
+                                  })
+                                )
+                                return
+                              }
+                              const reader = new FileReader()
+                              reader.onload = () => {
+                                setAvatar(String(reader.result))
+                                setError('')
+                              }
+                              reader.onerror = () => setError(tr('profileGate.naoFoiPossivelLerA'))
+                              reader.readAsDataURL(file)
+                            }}
+                          />
+                        </label>
+                        {avatar && (
+                          <Button type="button" variant="ghost" onClick={() => setAvatar(null)}>
+                            {tr('profileGate.removerFoto')}
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    {confirmDeleteTasks ? (
-                      <>
-                        <p className="setting-feedback error" role="alert">
-                          Esta ação apaga permanentemente todas as tarefas, subtarefas e seus registros de tempo deste perfil.
+                  </div>
+                  <div className="profile-form-field">
+                    <span className="preference-label" id="default-avatars-label">
+                      {tr('profileGate.ouEscolhaUmAvatar')}
+                    </span>
+                    <div
+                      className="profile-avatar-options"
+                      role="group"
+                      aria-labelledby="default-avatars-label"
+                    >
+                      {defaultAvatars.map((option) => (
+                        <Button
+                          key={option.name}
+                          type="button"
+                          variant="ghost"
+                          className={`profile-avatar-option${avatar === option.src ? ' selected' : ''}`}
+                          aria-label={tr('profileGate.usarFoto', { name: option.name })}
+                          aria-pressed={avatar === option.src}
+                          title={option.name}
+                          onClick={() => {
+                            setAvatar(option.src)
+                            setError('')
+                          }}
+                        >
+                          <img src={option.src} alt="" />
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  {editing !== 'new' && profileDatabasePath && (
+                    <p className="setting-description profile-database-path">
+                      {tr('profileGate.bancoDeDadosDestePerfil')} <code>{profileDatabasePath}</code>
+                    </p>
+                  )}
+                  {import.meta.env.DEV && editing !== 'new' && (
+                    <section
+                      className="profile-task-cleanup"
+                      aria-labelledby="profile-task-cleanup-title"
+                    >
+                      <div>
+                        <span className="preference-label" id="profile-task-cleanup-title">
+                          {tr('profileGate.ferramentasDeDesenvolvimento')}
+                        </span>
+                        <p className="setting-description">
+                          {tr('profileGate.apagueTodasAsTarefasE')}
                         </p>
-                        <div className="profile-actions">
-                          <Button data-sound="back" type="button" disabled={busy} onClick={() => setConfirmDeleteTasks(false)}>
-                            Voltar
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            data-sound="delete"
-                            disabled={busy}
-                            onClick={() => void run(async () => {
-                              const count = await apiData.profiles.deleteAllTasks(editing.id)
-                              setConfirmDeleteTasks(false)
-                              setDeletedTasksMessage(`${count} tarefa(s) excluída(s), incluindo subtarefas.`)
-                            })}
-                          >
-                            <Trash2 size={16} />
-                            {busy ? 'Excluindo…' : 'Excluir todas as tarefas'}
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
+                      </div>
+                      {confirmDeleteTasks ? (
+                        <>
+                          <p className="setting-feedback error" role="alert">
+                            {tr('profileGate.estaAcaoApagaPermanentementeTodas')}
+                          </p>
+                          <div className="profile-actions">
+                            <Button
+                              data-sound="back"
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setConfirmDeleteTasks(false)}
+                            >
+                              {tr('taskBoard.voltar')}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              data-sound="delete"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  const count = await apiData.profiles.deleteAllTasks(editing.id)
+                                  setConfirmDeleteTasks(false)
+                                  setDeletedTasksMessage(
+                                    tr('profileGate.tarefaSExcluidaSIncluindo', { count })
+                                  )
+                                })
+                              }
+                            >
+                              <Trash2 size={16} />
+                              {busy
+                                ? tr('profileGate.excluindo')
+                                : tr('profileGate.excluirTodasAsTarefas')}
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          disabled={busy}
+                          onClick={() => {
+                            setConfirmDeleteTasks(true)
+                            setDeletedTasksMessage('')
+                            setError('')
+                          }}
+                        >
+                          <Trash2 size={16} />
+                          {tr('profileGate.excluirTodasAsTarefas')}
+                        </Button>
+                      )}
+                      {deletedTasksMessage && (
+                        <p className="setting-feedback" role="status">
+                          {deletedTasksMessage}
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  <div className="profile-form-field">
+                    <label htmlFor="profile-name">{tr('profileGate.nome')}</label>
+                    <Input
+                      id="profile-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={MAX_PROFILE_NAME_LENGTH}
+                      required
+                      placeholder={tr('profileGate.comoPodemosChamarVoce')}
+                    />
+                  </div>
+                  {editing === 'new' && profiles.length === 0 && (
+                    <p className="setting-description">{tr('profileGate.seVoceJaUsavaO')}</p>
+                  )}
+                  {error && (
+                    <p role="alert" className="setting-feedback error">
+                      {error}
+                    </p>
+                  )}
+                  <div className="profile-form-footer">
+                    {editing !== 'new' && (
                       <Button
-                        type="button"
                         variant="destructive"
-                        disabled={busy}
+                        type="button"
                         onClick={() => {
-                          setConfirmDeleteTasks(true)
-                          setDeletedTasksMessage('')
+                          setConfirmDelete(true)
                           setError('')
                         }}
                       >
                         <Trash2 size={16} />
-                        Excluir todas as tarefas
+                        {tr('profileGate.excluirPerfil2')}
                       </Button>
                     )}
-                    {deletedTasksMessage && <p className="setting-feedback" role="status">{deletedTasksMessage}</p>}
-                  </section>
-                )}
-                <div className="profile-form-field">
-                  <label htmlFor="profile-name">Nome</label>
-                  <Input
-                    id="profile-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    maxLength={MAX_PROFILE_NAME_LENGTH}
-                    required
-                    placeholder="Como podemos chamar você?"
-                  />
-                </div>
-                {editing === 'new' && profiles.length === 0 && (
-                  <p className="setting-description">
-                    Se você já usava o GuiL, os dados existentes serão mantidos neste perfil.
-                  </p>
-                )}
-                {error && (
-                  <p role="alert" className="setting-feedback error">
-                    {error}
-                  </p>
-                )}
-                <div className="profile-form-footer">
-                  {editing !== 'new' && (
-                    <Button
-                      variant="destructive"
-                      type="button"
-                      onClick={() => {
-                        setConfirmDelete(true)
-                        setError('')
-                      }}
-                    >
-                      <Trash2 size={16} />
-                      Excluir perfil
-                    </Button>
-                  )}
-                  <div className="profile-form-submit">
-                    <Button data-sound="back" type="button" onClick={() => setEditing(null)}>
-                      Cancelar
-                    </Button>
-                    <Button
-                      variant="primary"
-                      type="submit"
-                      data-sound="confirm"
-                      disabled={!name.trim()}
-                    >
-                      {busy ? 'Salvando…' : 'Salvar perfil'}
-                    </Button>
+                    <div className="profile-form-submit">
+                      <Button data-sound="back" type="button" onClick={() => setEditing(null)}>
+                        {tr('texts.cancelar')}
+                      </Button>
+                      <Button
+                        variant="primary"
+                        type="submit"
+                        data-sound="confirm"
+                        disabled={!name.trim()}
+                      >
+                        {busy ? tr('taskBoard.salvando') : tr('profileGate.salvarPerfil')}
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </fieldset>
-            </form>
-          )}
-        </Modal>
-      )}
+                </fieldset>
+              </form>
+            )}
+          </Modal>
+        )}
       </main>
     </>
   )
 }
 import appIcon from '../../../../../resources/icon.png'
+import { tr } from '../../../../shared/i18n'

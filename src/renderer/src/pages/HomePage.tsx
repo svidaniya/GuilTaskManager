@@ -1,6 +1,7 @@
 import { TaskWorkspace } from '../features/tasks/TaskWorkspace'
 import { TasksHero } from '../features/tasks/TasksHero'
 import type { Profile } from '../../../shared/profile'
+import { tr } from '../../../shared/i18n'
 
 export function HomePage({
   notificationTaskId,
@@ -20,7 +21,7 @@ export function HomePage({
   onTaskViewChange: (view: 'list' | 'table' | 'kanban' | 'gantt') => void
 }): React.JSX.Element {
   return (
-    <section className="page-section" aria-label="Tarefas">
+    <section className="page-section" aria-label={tr('homePage.tarefas')}>
       <TaskWorkspace
         notificationTaskId={notificationTaskId}
         notificationWorkspaceId={notificationWorkspaceId}

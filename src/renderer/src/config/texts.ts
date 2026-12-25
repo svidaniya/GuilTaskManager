@@ -1,5 +1,6 @@
+import { tr } from '../../../shared/i18n'
 export const COMMON_TEXT = {
-  cancel: 'Cancelar',
+  cancel: tr('texts.cancelar'),
   saving: 'Salvando...',
-  saveChanges: 'Salvar alterações'
+  saveChanges: tr('texts.salvarAlteracoes')
 } as const

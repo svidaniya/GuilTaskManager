@@ -3,6 +3,7 @@ import type { Task } from '../../../../shared/task'
 import { TaskOriginContext } from './originContext'
 import { useWorkspaces } from '../workspaces/workspaceContext'
 import { WorkspaceIconGlyph } from '../workspaces/workspaceIcons'
+import { displayName, tr } from '../../../../shared/i18n'
 
 export function TaskOrigin({ task }: { task: Task }): React.JSX.Element | null {
   const workspace = useContext(TaskOriginContext).get(task.workspaceId)
@@ -12,14 +13,14 @@ export function TaskOrigin({ task }: { task: Task }): React.JSX.Element | null {
     <button
       type="button"
       className="task-origin"
-      title={`Ir para o workspace ${workspace.name}`}
+      title={tr('taskOrigin.irParaOWorkspace', { name: workspace.name })}
       onClick={(event) => {
         event.stopPropagation()
         selectWorkspace(workspace.id)
       }}
     >
       <WorkspaceIconGlyph icon={workspace.icon} size={11} />
-      {workspace.name}
+      {displayName(workspace.name)}
     </button>
   )
 }

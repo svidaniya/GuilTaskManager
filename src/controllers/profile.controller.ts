@@ -6,6 +6,7 @@ import {
 import type { Request, Response } from 'express'
 import * as service from '../services/profile.service'
 import * as v from './validation'
+import { tr } from '../shared/i18n'
 
 function input(value: unknown): { name: string; avatar: string | null } {
   return v.body(
@@ -19,7 +20,7 @@ function input(value: unknown): { name: string; avatar: string | null } {
           avatar.length > MAX_PROFILE_AVATAR_DATA_URL_LENGTH ||
           !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar)
         )
-          v.invalid(`Escolha uma foto PNG, JPEG ou WebP de até ${MAX_PROFILE_AVATAR_SIZE_MB} MB.`)
+          v.invalid(tr('profileController.escolhaUmaFotoPngJpeg', { MAX_PROFILE_AVATAR_SIZE_MB }))
         return avatar
       }
     },

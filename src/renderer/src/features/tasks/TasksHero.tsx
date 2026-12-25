@@ -1,13 +1,14 @@
 import type { Task, TaskStatusDefinition } from '../../../../shared/task'
 import type { Profile } from '../../../../shared/profile'
 import { ProfileAvatar } from '../profiles/ProfileAvatar'
+import { language, tr } from '../../../../shared/i18n'
 
-const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
+const timeFormatter = new Intl.DateTimeFormat(language(), {
   hour: '2-digit',
   minute: '2-digit',
   hourCycle: 'h23'
 })
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
+const dateFormatter = new Intl.DateTimeFormat(language(), {
   weekday: 'long',
   day: 'numeric',
   month: 'long'
@@ -16,9 +17,9 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 type TaskProgress = { completed: number; total: number }
 
 function getGreeting(hour: number): string {
-  if (hour < 12) return 'Bom dia'
-  if (hour < 18) return 'Boa tarde'
-  return 'Boa noite'
+  if (hour < 12) return tr('tasksHero.bomDia')
+  if (hour < 18) return tr('tasksHero.boaTarde')
+  return tr('tasksHero.boaNoite')
 }
 
 function countTasks(
@@ -81,7 +82,7 @@ function ProgressSummary({
             '—'
           ) : (
             <>
-              <strong>{progress.completed}</strong> de {progress.total}
+              <strong>{progress.completed}</strong> {tr('blocks.de', { total: progress.total })}
             </>
           )}
         </span>
@@ -125,7 +126,7 @@ export function TasksHero({
         .length
 
   return (
-    <section className="tasks-hero" aria-label="Resumo de tarefas">
+    <section className="tasks-hero" aria-label={tr('tasksHero.resumoDeTarefas')}>
       <div className="tasks-hero-clock">
         <span className="tasks-hero-avatar" aria-hidden="true">
           <ProfileAvatar profile={profile} />
@@ -142,21 +143,25 @@ export function TasksHero({
       </div>
       <div
         className={`tasks-hero-summaries${overdue ? ' has-overdue' : ''}`}
-        aria-label="Progresso por prazo"
+        aria-label={tr('tasksHero.progressoPorPrazo')}
         role="group"
       >
-        <ProgressSummary label="Hoje" progress={today} isLoading={isLoading} />
-        <ProgressSummary label="Semana" progress={week} isLoading={isLoading} />
+        <ProgressSummary label={tr('ganttBoard.hoje')} progress={today} isLoading={isLoading} />
+        <ProgressSummary label={tr('tasksHero.semana')} progress={week} isLoading={isLoading} />
         {overdue > 0 && (
           <button
             type="button"
             className="tasks-hero-summary tasks-hero-overdue"
             aria-pressed={overdueOnly}
-            title={overdueOnly ? 'Mostrar todas as tarefas' : 'Mostrar só as vencidas'}
+            title={
+              overdueOnly
+                ? tr('tasksHero.mostrarTodasAsTarefas')
+                : tr('tasksHero.mostrarSoAsVencidas')
+            }
             onClick={onToggleOverdue}
           >
             <span className="tasks-hero-summary-label">
-              <span>Vencidas</span>
+              <span>{tr('tasksHero.vencidas')}</span>
               <span>
                 <strong>{overdue}</strong>
               </span>

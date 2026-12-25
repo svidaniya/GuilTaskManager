@@ -1,4 +1,5 @@
 import type { TaskStatusInput } from './task'
+import { tr } from './i18n'
 
 export const MAX_TASK_TITLE_LENGTH = 500
 export const MAX_TASK_DESCRIPTION_LENGTH = 10_000
@@ -32,7 +33,7 @@ for (const [name, limit] of [
   ['MAX_TASK_STATUSES', MAX_TASK_STATUSES]
 ] as const) {
   if (!Number.isSafeInteger(limit) || limit < 0) {
-    throw new Error(`${name} deve ser um inteiro maior ou igual a 0.`)
+    throw new Error(tr('config.deveSerUmInteiroMaior', { name }))
   }
 }
 
@@ -46,7 +47,9 @@ export const DEFAULT_TASK_STATUSES: readonly Required<TaskStatusInput>[] = [
     isCancelled: false
   },
   {
-    name: 'Em andamento',
+    get name() {
+      return tr('taskTimeSection.emAndamento')
+    },
     color: '#8b7cf6',
     position: 1,
     isInitial: false,
@@ -54,7 +57,9 @@ export const DEFAULT_TASK_STATUSES: readonly Required<TaskStatusInput>[] = [
     isCancelled: false
   },
   {
-    name: 'Pausada',
+    get name() {
+      return tr('routinesPage.pausada')
+    },
     color: '#e1b345',
     position: 2,
     isInitial: false,
@@ -82,7 +87,7 @@ export const DEFAULT_TASK_STATUSES: readonly Required<TaskStatusInput>[] = [
 export const MIN_TASK_STATUSES = DEFAULT_TASK_STATUSES.length
 
 if (Number(MAX_TASK_STATUSES) !== 0 && Number(MAX_TASK_STATUSES) < Number(MIN_TASK_STATUSES)) {
-  throw new Error(`MAX_TASK_STATUSES não pode ser menor que ${MIN_TASK_STATUSES}.`)
+  throw new Error(tr('config.maxTaskStatusesNaoPode', { MIN_TASK_STATUSES }))
 }
 
 export const COLOR_PICKER_COLORS = [

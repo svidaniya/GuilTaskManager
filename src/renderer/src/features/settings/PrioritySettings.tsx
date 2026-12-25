@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/preferences'
 import { Button, ColorPicker, ContentSection, Input } from '../../components/ui'
 import { usePreferences } from './preferencesContext'
+import { tr } from '../../../../shared/i18n'
 
 export function PrioritySettings(): React.JSX.Element {
   const { preferences, saving, save } = usePreferences()
@@ -25,27 +26,24 @@ export function PrioritySettings(): React.JSX.Element {
   async function commit(next: Preferences['priorities']): Promise<void> {
     if (await save({ ...preferences, priorities: next })) {
       setDraft(validatePreferences({ ...preferences, priorities: next }).priorities)
-      setFeedback('Prioridades salvas.')
+      setFeedback(tr('prioritySettings.prioridadesSalvas'))
     }
   }
 
   return (
-    <ContentSection title="Prioridades" className="settings-content-section">
-      <p className="setting-description">
-        Personalize nomes e cores. A ordem de urgência e as prioridades atribuídas às tarefas são
-        preservadas.
-      </p>
+    <ContentSection title={tr('prioritySettings.prioridades')} className="settings-content-section">
+      <p className="setting-description">{tr('prioritySettings.personalizeNomesECoresA')}</p>
       {PRIORITIES.map((id, index) => (
         <div className="priority-setting-row" key={id}>
-          <span className="preference-label">Nível {index + 1}</span>
+          <span className="preference-label">{tr('prioritySettings.nivel', { v: index + 1 })}</span>
           <Input
-            aria-label={`Nome da prioridade de nível ${index + 1}`}
+            aria-label={tr('prioritySettings.nomeDaPrioridadeDeNivel', { v: index + 1 })}
             value={draft[id].label}
             maxLength={40}
             onChange={(event) => change(id, { label: event.target.value })}
           />
           <ColorPicker
-            label={`Cor da prioridade de nível ${index + 1}`}
+            label={tr('prioritySettings.corDaPrioridadeDeNivel', { v: index + 1 })}
             value={draft[id].color}
             onChange={(color) => change(id, { color })}
           />
@@ -58,7 +56,7 @@ export function PrioritySettings(): React.JSX.Element {
           disabled={saving || !dirty}
           onClick={() => void commit(draft)}
         >
-          Salvar prioridades
+          {tr('prioritySettings.salvarPrioridades')}
         </Button>
         <Button
           type="button"
@@ -68,14 +66,16 @@ export function PrioritySettings(): React.JSX.Element {
           }
           onClick={() => {
             setDraft(DEFAULT_PREFERENCES.priorities)
-            setFeedback('Padrões carregados. Salve para aplicar.')
+            setFeedback(tr('prioritySettings.padroesCarregadosSalveParaAplicar'))
           }}
         >
-          Restaurar padrões
+          {tr('prioritySettings.restaurarPadroes')}
         </Button>
       </div>
       {dirty && (
-        <p className="setting-description">Há alterações de prioridades ainda não salvas.</p>
+        <p className="setting-description">
+          {tr('prioritySettings.haAlteracoesDePrioridadesAinda')}
+        </p>
       )}
       {feedback && (
         <p className="setting-feedback" role="status">

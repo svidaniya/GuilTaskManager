@@ -7,15 +7,16 @@ import { data } from '../../api/data'
 import type { BackupDiff, BackupEntry } from '../../../../shared/backup'
 import { reloadWithNotice } from '../../components/pendingNotice'
 import { ProfileDiffView } from './ProfileDiffView'
+import { language, tr } from '../../../../shared/i18n'
 
 const REFRESH_MS = 5000
 
 function formatDate(entry: BackupEntry): string {
-  return new Date(entry.createdAt).toLocaleString('pt-BR')
+  return new Date(entry.createdAt).toLocaleString(language())
 }
 
 function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : 'erro desconhecido.'
+  return cause instanceof Error ? cause.message : tr('backupController.erroDesconhecido')
 }
 
 export function BackupHistory(): React.JSX.Element | null {
@@ -54,7 +55,7 @@ export function BackupHistory(): React.JSX.Element | null {
     try {
       setCompared({ entry, diff: await data.backup.diff(entry.id) })
     } catch (cause) {
-      setError(`Não foi possível comparar o backup: ${errorMessage(cause)}`)
+      setError(tr('backupHistory.naoFoiPossivelCompararO', { v: errorMessage(cause) }))
     } finally {
       setBusy(false)
     }
@@ -65,9 +66,9 @@ export function BackupHistory(): React.JSX.Element | null {
     setError('')
     try {
       await data.backup.restore(entry.id)
-      reloadWithNotice(`Dados restaurados do backup de ${formatDate(entry)}.`)
+      reloadWithNotice(tr('backupHistory.dadosRestauradosDoBackupDe', { v: formatDate(entry) }))
     } catch (cause) {
-      setError(`Não foi possível restaurar o backup: ${errorMessage(cause)}`)
+      setError(tr('backupHistory.naoFoiPossivelRestaurarO', { v: errorMessage(cause) }))
     } finally {
       setConfirming(null)
       setBusy(false)
@@ -95,7 +96,7 @@ export function BackupHistory(): React.JSX.Element | null {
         if (failed) throw failed.reason
       }
     } catch (cause) {
-      setError(`Não foi possível apagar: ${errorMessage(cause)}`)
+      setError(tr('backupHistory.naoFoiPossivelApagar', { v: errorMessage(cause) }))
     }
     setSelectedIds([])
     try {
@@ -127,11 +128,11 @@ export function BackupHistory(): React.JSX.Element | null {
               onClick={() => setConfirming(latest)}
             >
               <RotateCcw size={14} />
-              Restaurar último backup
+              {tr('backupHistory.restaurarUltimoBackup')}
             </Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(true)}>
               <History size={14} />
-              Histórico de backups
+              {tr('backupHistory.historicoDeBackups')}
             </Button>
             <Button
               type="button"
@@ -140,10 +141,12 @@ export function BackupHistory(): React.JSX.Element | null {
               onClick={() => setDeleting('all')}
             >
               <Trash2 size={14} />
-              Apagar todos os backups
+              {tr('backupHistory.apagarTodosOsBackups')}
             </Button>
           </div>
-          <p className="setting-description">Último backup na pasta: {formatDate(latest)}</p>
+          <p className="setting-description">
+            {tr('backupHistory.ultimoBackupNaPasta', { v: formatDate(latest) })}
+          </p>
         </div>
       )}
       {error && !open && (
@@ -153,7 +156,11 @@ export function BackupHistory(): React.JSX.Element | null {
       )}
       {open && (
         <Modal
-          title={compared ? `Diferenças: ${formatDate(compared.entry)}` : 'Histórico de backups'}
+          title={
+            compared
+              ? tr('backupHistory.diferencas', { v: formatDate(compared.entry) })
+              : tr('backupHistory.historicoDeBackups')
+          }
           className="sync-pull-preview-modal"
           busy={busy}
           onClose={close}
@@ -162,8 +169,8 @@ export function BackupHistory(): React.JSX.Element | null {
             <>
               <p className="setting-description">
                 {compared.diff.hasChanges
-                  ? 'Estas são as mudanças que voltar a este backup fará nos dados atuais.'
-                  : 'Este backup é igual aos dados atuais.'}
+                  ? tr('backupHistory.estasSaoAsMudancasQue')
+                  : tr('backupHistory.esteBackupEIgualAos')}
               </p>
               {compared.diff.hasChanges && <ProfileDiffView preview={compared.diff} />}
               <div className="confirmation-dialog-actions">
@@ -175,7 +182,7 @@ export function BackupHistory(): React.JSX.Element | null {
                   onClick={() => setCompared(null)}
                 >
                   <ArrowLeft size={14} />
-                  Voltar ao histórico
+                  {tr('backupHistory.voltarAoHistorico')}
                 </Button>
                 <Button
                   type="button"
@@ -184,7 +191,7 @@ export function BackupHistory(): React.JSX.Element | null {
                   onClick={() => setConfirming(compared.entry)}
                 >
                   <RotateCcw size={14} />
-                  Voltar a este estado
+                  {tr('backupHistory.voltarAEsteEstado')}
                 </Button>
               </div>
             </>
@@ -198,7 +205,7 @@ export function BackupHistory(): React.JSX.Element | null {
                     setSelectedIds(checked ? entries.map((entry) => entry.id) : [])
                   }
                 >
-                  Selecionar todos
+                  {tr('backupHistory.selecionarTodos')}
                 </Checkbox>
                 <Button
                   type="button"
@@ -207,7 +214,8 @@ export function BackupHistory(): React.JSX.Element | null {
                   onClick={() => setDeleting(selected)}
                 >
                   <Trash2 size={14} />
-                  Apagar selecionados{selected.length ? ` (${selected.length})` : ''}
+                  {tr('backupHistory.apagarSelecionados')}
+                  {selected.length ? ` (${selected.length})` : ''}
                 </Button>
               </div>
               <ul className="backup-history-list">
@@ -228,7 +236,7 @@ export function BackupHistory(): React.JSX.Element | null {
                         onClick={() => void compare(entry)}
                       >
                         <GitCompare size={14} />
-                        Ver diferenças
+                        {tr('backupHistory.verDiferencas')}
                       </Button>
                       <Button
                         type="button"
@@ -237,15 +245,15 @@ export function BackupHistory(): React.JSX.Element | null {
                         onClick={() => setConfirming(entry)}
                       >
                         <RotateCcw size={14} />
-                        Voltar a este estado
+                        {tr('backupHistory.voltarAEsteEstado')}
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         iconOnly
                         disabled={busy}
-                        aria-label={`Apagar backup de ${formatDate(entry)}`}
-                        title="Apagar backup"
+                        aria-label={tr('backupHistory.apagarBackupDe', { v: formatDate(entry) })}
+                        title={tr('backupHistory.apagarBackup')}
                         onClick={() => setDeleting([entry])}
                       >
                         <Trash2 size={14} />
@@ -267,21 +275,23 @@ export function BackupHistory(): React.JSX.Element | null {
         <ConfirmationDialog
           title={
             deleting === 'all'
-              ? 'Apagar todos os backups?'
+              ? tr('backupHistory.apagarTodosOsBackups2')
               : deleting.length === 1
-                ? 'Apagar este backup?'
-                : `Apagar ${deleting.length} backups?`
+                ? tr('backupHistory.apagarEsteBackup')
+                : tr('backupHistory.apagarBackups', { count: deleting.length })
           }
           message={
             deleting === 'all'
-              ? 'Todos os backups deste perfil na pasta atual serão apagados, incluindo os feitos antes do pull. Outros arquivos não serão tocados. Esta ação não pode ser desfeita.'
+              ? tr('backupHistory.todosOsBackupsDestePerfil')
               : deleting.length === 1
-                ? `O arquivo de backup de ${formatDate(deleting[0])} será apagado da pasta. Esta ação não pode ser desfeita.`
-                : `${deleting.length} arquivos de backup serão apagados da pasta. Esta ação não pode ser desfeita.`
+                ? tr('backupHistory.oArquivoDeBackupDe', { v: formatDate(deleting[0]) })
+                : tr('backupHistory.arquivosDeBackupSeraoApagados', { count: deleting.length })
           }
-          confirmLabel={deleting === 'all' ? 'Apagar todos' : 'Apagar'}
+          confirmLabel={
+            deleting === 'all' ? tr('backupHistory.apagarTodos') : tr('taskBoard.apagar')
+          }
           busy={busy}
-          busyLabel="Apagando…"
+          busyLabel={tr('backupHistory.apagando')}
           onCancel={() => {
             if (!busy) setDeleting(null)
           }}
@@ -290,11 +300,11 @@ export function BackupHistory(): React.JSX.Element | null {
       )}
       {confirming && (
         <ConfirmationDialog
-          title="Voltar a este backup?"
-          message={`Os dados atuais deste perfil serão substituídos pelos do backup de ${formatDate(confirming)}. Músicas, imagens de fundo e avatar serão mantidos. Esta ação não pode ser desfeita.`}
-          confirmLabel="Restaurar"
+          title={tr('backupHistory.voltarAEsteBackup')}
+          message={tr('backupHistory.osDadosAtuaisDestePerfil', { v: formatDate(confirming) })}
+          confirmLabel={tr('titleBar.restaurar')}
           busy={busy}
-          busyLabel="Restaurando…"
+          busyLabel={tr('backupHistory.restaurando')}
           onCancel={() => {
             if (!busy) setConfirming(null)
           }}

@@ -9,17 +9,23 @@ import { Modal } from '../../components/Modal'
 import { Button, IconPicker, Input, Textarea } from '../../components/ui'
 import { useWorkspaces } from './workspaceContext'
 import { workspaceIconOptions } from './workspaceIconMap'
+import { tr } from '../../../../shared/i18n'
 
 export type WorkspaceDialogTarget =
   { mode: 'create' } | { mode: 'edit'; workspace: WorkspaceSummary }
 
 function lockMessage(workspace: WorkspaceSummary): string {
-  if (workspace.isDefault) return 'O workspace Geral é padrão do GuiL e não pode ser editado.'
-  return `Este workspace está em uso por ${
-    workspace.routineCount === 1 ? 'uma rotina' : `${workspace.routineCount} rotinas`
-  }. Para editá-lo, troque o workspace ${
-    workspace.routineCount === 1 ? 'da rotina' : 'das rotinas'
-  } que o utiliza.`
+  if (workspace.isDefault) return tr('workspaceDialog.oWorkspaceGeralEPadrao')
+  return tr('workspaceDialog.esteWorkspaceEstaEmUso', {
+    v:
+      workspace.routineCount === 1
+        ? tr('workspaceDialog.umaRotina')
+        : tr('workspaceDialog.rotinas', { routineCount: workspace.routineCount }),
+    v2:
+      workspace.routineCount === 1
+        ? tr('workspaceDialog.daRotina')
+        : tr('workspaceDialog.dasRotinas')
+  })
 }
 
 export function WorkspaceDialog({
@@ -52,7 +58,7 @@ export function WorkspaceDialog({
     if (busy || locked) return
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setError('Informe um título para o workspace.')
+      setError(tr('workspaceDialog.informeUmTituloParaO'))
       return
     }
     setBusy(true)
@@ -63,7 +69,7 @@ export function WorkspaceDialog({
       else await createWorkspace(input)
       onClose()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o workspace.')
+      setError(cause instanceof Error ? cause.message : tr('workspaceDialog.naoFoiPossivelSalvarO'))
     } finally {
       setBusy(false)
     }
@@ -71,7 +77,7 @@ export function WorkspaceDialog({
 
   if (locked && workspace)
     return (
-      <Modal title="Workspace bloqueado" onClose={onClose}>
+      <Modal title={tr('workspaceDialog.workspaceBloqueado')} onClose={onClose}>
         <div className="workspace-dialog-locked">
           <span className="workspace-dialog-lock-icon" aria-hidden="true">
             <LockKeyhole size={17} />
@@ -83,7 +89,7 @@ export function WorkspaceDialog({
         </div>
         <div className="confirmation-dialog-actions">
           <Button type="button" variant="primary" onClick={onClose}>
-            Fechar
+            {tr('modal.fechar')}
           </Button>
         </div>
       </Modal>
@@ -91,7 +97,9 @@ export function WorkspaceDialog({
 
   return (
     <Modal
-      title={workspace ? 'Editar workspace' : 'Novo workspace'}
+      title={
+        workspace ? tr('workspaceDialog.editarWorkspace') : tr('workspaceDialog.novoWorkspace')
+      }
       onClose={onClose}
       busy={busy}
       closable={!busy}
@@ -104,13 +112,13 @@ export function WorkspaceDialog({
       >
         <div className="workspace-dialog-fields">
           <IconPicker
-            label="Ícone do workspace"
+            label={tr('workspaceDialog.iconeDoWorkspace')}
             value={icon}
             options={workspaceIconOptions}
             onChange={(value) => setIcon(value as WorkspaceIcon)}
           />
           <label className="form-field">
-            <span>Título</span>
+            <span>{tr('taskDetailsDialog.titulo')}</span>
             <Input
               autoFocus
               required
@@ -122,13 +130,13 @@ export function WorkspaceDialog({
           </label>
           <label className="form-field">
             <span>
-              Descrição <small>(opcional)</small>
+              {tr('boardCard.descricao')} <small>{tr('workspaceDialog.opcional')}</small>
             </span>
             <Textarea
               rows={3}
               maxLength={MAX_WORKSPACE_DESCRIPTION_LENGTH}
               value={description}
-              placeholder="Explique o contexto deste workspace."
+              placeholder={tr('workspaceDialog.expliqueOContextoDesteWorkspace')}
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
@@ -146,10 +154,14 @@ export function WorkspaceDialog({
             disabled={busy}
             onClick={onClose}
           >
-            Cancelar
+            {tr('texts.cancelar')}
           </Button>
           <Button type="submit" variant="primary" disabled={busy} aria-busy={busy}>
-            {busy ? 'Salvando…' : workspace ? 'Salvar alterações' : 'Criar workspace'}
+            {busy
+              ? tr('taskBoard.salvando')
+              : workspace
+                ? tr('texts.salvarAlteracoes')
+                : tr('workspaceDialog.criarWorkspace')}
           </Button>
         </div>
       </form>

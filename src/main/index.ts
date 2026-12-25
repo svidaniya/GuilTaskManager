@@ -38,6 +38,7 @@ import { basename, extname, join } from 'path'
 import { randomUUID } from 'node:crypto'
 import { MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB } from '../shared/preferences'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { isLanguage, setLanguage, tr } from '../shared/i18n'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -66,7 +67,7 @@ const icon = join(__dirname, '../../resources/icon.ico')
 
 setNotificationSender((options) => {
   if (!mainWindow || mainWindow.isDestroyed()) {
-    throw new Error('A janela da aplicação não está disponível para notificações.')
+    throw new Error(tr('index.aJanelaDaAplicacaoNao'))
   }
   mainWindow.webContents.send('notifications:requested', options)
 })
@@ -107,15 +108,14 @@ async function getStartOnLogin(): Promise<{ enabled: boolean; canChange: boolean
 }
 
 async function setStartOnLogin(enabled: boolean): Promise<boolean> {
-  if (!app.isPackaged)
-    throw new Error('A inicialização automática só pode ser alterada na versão instalada.')
+  if (!app.isPackaged) throw new Error(tr('index.aInicializacaoAutomaticaSoPode'))
 
   if (process.platform === 'linux') {
     const launcher = getLinuxAutoLauncher()
     if (enabled) await launcher.enable()
     else await launcher.disable()
     const actualState = await launcher.isEnabled()
-    if (actualState !== enabled) throw new Error('O sistema não confirmou a alteração.')
+    if (actualState !== enabled) throw new Error(tr('index.oSistemaNaoConfirmouA'))
     return actualState
   }
 
@@ -124,14 +124,19 @@ async function setStartOnLogin(enabled: boolean): Promise<boolean> {
     path: app.getPath('exe')
   })
   const actualState = app.getLoginItemSettings().openAtLogin
-  if (actualState !== enabled) throw new Error('O sistema não confirmou a alteração.')
+  if (actualState !== enabled) throw new Error(tr('index.oSistemaNaoConfirmouA'))
   return actualState
 }
 
 function registerStartupHandlers(): void {
+  ipcMain.handle('app:language:set', (_event, value: unknown) => {
+    if (!isLanguage(value)) return
+    setLanguage(value)
+    updateTrayMenu()
+  })
   ipcMain.handle('app:login-item:get', async () => getStartOnLogin())
   ipcMain.handle('app:login-item:set', async (_event, enabled: unknown) => {
-    if (typeof enabled !== 'boolean') throw new Error('O estado de inicialização é inválido.')
+    if (typeof enabled !== 'boolean') throw new Error(tr('index.oEstadoDeInicializacaoE'))
     return setStartOnLogin(enabled)
   })
 }
@@ -157,9 +162,7 @@ function showNativeNotification({
   target
 }: NotificationOptions): Promise<void> {
   if (!Notification.isSupported())
-    return Promise.reject(
-      new Error('Notificações da área de trabalho não são suportadas neste sistema.')
-    )
+    return Promise.reject(new Error(tr('index.notificacoesDaAreaDeTrabalho')))
   return new Promise((resolve, reject) => {
     const notification = new Notification({
       title,
@@ -177,10 +180,7 @@ function showNativeNotification({
         mainWindow.webContents.send('notifications:navigate', target)
       }
     })
-    const timeout = setTimeout(
-      () => reject(new Error('O sistema não confirmou a exibição da notificação.')),
-      5000
-    )
+    const timeout = setTimeout(() => reject(new Error(tr('index.oSistemaNaoConfirmouA2'))), 5000)
     notification.once('show', () => {
       clearTimeout(timeout)
       resolve()
@@ -216,14 +216,17 @@ function notifyRoutineExecutions(
     const remainingCount = execution.taskTitles.length - visibleTitles.length
     if (remainingCount > 0) {
       visibleTitles.push(
-        `+ ${remainingCount} ${remainingCount === 1 ? 'outra tarefa' : 'outras tarefas'}`
+        `+ ${remainingCount} ${remainingCount === 1 ? tr('index.outraTarefa') : tr('index.outrasTarefas')}`
       )
     }
     const title =
       execution.taskTitles.length === 1
-        ? 'Nova tarefa criada pela rotina'
-        : 'Novas tarefas criadas pela rotina'
-    const body = [`Rotina: ${execution.routineName}`, ...visibleTitles].join('\n')
+        ? tr('index.novaTarefaCriadaPelaRotina')
+        : tr('index.novasTarefasCriadasPelaRotina')
+    const body = [
+      tr('index.rotina', { routineName: execution.routineName }),
+      ...visibleTitles
+    ].join('\n')
     void notify({ title, description: body }).catch((error: unknown) => {
       console.error('Falha ao encaminhar notificação da rotina:', error)
     })
@@ -290,9 +293,9 @@ function registerMediaHandlers(): void {
     async (_event, dataUrl: unknown, imageName: unknown) => {
       try {
         if (typeof dataUrl !== 'string' || typeof imageName !== 'string')
-          throw new Error('Os dados da imagem são inválidos.')
+          throw new Error(tr('index.osDadosDaImagemSao'))
         const match = WORKSPACE_BACKGROUND_DATA_URL_PATTERN.exec(dataUrl)
-        if (!match) throw new Error('Formato de imagem não suportado.')
+        if (!match) throw new Error(tr('index.formatoDeImagemNaoSuportado'))
         const mimeType = match[1].toLowerCase()
         const base64 = match[2]
         const extension = Object.keys(WORKSPACE_BACKGROUND_MIME_TYPES).find(
@@ -300,11 +303,9 @@ function registerMediaHandlers(): void {
         )!
         const buffer = Buffer.from(base64, 'base64')
         if (buffer.byteLength > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024)
-          throw new Error(
-            `A imagem deve ter no máximo ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB.`
-          )
+          throw new Error(tr('index.aImagemDeveTerNo', { MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB }))
         const name = basename(imageName.trim()).slice(0, 255)
-        if (!name) throw new Error('O nome da imagem é inválido.')
+        if (!name) throw new Error(tr('index.oNomeDaImagemE'))
 
         const isPng =
           mimeType === 'image/png' &&
@@ -318,8 +319,7 @@ function registerMediaHandlers(): void {
           mimeType === 'image/webp' &&
           buffer.toString('ascii', 0, 4) === 'RIFF' &&
           buffer.toString('ascii', 8, 12) === 'WEBP'
-        if (!isPng && !isJpeg && !isWebp)
-          throw new Error('O conteúdo do arquivo não corresponde ao formato da imagem.')
+        if (!isPng && !isJpeg && !isWebp) throw new Error(tr('index.oConteudoDoArquivoNao'))
 
         const directory = workspaceBackgroundDirectory(app.getPath('userData'))
         await mkdir(directory, { recursive: true })
@@ -336,14 +336,14 @@ function registerMediaHandlers(): void {
       } catch (error) {
         return {
           ok: false,
-          error: error instanceof Error ? error.message : 'Não foi possível importar a imagem.'
+          error: error instanceof Error ? error.message : tr('index.naoFoiPossivelImportarA')
         }
       }
     }
   )
   ipcMain.handle('app:workspace-background:delete', async (_event, imageUrl: unknown) => {
     try {
-      if (typeof imageUrl !== 'string') throw new Error('O endereço da imagem é inválido.')
+      if (typeof imageUrl !== 'string') throw new Error(tr('index.oEnderecoDaImagemE'))
       const url = new URL(imageUrl)
       const filename = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
       if (
@@ -352,7 +352,7 @@ function registerMediaHandlers(): void {
         basename(filename) !== filename ||
         !WORKSPACE_BACKGROUND_FILENAME_PATTERN.test(filename)
       )
-        throw new Error('O endereço da imagem é inválido.')
+        throw new Error(tr('index.oEnderecoDaImagemE'))
       const filePath = join(workspaceBackgroundDirectory(app.getPath('userData')), filename)
       await unlink(filePath)
       return { ok: true, value: true }
@@ -361,16 +361,16 @@ function registerMediaHandlers(): void {
         return { ok: true, value: false }
       return {
         ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível excluir a imagem.'
+        error: error instanceof Error ? error.message : tr('index.naoFoiPossivelExcluirA')
       }
     }
   })
   ipcMain.handle('app:workspace-music:import', async () => {
     try {
       const options: OpenDialogOptions = {
-        title: 'Importar música de fundo do workspace',
+        title: tr('index.importarMusicaDeFundoDo'),
         properties: ['openFile'],
-        filters: [{ name: 'Arquivos de áudio', extensions: WORKSPACE_AUDIO_EXTENSIONS }]
+        filters: [{ name: tr('index.arquivosDeAudio'), extensions: WORKSPACE_AUDIO_EXTENSIONS }]
       }
       const result =
         mainWindow && !mainWindow.isDestroyed()
@@ -381,9 +381,9 @@ function registerMediaHandlers(): void {
       const sourcePath = result.filePaths[0]
       const extension = extname(sourcePath).slice(1).toLowerCase()
       if (!WORKSPACE_AUDIO_EXTENSIONS.includes(extension))
-        throw new Error('Formato de áudio não suportado.')
+        throw new Error(tr('index.formatoDeAudioNaoSuportado'))
       if ((await stat(sourcePath)).size > MAX_WORKSPACE_AUDIO_SIZE_BYTES)
-        throw new Error(`O arquivo de áudio deve ter no máximo ${MAX_WORKSPACE_AUDIO_SIZE_MB} MB.`)
+        throw new Error(tr('index.oArquivoDeAudioDeve', { MAX_WORKSPACE_AUDIO_SIZE_MB }))
 
       const musicDirectory = workspaceMusicDirectory(app.getPath('userData'))
       await mkdir(musicDirectory, { recursive: true })
@@ -399,7 +399,7 @@ function registerMediaHandlers(): void {
     } catch (error) {
       return {
         ok: false,
-        error: error instanceof Error ? error.message : 'Não foi possível importar a música.'
+        error: error instanceof Error ? error.message : tr('index.naoFoiPossivelImportarA2')
       }
     }
   })
@@ -408,7 +408,7 @@ function registerMediaHandlers(): void {
 function registerBackupHandlers(): void {
   ipcMain.handle('app:backup-directory:pick', async () => {
     const options: OpenDialogOptions = {
-      title: 'Escolher pasta dos backups automáticos',
+      title: tr('index.escolherPastaDosBackupsAutomaticos'),
       properties: ['openDirectory', 'createDirectory']
     }
     const result =
@@ -512,23 +512,29 @@ function showMainWindow(): void {
   mainWindow.focus()
 }
 
-function createTray(): void {
-  if (process.platform !== 'win32' || tray) return
-
-  tray = new Tray(icon)
-  tray.setToolTip('GuiL')
+// Refeito quando a janela informa o idioma.
+function updateTrayMenu(): void {
+  if (!tray) return
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir GuiL', click: showMainWindow },
+      { label: tr('index.abrirGuil'), click: showMainWindow },
       { type: 'separator' },
       {
-        label: 'Sair',
+        label: tr('index.sair'),
         click: () => {
           app.quit()
         }
       }
     ])
   )
+}
+
+function createTray(): void {
+  if (process.platform !== 'win32' || tray) return
+
+  tray = new Tray(icon)
+  tray.setToolTip('GuiL')
+  updateTrayMenu()
   tray.on('click', showMainWindow)
 }
 
@@ -623,13 +629,13 @@ app
     ipcMain.handle('app:get-version', () => app.getVersion())
     ipcMain.handle('app:clipboard:write-text', (event, text: unknown) => {
       if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
-        throw new Error('Origem inválida para copiar texto.')
-      if (typeof text !== 'string') throw new Error('Texto inválido para copiar.')
+        throw new Error(tr('index.origemInvalidaParaCopiarTexto'))
+      if (typeof text !== 'string') throw new Error(tr('index.textoInvalidoParaCopiar'))
       return clipboard.writeText(text)
     })
     ipcMain.handle('app:clipboard:read-text', (event) => {
       if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame)
-        throw new Error('Origem inválida para colar texto.')
+        throw new Error(tr('index.origemInvalidaParaColarTexto'))
       return clipboard.readText()
     })
     registerMediaHandlers()
@@ -658,7 +664,7 @@ app
   .catch((error) => {
     console.error('Falha ao iniciar a aplicação:', error)
     dialog.showErrorBox(
-      'Não foi possível iniciar o GuiL',
+      tr('index.naoFoiPossivelIniciarO'),
       error instanceof Error ? error.message : String(error)
     )
     app.quit()

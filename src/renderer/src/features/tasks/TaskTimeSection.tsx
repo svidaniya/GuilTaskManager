@@ -6,6 +6,7 @@ import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { TimeTrackerControl } from './TimeTrackerControl'
 import { formatEstimate, formatDateTime } from './taskUtils'
 import { usePreferences } from '../settings/preferencesContext'
+import { tr } from '../../../../shared/i18n'
 const TIME_SESSION_PAGE_SIZE = 8
 export function TaskTimeSection({
   editing,
@@ -65,14 +66,16 @@ export function TaskTimeSection({
         <ContentSection
           collapsible={true}
           defaultCollapsed={true}
-          title="Rastreamento de tempo"
+          title={tr('taskTimeSection.rastreamentoDeTempo')}
           className="form-field full-field task-form-section"
         >
           <div className={`task-tracker-summary${trackerActive ? ' is-running' : ''}`}>
             <div className="task-tracker-summary-heading">
-              <span className="task-tracker-total-label">TEMPO RASTREADO</span>
+              <span className="task-tracker-total-label">
+                {tr('taskTimeSection.tempoRastreado')}
+              </span>
               <span className="task-tracker-state">
-                {trackerActive ? 'Em andamento' : 'Pausado'}
+                {trackerActive ? tr('taskTimeSection.emAndamento') : tr('taskTimeSection.pausado')}
               </span>
             </div>
             <div className="task-dialog-tracker">
@@ -100,7 +103,7 @@ export function TaskTimeSection({
                     setSessionError(
                       resetError instanceof Error
                         ? resetError.message
-                        : 'Não foi possível reiniciar o rastreamento.'
+                        : tr('taskTimeSection.naoFoiPossivelReiniciarO')
                     )
                   } finally {
                     setSessionBusy(false)
@@ -111,15 +114,15 @@ export function TaskTimeSection({
           </div>
           <div className="time-comparison mt-5">
             <div>
-              <span>Tempo estimado</span>
+              <span>{tr('taskTimeSection.tempoEstimado')}</span>
               <strong>
                 {task.estimatedSeconds === null
-                  ? 'Sem estimativa'
+                  ? tr('taskTimeSection.semEstimativa')
                   : formatEstimate(task.estimatedSeconds)}
               </strong>
             </div>
             <div>
-              <span>Tempo real</span>
+              <span>{tr('taskTimeSection.tempoReal')}</span>
               <strong>
                 {formatEstimate(
                   trackedSeconds +
@@ -134,12 +137,16 @@ export function TaskTimeSection({
             </div>
           </div>
           <div className="time-session-form">
-            <h3>{editingSession ? 'Editar sessão' : 'Adicionar sessão manual'}</h3>
+            <h3>
+              {editingSession
+                ? tr('taskTimeSection.editarSessao')
+                : tr('taskTimeSection.adicionarSessaoManual')}
+            </h3>
             <div className="time-session-fields">
               <label className="form-field">
-                <span>Início</span>
+                <span>{tr('ganttBoard.inicio2')}</span>
                 <DateTimePicker
-                  label="Início da sessão"
+                  label={tr('taskTimeSection.inicioDaSessao')}
                   value={sessionStart}
                   onChange={(value) => {
                     setSessionStart(value)
@@ -148,9 +155,9 @@ export function TaskTimeSection({
                 />
               </label>
               <label className="form-field">
-                <span>Término</span>
+                <span>{tr('taskTimeSection.termino')}</span>
                 <DateTimePicker
-                  label="Término da sessão"
+                  label={tr('taskTimeSection.terminoDaSessao')}
                   value={sessionEnd}
                   onChange={(value) => {
                     setSessionEnd(value)
@@ -159,10 +166,10 @@ export function TaskTimeSection({
                 />
               </label>
               <label className="form-field">
-                <span>Duração</span>
+                <span>{tr('taskTimeSection.duracao')}</span>
                 <Input
                   className="duration-input"
-                  aria-label="Duração da sessão"
+                  aria-label={tr('taskTimeSection.duracaoDaSessao')}
                   placeholder="Ex.: 1h 20m"
                   value={sessionDuration}
                   onChange={(event) => setSessionDuration(event.target.value)}
@@ -177,7 +184,7 @@ export function TaskTimeSection({
                   type="button"
                   onClick={() => setEditingSession(null)}
                 >
-                  Cancelar edição
+                  {tr('taskDetailsDialog.cancelarEdicao')}
                 </Button>
               )}
               <Button
@@ -194,7 +201,9 @@ export function TaskTimeSection({
                 onClick={() => void saveSession()}
               >
                 <Plus size={13} />
-                {editingSession ? 'Salvar sessão' : 'Adicionar sessão'}
+                {editingSession
+                  ? tr('taskTimeSection.salvarSessao')
+                  : tr('taskTimeSection.adicionarSessao')}
               </Button>
             </div>
             {sessionError && (
@@ -204,16 +213,16 @@ export function TaskTimeSection({
             )}
           </div>
           <div className="time-session-history">
-            <h3>Histórico de sessões</h3>
+            <h3>{tr('taskTimeSection.historicoDeSessoes')}</h3>
             {sessions.length === 0 ? (
-              <p className="time-session-empty">Nenhuma sessão registrada.</p>
+              <p className="time-session-empty">{tr('taskTimeSection.nenhumaSessaoRegistrada')}</p>
             ) : (
               <>
                 <div className="time-session-list-header">
-                  <span>Início</span>
-                  <span>Término</span>
-                  <span>Duração</span>
-                  <span className="sr-only">Ações</span>
+                  <span>{tr('ganttBoard.inicio2')}</span>
+                  <span>{tr('taskTimeSection.termino')}</span>
+                  <span>{tr('taskTimeSection.duracao')}</span>
+                  <span className="sr-only">{tr('taskTimeSection.acoes')}</span>
                 </div>
                 {visibleSessions.map((session) => (
                   <div className="time-session-row" key={session.id}>
@@ -228,7 +237,7 @@ export function TaskTimeSection({
                       <Button
                         variant="ghost"
                         type="button"
-                        aria-label="Editar sessão"
+                        aria-label={tr('taskTimeSection.editarSessao')}
                         disabled={sessionBusy || trackerRunning}
                         onClick={() => beginSessionEdit(session)}
                       >
@@ -237,7 +246,7 @@ export function TaskTimeSection({
                       <Button
                         variant="ghost"
                         type="button"
-                        aria-label="Excluir sessão"
+                        aria-label={tr('taskTimeSection.excluirSessao')}
                         disabled={sessionBusy || trackerRunning}
                         onClick={() => setPendingSessionDelete(session)}
                       >
@@ -247,32 +256,37 @@ export function TaskTimeSection({
                   </div>
                 ))}
                 {sessionPageCount > 1 && (
-                  <nav className="time-session-pagination" aria-label="Paginação do histórico">
+                  <nav
+                    className="time-session-pagination"
+                    aria-label={tr('taskTimeSection.paginacaoDoHistorico')}
+                  >
                     <span>
-                      {Math.min(
-                        (currentSessionPage - 1) * TIME_SESSION_PAGE_SIZE + 1,
-                        sessions.length
-                      )}
-                      –{Math.min(currentSessionPage * TIME_SESSION_PAGE_SIZE, sessions.length)} de{' '}
-                      {sessions.length}
+                      {tr('taskTimeSection.de', {
+                        v: Math.min(
+                          (currentSessionPage - 1) * TIME_SESSION_PAGE_SIZE + 1,
+                          sessions.length
+                        ),
+                        v2: Math.min(currentSessionPage * TIME_SESSION_PAGE_SIZE, sessions.length),
+                        count: sessions.length
+                      })}
                     </span>
                     <div>
                       <Button
                         variant="ghost"
                         type="button"
-                        aria-label="Página anterior do histórico"
+                        aria-label={tr('taskTimeSection.paginaAnteriorDoHistorico')}
                         disabled={currentSessionPage <= 1}
                         onClick={() => setSessionPage((page) => Math.max(1, page - 1))}
                       >
                         <ChevronLeft size={14} />
                       </Button>
                       <span>
-                        Página {currentSessionPage} de {sessionPageCount}
+                        {tr('taskTimeSection.paginaDe', { currentSessionPage, sessionPageCount })}
                       </span>
                       <Button
                         variant="ghost"
                         type="button"
-                        aria-label="Próxima página do histórico"
+                        aria-label={tr('taskTimeSection.proximaPaginaDoHistorico')}
                         disabled={currentSessionPage >= sessionPageCount}
                         onClick={() =>
                           setSessionPage((page) => Math.min(sessionPageCount, page + 1))
@@ -288,9 +302,14 @@ export function TaskTimeSection({
           </div>
         </ContentSection>
       ) : (
-        <ContentSection title="Rastreamento de tempo" className="task-detail-section">
+        <ContentSection
+          title={tr('taskTimeSection.rastreamentoDeTempo')}
+          className="task-detail-section"
+        >
           <div className="task-detail-section-heading">
-            <span>{trackerActive ? 'Em andamento' : 'Pausado'}</span>
+            <span>
+              {trackerActive ? tr('taskTimeSection.emAndamento') : tr('taskTimeSection.pausado')}
+            </span>
           </div>
           <TimeTrackerControl
             taskId={task.id}
@@ -315,15 +334,15 @@ export function TaskTimeSection({
               ))}
             </ul>
           ) : (
-            <p className="task-detail-empty">Nenhuma sessão registrada.</p>
+            <p className="task-detail-empty">{tr('taskTimeSection.nenhumaSessaoRegistrada')}</p>
           )}
         </ContentSection>
       )}{' '}
       {pendingSessionDelete && (
         <ConfirmationDialog
-          title="Excluir sessão?"
-          message="Excluir esta sessão de trabalho? Esta ação não pode ser desfeita."
-          confirmLabel="Excluir sessão"
+          title={tr('taskTimeSection.excluirSessao2')}
+          message={tr('taskTimeSection.excluirEstaSessaoDeTrabalho')}
+          confirmLabel={tr('taskTimeSection.excluirSessao')}
           onCancel={() => setPendingSessionDelete(null)}
           onConfirm={() => {
             const session = pendingSessionDelete

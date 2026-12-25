@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react'
 import { AppToast } from './AppToast'
 import { clearReloadNotice, readReloadNotice } from './pendingNotice'
 import { Button } from './ui'
+import { tr } from '../../../shared/i18n'
 
 /** Result of an operation that reloaded the app, shown once it is back. */
 export function ReloadNotice(): React.JSX.Element | null {
@@ -21,7 +22,7 @@ export function ReloadNotice(): React.JSX.Element | null {
         type="button"
         variant="ghost"
         iconOnly
-        aria-label="Fechar aviso"
+        aria-label={tr('reloadNotice.fecharAviso')}
         onClick={() => setMessage(null)}
       >
         <X size={15} />

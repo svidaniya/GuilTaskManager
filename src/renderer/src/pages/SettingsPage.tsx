@@ -2,6 +2,8 @@
 import { ProfileBackupSettings } from '../features/settings/ProfileBackupSettings'
 import { SyncSettings } from '../features/settings/SyncSettings'
 import { useEffect, useState } from 'react'
+import { LANGUAGES, language, tr, type Language } from '../../../shared/i18n'
+import { changeLanguage } from '../services/language'
 import { Check, Moon, Sun } from 'lucide-react'
 import type { Theme } from '../types'
 import { Button, ContentSection, SelectPicker, Switch } from '../components/ui'
@@ -39,9 +41,7 @@ export function SettingsPage(): React.JSX.Element {
       })
       .catch((cause: unknown) => {
         if (!cancelled)
-          setStartupError(
-            cause instanceof Error ? cause.message : 'Não foi possível consultar a inicialização.'
-          )
+          setStartupError(cause instanceof Error ? cause.message : tr('settings.startup.readError'))
       })
       .finally(() => {
         if (!cancelled) setStartupLoading(false)
@@ -62,17 +62,17 @@ export function SettingsPage(): React.JSX.Element {
       const actualState = await window.api.app.setStartOnLogin(enabled)
       setStartWithSystem((current) => (current ? { ...current, enabled: actualState } : current))
     } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : 'Não foi possível alterar a inicialização.'
+      const message = cause instanceof Error ? cause.message : tr('settings.startup.changeError')
       try {
         setStartWithSystem(await window.api.app.getStartOnLogin())
         setStartupError(message)
       } catch (refreshCause) {
         setStartWithSystem(null)
         setStartupError(
-          `${message} Não foi possível consultar novamente o estado do sistema: ${
-            refreshCause instanceof Error ? refreshCause.message : String(refreshCause)
-          }`
+          tr('settings.startup.rereadError', {
+            message,
+            error: refreshCause instanceof Error ? refreshCause.message : String(refreshCause)
+          })
         )
       }
     } finally {
@@ -84,19 +84,28 @@ export function SettingsPage(): React.JSX.Element {
     <section className="page-section settings-page" aria-labelledby="page-title">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Configurações gerais</p>
-          <h1 id="page-title">PREFERÊNCIAS</h1>
-          <p className="page-description">
-            Ajuste a interface para ficar confortável no seu dia a dia.
-          </p>
+          <p className="eyebrow">{tr('settings.eyebrow')}</p>
+          <h1 id="page-title">{tr('settings.title')}</h1>
+          <p className="page-description">{tr('settings.description')}</p>
         </div>
       </div>
 
       <fieldset className="preferences-form" disabled={saving} aria-busy={saving}>
-        <legend className="sr-only">Preferências da interface</legend>
-        <ContentSection title="Tema" className="settings-content-section">
-          <p className="setting-description">Escolha como o GuiL aparece neste dispositivo.</p>
-          <div className="theme-options" role="group" aria-label="Tema da interface">
+        <legend className="sr-only">{tr('settings.legend')}</legend>
+        <ContentSection title={tr('settings.language.title')} className="settings-content-section">
+          <div className="preference-row">
+            <p className="setting-description">{tr('settings.language.description')}</p>
+            <SelectPicker
+              label={tr('settings.language.title')}
+              value={language()}
+              options={[...LANGUAGES]}
+              onChange={(next) => changeLanguage(next as Language)}
+            />
+          </div>
+        </ContentSection>
+        <ContentSection title={tr('settings.theme.title')} className="settings-content-section">
+          <p className="setting-description">{tr('settings.theme.description')}</p>
+          <div className="theme-options" role="group" aria-label={tr('settings.theme.group')}>
             <ThemeOption
               theme="dark"
               selected={theme === 'dark'}
@@ -111,35 +120,33 @@ export function SettingsPage(): React.JSX.Element {
           <WorkspaceBackgroundSettings />
           <PrimaryColorSettings />
         </ContentSection>
-        <ContentSection title="Exibição" className="settings-content-section">
+        <ContentSection title={tr('settings.display.title')} className="settings-content-section">
           <div className="preference-row">
             <div>
-              <span className="preference-label">Densidade visual</span>
-              <p className="setting-description">
-                Ajuste o espaço das linhas e dos cartões de tarefas.
-              </p>
+              <span className="preference-label">{tr('settings.display.density')}</span>
+              <p className="setting-description">{tr('settings.display.densityDescription')}</p>
             </div>
             <SelectPicker
-              label="Densidade visual"
+              label={tr('settings.display.density')}
               value={preferences.density}
               options={[
-                { value: 'comfortable', label: 'Confortável' },
-                { value: 'compact', label: 'Compacta' }
+                { value: 'comfortable', label: tr('settings.display.comfortable') },
+                { value: 'compact', label: tr('settings.display.compact') }
               ]}
               onChange={(density) => update({ density: density as Preferences['density'] })}
             />
           </div>
           <div className="preference-row">
             <div>
-              <span className="preference-label">Visualização inicial</span>
-              <p className="setting-description">Página exibida ao abrir o aplicativo.</p>
+              <span className="preference-label">{tr('settings.display.initialView')}</span>
+              <p className="setting-description">{tr('settings.display.initialViewDescription')}</p>
             </div>
             <SelectPicker
-              label="Visualização inicial"
+              label={tr('settings.display.initialView')}
               value={preferences.initialView}
               options={[
-                { value: 'list', label: 'Lista de tarefas' },
-                { value: 'table', label: 'Tabela' },
+                { value: 'list', label: tr('settings.display.list') },
+                { value: 'table', label: tr('settings.display.table') },
                 { value: 'kanban', label: 'Kanban' },
                 { value: 'gantt', label: 'Gantt' }
               ]}
@@ -152,56 +159,45 @@ export function SettingsPage(): React.JSX.Element {
             checked={preferences.reduceMotion}
             onChange={(reduceMotion) => update({ reduceMotion })}
           >
-            Reduzir animações
+            {tr('settings.display.reduceMotion')}
           </Switch>
-          <p className="setting-description">
-            A preferência de redução de movimento do sistema também é respeitada.
-          </p>
+          <p className="setting-description">{tr('settings.display.reduceMotionDescription')}</p>
           <Switch
             checked={preferences.customCursor}
             onChange={(customCursor) => update({ customCursor })}
           >
-            Cursor do aplicativo
+            {tr('settings.display.cursor')}
           </Switch>
-          <p className="setting-description">
-            Usa os cursores do GuiL, na cor primária. Desligado, valem os do Windows.
-          </p>
+          <p className="setting-description">{tr('settings.display.cursorDescription')}</p>
           <Switch
             checked={preferences.humanDateLabels}
             onChange={(humanDateLabels) => update({ humanDateLabels })}
           >
-            Datas em linguagem humana
+            {tr('settings.display.humanDates')}
           </Switch>
-          <p className="setting-description">
-            Exibe “Hoje”, “Ontem” e “Amanhã” dentro do intervalo configurado.
-          </p>
+          <p className="setting-description">{tr('settings.display.humanDatesDescription')}</p>
           {preferences.humanDateLabels && (
             <div className="preference-row">
               <div>
-                <span className="preference-label">Intervalo das datas humanas</span>
+                <span className="preference-label">{tr('settings.display.humanRange')}</span>
                 <p className="setting-description">
-                  Quantos dias antes e depois de hoje recebem linguagem relativa.
+                  {tr('settings.display.humanRangeDescription')}
                 </p>
               </div>
               <SelectPicker
-                label="Intervalo das datas humanas"
+                label={tr('settings.display.humanRange')}
                 value={String(preferences.humanDateRange)}
-                options={[
-                  { value: '1', label: '−1 dia até +1 dia' },
-                  { value: '2', label: '−2 dias até +2 dias' },
-                  { value: '3', label: '−3 dias até +3 dias' },
-                  { value: '5', label: '−5 dias até +5 dias' },
-                  { value: '7', label: '−7 dias até +7 dias' },
-                  { value: '14', label: '−14 dias até +14 dias' },
-                  { value: '30', label: '−30 dias até +30 dias' }
-                ]}
+                options={[1, 2, 3, 5, 7, 14, 30].map((count) => ({
+                  value: String(count),
+                  label: tr('settings.display.rangeOption', { count })
+                }))}
                 onChange={(humanDateRange) => update({ humanDateRange: Number(humanDateRange) })}
               />
             </div>
           )}
         </ContentSection>
         <AudioSettings />
-        <ContentSection title="Inicialização" className="settings-content-section">
+        <ContentSection title={tr('settings.startup.title')} className="settings-content-section">
           <Switch
             checked={startWithSystem?.enabled ?? false}
             disabled={
@@ -212,22 +208,20 @@ export function SettingsPage(): React.JSX.Element {
             }
             onChange={(enabled) => void updateStartOnLogin(enabled)}
           >
-            Iniciar com o sistema
+            {tr('settings.startup.toggle')}
           </Switch>
-          <p className="setting-description">
-            Quando ativado, o GuiL inicia com sua sessão e abre a janela visível.
-          </p>
+          <p className="setting-description">{tr('settings.startup.description')}</p>
           {startWithSystem && !startWithSystem.canChange && (
             <p className="setting-description" role="note">
-              A inicialização automática só pode ser alterada na versão instalada. No ambiente de
-              desenvolvimento, a opção fica bloqueada para não registrar o executável de
-              desenvolvimento no sistema.
+              {tr('settings.startup.devLocked')}
             </p>
           )}
-          {startupLoading && <p className="setting-description">Consultando o sistema…</p>}
+          {startupLoading && (
+            <p className="setting-description">{tr('settings.startup.loading')}</p>
+          )}
           {startupError && (
             <p className="setting-feedback error" role="alert">
-              Não foi possível consultar ou atualizar a inicialização: {startupError}
+              {tr('settings.startup.error', { error: startupError })}
             </p>
           )}
           {startWithSystem === null && !startupLoading && (
@@ -240,7 +234,7 @@ export function SettingsPage(): React.JSX.Element {
                 setStartupReadAttempt((attempt) => attempt + 1)
               }}
             >
-              Tentar novamente
+              {tr('common.retry')}
             </Button>
           )}
         </ContentSection>
@@ -249,10 +243,10 @@ export function SettingsPage(): React.JSX.Element {
       </fieldset>
       <p className={`setting-feedback${error ? ' error' : ''}`} role="status" aria-live="polite">
         {error
-          ? `Não foi possível salvar: ${error} As preferências anteriores foram mantidas. Tente novamente.`
+          ? tr('settings.saveStatus.error', { error })
           : saving
-            ? 'Salvando preferências…'
-            : 'Preferências salvas neste dispositivo.'}
+            ? tr('settings.saveStatus.saving')
+            : tr('settings.saveStatus.saved')}
       </p>
       <StatusSettings />
       <TagSettings />
@@ -294,7 +288,7 @@ export function ThemeOption({
       </span>
       <span className="theme-option-label">
         {isDark ? <Moon size={15} /> : <Sun size={15} />}
-        {isDark ? 'Escuro' : 'Claro'}
+        {isDark ? tr('settings.theme.dark') : tr('settings.theme.light')}
       </span>
       {selected && (
         <span className="selected-indicator">

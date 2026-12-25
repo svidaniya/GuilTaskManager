@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -10,6 +11,6 @@ export class ApiError extends Error {
 }
 
 export function requireRecord<T>(record: T | null): T {
-  if (record === null) throw new ApiError(404, 'NOT_FOUND', 'Registro não encontrado.')
+  if (record === null) throw new ApiError(404, 'NOT_FOUND', tr('errors.registroNaoEncontrado'))
   return record
 }

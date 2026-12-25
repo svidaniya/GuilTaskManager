@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Task, TimeSession, TimeTrackerState } from '../../../../shared/task'
 import { data as apiData } from '../../api/data'
 import { formatEstimate, parseDuration, toLocalDateTime, toIsoDateTime } from './taskUtils'
+import { tr } from '../../../../shared/i18n'
 // datetime-local inputs and toLocalDateTime display minutes, truncating stored seconds.
 // Allow one minute when comparing a recorded duration with that displayed interval.
 const SESSION_DURATION_TOLERANCE_MS = 60_000
@@ -91,7 +92,7 @@ export function useTaskSessions({
           setSessionError(
             loadError instanceof Error
               ? loadError.message
-              : 'Não foi possível carregar o histórico.'
+              : tr('useTaskSessions.naoFoiPossivelCarregarO')
           )
       })
     return () => {
@@ -120,26 +121,28 @@ export function useTaskSessions({
     try {
       durationSeconds = parseDuration(sessionDuration)
     } catch (error) {
-      setSessionError(error instanceof Error ? error.message : 'Duração inválida.')
+      setSessionError(
+        error instanceof Error ? error.message : tr('useTaskSessions.duracaoInvalida')
+      )
       return
     }
     if (!sessionStart || !sessionEnd) {
-      setSessionError('Informe o início e o término da sessão.')
+      setSessionError(tr('useTaskSessions.informeOInicioEO'))
       return
     }
     if (!durationSeconds || !Number.isSafeInteger(durationSeconds)) {
-      setSessionError('Informe uma duração maior que zero.')
+      setSessionError(tr('useTaskSessions.informeUmaDuracaoMaiorQue'))
       return
     }
     const startMs = new Date(sessionStart).getTime()
     const endMs = new Date(sessionEnd).getTime()
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
-      setSessionError('O término deve ser posterior ao início.')
+      setSessionError(tr('useTaskSessions.oTerminoDeveSerPosterior'))
       return
     }
     const expectedEnd = startMs + durationSeconds * 1000
     if (Math.abs(endMs - expectedEnd) > SESSION_DURATION_TOLERANCE_MS) {
-      setSessionError('A duração deve corresponder ao intervalo entre início e término.')
+      setSessionError(tr('useTaskSessions.aDuracaoDeveCorresponderAo'))
       return
     }
     setSessionBusy(true)
@@ -159,7 +162,9 @@ export function useTaskSessions({
       setSessionDuration('')
       setSessionError('')
     } catch (error) {
-      setSessionError(error instanceof Error ? error.message : 'Não foi possível salvar a sessão.')
+      setSessionError(
+        error instanceof Error ? error.message : tr('useTaskSessions.naoFoiPossivelSalvarA')
+      )
     } finally {
       setSessionBusy(false)
     }
@@ -173,7 +178,9 @@ export function useTaskSessions({
       if (editingSession?.id === session.id) setEditingSession(null)
       setSessionError('')
     } catch (error) {
-      setSessionError(error instanceof Error ? error.message : 'Não foi possível excluir a sessão.')
+      setSessionError(
+        error instanceof Error ? error.message : tr('useTaskSessions.naoFoiPossivelExcluirA')
+      )
     } finally {
       setSessionBusy(false)
     }

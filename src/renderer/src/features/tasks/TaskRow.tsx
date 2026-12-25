@@ -10,6 +10,7 @@ import type { Task, TaskStatus, TaskStatusDefinition } from '../../../../shared/
 import { StatusPicker } from './StatusPicker'
 import { formatDateTime, formatEstimate } from './taskUtils'
 import { TimeTrackerControl } from './TimeTrackerControl'
+import { tr } from '../../../../shared/i18n'
 
 export function TaskRow({
   task,
@@ -87,13 +88,13 @@ export function TaskRow({
               className="task-title task-title-open"
               type="button"
               onClick={onOpenDetails}
-              aria-label={`Visualizar ${task.title}`}
-              title="Visualizar tarefa"
+              aria-label={tr('taskRow.visualizar', { title: task.title })}
+              title={tr('taskDetailsDialog.visualizarTarefa')}
             >
               <span className="task-title-text">{task.title}</span>
             </button>
             {task.tags.length > 0 && (
-              <div className="task-row-tags" aria-label="Tags da tarefa">
+              <div className="task-row-tags" aria-label={tr('taskRow.tagsDaTarefa')}>
                 {task.tags.map((tag) => (
                   <span
                     className="task-tag-chip"
@@ -110,30 +111,36 @@ export function TaskRow({
             <TaskOrigin task={task} />
             {task.startAt && (
               <span className="task-meta-item">
-                Início: {formatDateTime(task.startAt, humanDateOptions)}
+                {tr('taskRow.inicio', { v: formatDateTime(task.startAt, humanDateOptions) })}
               </span>
             )}
             {task.dueAt && (
               <span
                 className={`task-meta-item task-deadline${isOverdue ? ' overdue' : ''}`}
-                aria-label={`${isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
+                aria-label={`${isOverdue ? tr('kanbanBoard.prazoVencido') : tr('boardTypes.prazo')}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
               >
-                {isOverdue ? 'Vencida' : 'Prazo'}
+                {isOverdue ? tr('taskDetailsDialog.vencida') : tr('boardTypes.prazo')}
                 {':'}
                 <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
               </span>
             )}
             {task.estimatedSeconds !== null && (
               <span className="task-meta-item">
-                Estimativa {formatEstimate(task.estimatedSeconds)}
+                {tr('kanbanBoard.estimativa', { v: formatEstimate(task.estimatedSeconds) })}
               </span>
             )}
             {task.subtaskProgress.total > 0 && (
               <span
                 className="task-subtask-summary"
-                aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluídas`}
+                aria-label={tr('kanbanBoard.deSubtarefasConcluidas', {
+                  completed: task.subtaskProgress.completed,
+                  total: task.subtaskProgress.total
+                })}
               >
-                {task.subtaskProgress.completed}/{task.subtaskProgress.total} subtarefas
+                {tr('taskRow.subtarefas', {
+                  completed: task.subtaskProgress.completed,
+                  total: task.subtaskProgress.total
+                })}
               </span>
             )}
           </div>
@@ -143,8 +150,8 @@ export function TaskRow({
             <button
               className="task-icon-action postpone-action"
               type="button"
-              aria-label={`Adiar ${task.title} para amanhã`}
-              title="Adiar para amanhã"
+              aria-label={tr('taskRow.adiarParaAmanha', { title: task.title })}
+              title={tr('taskRow.adiarParaAmanha2')}
               onClick={postpone}
             >
               <PostponeIcon size={15} />
@@ -154,8 +161,8 @@ export function TaskRow({
             <span
               className={`task-priority-flag priority-${task.priority.toLowerCase()}`}
               role="img"
-              aria-label={`Prioridade ${priorityLabel(task.priority)}`}
-              title={`Prioridade ${priorityLabel(task.priority)}`}
+              aria-label={tr('taskRow.prioridade', { v: priorityLabel(task.priority) })}
+              title={tr('taskRow.prioridade', { v: priorityLabel(task.priority) })}
               tabIndex={0}
             >
               <Flag size={14} fill="currentColor" aria-hidden="true" />
@@ -180,8 +187,8 @@ export function TaskRow({
               type="button"
               role={isCompleted ? 'checkbox' : undefined}
               aria-checked={isCompleted ? true : undefined}
-              aria-label={`Reabrir ${task.title}`}
-              title="Reabrir tarefa"
+              aria-label={tr('taskRow.reabrir', { title: task.title })}
+              title={tr('taskBlock.reabrirTarefa')}
               onClick={() => void onUpdate(() => apiData.tasks.reopen(task.id))}
             >
               <RotateCcw size={15} />
@@ -193,8 +200,8 @@ export function TaskRow({
                 type="button"
                 role="checkbox"
                 aria-checked={false}
-                aria-label={`Concluir ${task.title}`}
-                title="Concluir tarefa"
+                aria-label={tr('taskRow.concluir', { title: task.title })}
+                title={tr('taskBlock.concluirTarefa')}
                 onClick={() => void onUpdate(() => apiData.tasks.complete(task.id))}
               >
                 <CheckCircle2 size={16} />
@@ -205,8 +212,8 @@ export function TaskRow({
           <button
             className="task-icon-action delete-action"
             type="button"
-            aria-label={`Excluir ${task.title}`}
-            title="Excluir permanentemente"
+            aria-label={tr('taskDetailsDialog.excluir', { title: task.title })}
+            title={tr('taskRow.excluirPermanentemente')}
             onClick={onDelete}
           >
             <Trash2 size={14} />

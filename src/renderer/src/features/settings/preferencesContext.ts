@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Preferences } from '../../../../shared/preferences'
+import { displayName, tr } from '../../../../shared/i18n'
 
 export interface PreferencesContextValue {
   preferences: Preferences
@@ -14,7 +15,7 @@ export const PreferencesContext = createContext<PreferencesContextValue | null>(
 
 export function usePreferences(): PreferencesContextValue {
   const context = useContext(PreferencesContext)
-  if (!context) throw new Error('PreferencesProvider ausente.')
+  if (!context) throw new Error(tr('preferencesContext.preferencesproviderAusente'))
   return context
 }
 
@@ -22,6 +23,6 @@ export function usePriorityLabel(): (id: string | null) => string {
   const { preferences } = usePreferences()
   return (id) =>
     id && Object.hasOwn(preferences.priorities, id)
-      ? preferences.priorities[id as keyof Preferences['priorities']].label
-      : (id ?? 'Sem prioridade')
+      ? displayName(preferences.priorities[id as keyof Preferences['priorities']].label)
+      : (id ?? tr('preferencesContext.semPrioridade'))
 }

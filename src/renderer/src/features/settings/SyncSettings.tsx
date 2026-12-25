@@ -41,6 +41,7 @@ import {
   type SyncPullResult,
   type SyncStatus
 } from '../../../../shared/sync'
+import { language, tr } from '../../../../shared/i18n'
 
 type Feedback = { error: boolean; message: string; target?: 'token' } | null
 type Operation =
@@ -59,45 +60,43 @@ type Operation =
   | null
 type ConfirmKind = 'detach' | 'delete' | 'commit' | null
 
-const TOKEN_DESCRIPTION =
-  'É a chave que descriptografa seus dados e dá acesso para ler e apagar o que foi sincronizado.'
-const TOKEN_WARNING =
-  'Quem tiver o token pode ler e apagar seus dados. Não compartilhe em prints, mensagens ou repositórios.'
+const TOKEN_DESCRIPTION = tr('syncSettings.eAChaveQueDescriptografa')
+const TOKEN_WARNING = tr('syncSettings.quemTiverOTokenPode')
 
 const OPERATION_LABEL: Record<Exclude<Operation, null>, string> = {
-  'save-route': 'Salvando rota',
-  'test-route': 'Testando API',
-  'paste-route': 'Colando rota',
-  create: 'Criando token',
-  attach: 'Acoplando token',
-  detach: 'Desacoplando token',
-  delete: 'Apagando token',
-  reveal: 'Lendo token',
-  copy: 'Copiando token',
-  commit: 'Enviando dados',
-  'preview-pull': 'Analisando pull',
-  pull: 'Baixando dados'
+  'save-route': tr('syncSettings.salvandoRota'),
+  'test-route': tr('syncSettings.testandoApi'),
+  'paste-route': tr('syncSettings.colandoRota'),
+  create: tr('syncSettings.criandoToken'),
+  attach: tr('syncSettings.acoplandoToken'),
+  detach: tr('syncSettings.desacoplandoToken'),
+  delete: tr('syncSettings.apagandoToken'),
+  reveal: tr('syncSettings.lendoToken'),
+  copy: tr('syncSettings.copiandoToken'),
+  commit: tr('syncSettings.enviandoDados'),
+  'preview-pull': tr('syncSettings.analisandoPull'),
+  pull: tr('syncSettings.baixandoDados')
 }
 
 const COOLDOWN_ACTION: Record<Exclude<Operation, null>, string> = {
-  'save-route': 'alterar o servidor',
-  'test-route': 'testar a rota',
-  'paste-route': 'colar a rota',
-  create: 'criar o token',
-  attach: 'acoplar o token',
-  detach: 'desacoplar o token',
-  delete: 'apagar o token',
-  reveal: 'mostrar o token',
-  copy: 'copiar o token',
-  commit: 'enviar os dados',
-  'preview-pull': 'analisar o pull',
-  pull: 'baixar os dados'
+  'save-route': tr('syncSettings.alterarOServidor'),
+  'test-route': tr('syncSettings.testarARota'),
+  'paste-route': tr('syncSettings.colarARota'),
+  create: tr('syncSettings.criarOToken'),
+  attach: tr('syncSettings.acoplarOToken'),
+  detach: tr('syncSettings.desacoplarOToken'),
+  delete: tr('syncSettings.apagarOToken'),
+  reveal: tr('syncSettings.mostrarOToken'),
+  copy: tr('syncSettings.copiarOToken'),
+  commit: tr('syncSettings.enviarOsDados'),
+  'preview-pull': tr('syncSettings.analisarOPull'),
+  pull: tr('syncSettings.baixarOsDados')
 }
 
 function formatTimestamp(value: string | null): string {
   if (!value) return '—'
   const date = new Date(value)
-  return Number.isFinite(date.getTime()) ? date.toLocaleString('pt-BR') : value
+  return Number.isFinite(date.getTime()) ? date.toLocaleString(language()) : value
 }
 
 export function SyncSettings(): React.JSX.Element {
@@ -142,7 +141,7 @@ export function SyncSettings(): React.JSX.Element {
         setFeedback({
           error: true,
           message:
-            cause instanceof Error ? cause.message : 'Não foi possível consultar a sincronização.'
+            cause instanceof Error ? cause.message : tr('syncSettings.naoFoiPossivelConsultarA')
         })
     } finally {
       setStatusLoading(false)
@@ -169,7 +168,7 @@ export function SyncSettings(): React.JSX.Element {
         setFeedback({
           error: true,
           message:
-            cause instanceof Error ? cause.message : 'Não foi possível consultar a sincronização.'
+            cause instanceof Error ? cause.message : tr('syncSettings.naoFoiPossivelConsultarA')
         })
       })
       .finally(() => {
@@ -214,25 +213,26 @@ export function SyncSettings(): React.JSX.Element {
       return true
     } catch (cause) {
       const message =
-        cause instanceof Error ? cause.message : 'Não foi possível concluir a operação.'
+        cause instanceof Error ? cause.message : tr('syncSettings.naoFoiPossivelConcluirA')
       if (
         cause instanceof HttpError &&
         (cause.status === 429 || cause.code === 'SYNC_RATE_LIMITED')
       ) {
-        const wait = /Tente novamente em (.+?)\.?$/.exec(message)?.[1] ?? 'alguns instantes'
+        const wait =
+          /Tente novamente em (.+?)\.?$/.exec(message)?.[1] ?? tr('syncSettings.algunsInstantes')
         setWarning({
-          title: 'Aguarde antes de tentar novamente',
-          message: `Não foi possível ${COOLDOWN_ACTION[op]} no momento. Aguarde ${wait} antes de tentar novamente.`
+          title: tr('syncSettings.aguardeAntesDeTentarNovamente'),
+          message: tr('syncSettings.naoFoiPossivelNoMomento', { v: COOLDOWN_ACTION[op], wait })
         })
         return false
       }
       if (
-        message === 'O token é inválido.' ||
+        message === tr('syncService.oTokenEInvalido') ||
         (cause instanceof HttpError &&
           (cause.code === 'SYNC_UNAUTHORIZED' ||
             (op === 'attach' && cause.code === 'VALIDATION_ERROR')))
       ) {
-        setWarning({ title: 'Token inválido', message, error: true })
+        setWarning({ title: tr('syncSettings.tokenInvalido'), message, error: true })
         return false
       }
       setFeedback({ error: true, message, target: op === 'copy' ? 'token' : undefined })
@@ -266,7 +266,7 @@ export function SyncSettings(): React.JSX.Element {
       'paste-route',
       async () => {
         const text = (await window.api.app.pasteText()).trim()
-        if (!text) throw new Error('A área de transferência não contém texto para colar.')
+        if (!text) throw new Error(tr('syncSettings.aAreaDeTransferenciaNao'))
         setServerDraft(text)
         setServerProbe(null)
         setServerAcknowledged(false)
@@ -282,11 +282,11 @@ export function SyncSettings(): React.JSX.Element {
     try {
       normalized = normalizeSyncApiUrl(serverDraft)
     } catch (cause) {
-      setServerError(cause instanceof Error ? cause.message : 'Rota inválida.')
+      setServerError(cause instanceof Error ? cause.message : tr('syncSettings.rotaInvalida'))
       return
     }
     if (normalized === status?.apiUrl) {
-      setServerError('Informe uma API diferente da atual.')
+      setServerError(tr('syncSettings.informeUmaApiDiferenteDa'))
       return
     }
     if (testOnly || !serverProbe || serverProbe.apiUrl !== normalized) {
@@ -302,7 +302,7 @@ export function SyncSettings(): React.JSX.Element {
           if (result.status === 'rejected') throw result.reason
           setServerProbe(result.value)
         },
-        () => setServerError('Servidor Sync não encontrado.')
+        () => setServerError(tr('syncSettings.servidorSyncNaoEncontrado'))
       )
       return
     }
@@ -319,15 +319,14 @@ export function SyncSettings(): React.JSX.Element {
           await refreshStatus(false)
           throw new Error(
             hasToken
-              ? 'Não foi possível salvar a rota da API. A rota anterior foi mantida, mas o token já foi desacoplado. Acople-o novamente ou tente salvar outra vez.'
-              : 'Não foi possível salvar a rota da API. A rota anterior foi mantida. Tente novamente.'
+              ? tr('syncSettings.naoFoiPossivelSalvarA')
+              : tr('syncSettings.naoFoiPossivelSalvarA2')
           )
         }
         setServerDraft(normalized)
         setFeedback({
           error: false,
-          message:
-            'API alterada. Este perfil está sem token. Cadastre ou acople um token para sincronizar.'
+          message: tr('syncSettings.apiAlteradaEstePerfilEsta')
         })
         await refreshStatus(false)
       },
@@ -344,9 +343,8 @@ export function SyncSettings(): React.JSX.Element {
       setTokenExpanded(true)
       playUiSound('newTask')
       setWarning({
-        title: 'Token gerado com sucesso',
-        message:
-          'Copie o token e guarde-o em um local seguro. Quem tiver essa chave poderá ler e apagar seus dados sincronizados. Não compartilhe em mensagens, prints ou repositórios. Guarde uma cópia antes de trocar de servidor ou desacoplar o token; o servidor só o devolve na criação.'
+        title: tr('syncSettings.tokenGeradoComSucesso'),
+        message: tr('syncSettings.copieOTokenEGuarde')
       })
       await refreshStatus(false)
     })
@@ -359,7 +357,7 @@ export function SyncSettings(): React.JSX.Element {
       async () => {
         const token = normalizeSyncToken(attachValue)
         await data.sync.attachToken(token)
-        setFeedback({ error: false, message: 'Token acoplado.' })
+        setFeedback({ error: false, message: tr('syncSettings.tokenAcoplado') })
         await refreshStatus(false)
       },
       setAttachError
@@ -374,7 +372,7 @@ export function SyncSettings(): React.JSX.Element {
     await run('detach', async () => {
       await data.sync.detachToken()
       setRevealedToken(null)
-      setFeedback({ error: false, message: 'Token desacoplado apenas deste perfil.' })
+      setFeedback({ error: false, message: tr('syncSettings.tokenDesacopladoApenasDestePerfil') })
       await refreshStatus(false)
     })
   }
@@ -383,7 +381,7 @@ export function SyncSettings(): React.JSX.Element {
     await run('delete', async () => {
       await data.sync.deleteRemoteToken()
       setRevealedToken(null)
-      setFeedback({ error: false, message: 'Token e dados apagados no servidor.' })
+      setFeedback({ error: false, message: tr('syncSettings.tokenEDadosApagadosNo') })
       await refreshStatus(false)
     })
   }
@@ -407,7 +405,7 @@ export function SyncSettings(): React.JSX.Element {
       try {
         await window.api.app.copyText(token)
       } catch {
-        throw new Error('Não foi possível copiar. Mostre o token e copie manualmente.')
+        throw new Error(tr('syncSettings.naoFoiPossivelCopiarMostre'))
       }
       setCopyNotice((notice) => notice + 1)
     })
@@ -419,12 +417,12 @@ export function SyncSettings(): React.JSX.Element {
       setFeedback({
         error: false,
         message: result.unchanged
-          ? 'Os dados já estão iguais aos do servidor. Nada foi enviado.'
-          : `Dados enviados${
-              result.sentBytes ? ` (${formatSyncSize(result.sentBytes)})` : ''
-            }. Commit local: ${formatTimestamp(
-              result.lastCommitAt
-            )}. Servidor: ${formatTimestamp(result.serverUpdatedAt)}.`
+          ? tr('syncQuickActions.osDadosJaEstaoIguais')
+          : tr('syncSettings.dadosEnviadosCommitLocalServidor', {
+              v: result.sentBytes ? ` (${formatSyncSize(result.sentBytes)})` : '',
+              v2: formatTimestamp(result.lastCommitAt),
+              v3: formatTimestamp(result.serverUpdatedAt)
+            })
       })
       await refreshStatus(false)
     })
@@ -438,7 +436,7 @@ export function SyncSettings(): React.JSX.Element {
       if (!preview.hasRemoteData) {
         setFeedback({
           error: false,
-          message: 'Ainda não há dados no servidor. Nada foi alterado.'
+          message: tr('syncQuickActions.aindaNaoHaDadosNo')
         })
         return
       }
@@ -455,13 +453,13 @@ export function SyncSettings(): React.JSX.Element {
       if (!result.applied) {
         setFeedback({
           error: false,
-          message: 'Ainda não há dados no servidor. Nada foi alterado.'
+          message: tr('syncQuickActions.aindaNaoHaDadosNo')
         })
       } else {
         notifyProfileDataChanged()
         setFeedback({
           error: false,
-          message: 'Dados do servidor aplicados. A interface foi atualizada.'
+          message: tr('syncQuickActions.dadosDoServidorAplicadosA')
         })
       }
       await refreshStatus(false)
@@ -474,50 +472,47 @@ export function SyncSettings(): React.JSX.Element {
   let statusTone: 'neutral' | 'success' | 'warning' | 'danger' = 'neutral'
   let statusLabel: string
   if (!status) {
-    statusLabel = statusLoading ? 'Verificando…' : 'Indisponível'
+    statusLabel = statusLoading ? tr('syncSettings.verificando') : tr('syncSettings.indisponivel')
   } else if (!hasToken) {
     statusLabel = 'Local (Isolado)'
   } else if (status.tokenStorageError) {
     statusTone = 'danger'
-    statusLabel = 'Erro no token'
+    statusLabel = tr('syncSettings.erroNoToken')
   } else if (!status.online) {
     statusTone = 'danger'
     statusLabel = 'Offline'
   } else if (isSyncOutOfDate(status)) {
     statusTone = 'warning'
-    statusLabel = 'Desincronizado'
+    statusLabel = tr('syncConnectionIndicator.desincronizado')
   } else {
     statusTone = 'success'
-    statusLabel = 'Sincronizado'
+    statusLabel = tr('syncConnectionIndicator.sincronizado')
   }
 
   return (
-    <ContentSection title="Sincronização" className="settings-content-section">
+    <ContentSection title={tr('syncSettings.sincronizacao')} className="settings-content-section">
       {copyNotice > 0 && (
         <AppToast key={copyNotice} className="sync-copy-toast" onClose={() => setCopyNotice(0)}>
           <Check size={17} aria-hidden="true" />
-          <span>Token copiado.</span>
+          <span>{tr('syncSettings.tokenCopiado')}</span>
           <Button
             type="button"
             variant="ghost"
             iconOnly
-            aria-label="Fechar notificação"
+            aria-label={tr('syncSettings.fecharNotificacao')}
             onClick={() => setCopyNotice(0)}
           >
             <X size={15} />
           </Button>
         </AppToast>
       )}
-      <p className="setting-description">
-        Envia e recebe os dados deste perfil pelo servidor de sincronização. O JSON é criptografado
-        no app; o servidor guarda apenas a última versão.
-      </p>
+      <p className="setting-description">{tr('syncSettings.enviaERecebeOsDados')}</p>
 
       <section className="sync-server-section" aria-labelledby="sync-server-title">
         <div className="sync-server-row">
           <div className="sync-server-copy">
             <span className="preference-label" id="sync-server-title">
-              Servidor Sync
+              {tr('syncSettings.servidorSync')}
             </span>
             {syncEnabled ? (
               <>
@@ -536,12 +531,12 @@ export function SyncSettings(): React.JSX.Element {
                 </div>
                 {status && (
                   <p className="setting-description sync-help">
-                    {status.help ?? 'A API não informou uma mensagem de ajuda.'}
+                    {status.help ?? tr('syncSettings.aApiNaoInformouUma')}
                   </p>
                 )}
               </>
             ) : (
-              <p className="setting-description">Sincronização desligada.</p>
+              <p className="setting-description">{tr('syncSettings.sincronizacaoDesligada')}</p>
             )}
           </div>
           <div className="sync-server-actions">
@@ -553,8 +548,8 @@ export function SyncSettings(): React.JSX.Element {
                     variant="outline"
                     iconOnly
                     disabled={statusLoading || busy}
-                    aria-label="Tentar conexão"
-                    title="Tentar conexão"
+                    aria-label={tr('syncSettings.tentarConexao')}
+                    title={tr('syncSettings.tentarConexao')}
                     onClick={() => void refreshStatus()}
                   >
                     <RefreshCw size={16} />
@@ -565,8 +560,8 @@ export function SyncSettings(): React.JSX.Element {
                   variant="outline"
                   iconOnly
                   disabled={busy}
-                  aria-label="Editar Servidor Sync"
-                  title="Editar Servidor Sync"
+                  aria-label={tr('syncSettings.editarServidorSync')}
+                  title={tr('syncSettings.editarServidorSync')}
                   onClick={openServer}
                 >
                   <Pencil size={16} />
@@ -579,8 +574,12 @@ export function SyncSettings(): React.JSX.Element {
               iconOnly
               role="switch"
               aria-checked={syncEnabled}
-              aria-label="Ativar sincronização"
-              title={syncEnabled ? 'Desligar sincronização' : 'Ligar sincronização'}
+              aria-label={tr('syncSettings.ativarSincronizacao')}
+              title={
+                syncEnabled
+                  ? tr('syncSettings.desligarSincronizacao')
+                  : tr('syncSettings.ligarSincronizacao')
+              }
               disabled={busy || saving}
               onClick={() => void toggleSync()}
             >
@@ -595,12 +594,9 @@ export function SyncSettings(): React.JSX.Element {
           <div className="sync-server-row">
             <div className="sync-server-copy">
               <h3 className="sync-subheading" id="sync-auto-title">
-                Sincronização automática
+                {tr('syncSettings.sincronizacaoAutomatica')}
               </h3>
-              <p className="setting-description">
-                Suas alterações são salvas no servidor automaticamente, para você continuar de onde
-                parou em outro computador.
-              </p>
+              <p className="setting-description">{tr('syncSettings.suasAlteracoesSaoSalvasNo')}</p>
             </div>
             <div className="sync-server-actions">
               <Button
@@ -609,11 +605,11 @@ export function SyncSettings(): React.JSX.Element {
                 iconOnly
                 role="switch"
                 aria-checked={preferences.syncAutoCommit}
-                aria-label="Ativar sincronização automática"
+                aria-label={tr('syncSettings.ativarSincronizacaoAutomatica')}
                 title={
                   preferences.syncAutoCommit
-                    ? 'Desligar sincronização automática'
-                    : 'Ligar sincronização automática'
+                    ? tr('syncSettings.desligarSincronizacaoAutomatica')
+                    : tr('syncSettings.ligarSincronizacaoAutomatica')
                 }
                 disabled={busy || saving}
                 onClick={() => void toggleAutoCommit()}
@@ -627,19 +623,17 @@ export function SyncSettings(): React.JSX.Element {
 
       {syncEnabled && !status && statusLoading && (
         <p className="setting-feedback" role="status">
-          Consultando a API de sincronização…
+          {tr('syncSettings.consultandoAApiDeSincronizacao')}
         </p>
       )}
       {syncEnabled && !status && !statusLoading && (
         <div className="sync-retry">
           <p className="setting-feedback error" role="alert">
-            {feedback?.error
-              ? feedback.message
-              : 'Não foi possível consultar a API de sincronização.'}
+            {feedback?.error ? feedback.message : tr('syncSettings.naoFoiPossivelConsultarA2')}
           </p>
           <Button type="button" variant="outline" onClick={() => void refreshStatus()}>
             <RefreshCw size={16} />
-            Tentar novamente
+            {tr('taskBoard.tentarNovamente')}
           </Button>
         </div>
       )}
@@ -648,7 +642,7 @@ export function SyncSettings(): React.JSX.Element {
         <section className="sync-state-block" aria-labelledby="sync-state-title">
           <div className="sync-state-header">
             <h3 className="sync-subheading" id="sync-state-title">
-              Estado
+              {tr('syncSettings.estado')}
             </h3>
             <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
           </div>
@@ -657,15 +651,15 @@ export function SyncSettings(): React.JSX.Element {
             <>
               <dl className="sync-meta-list">
                 <div className="sync-meta-row">
-                  <dt>Último dado no servidor</dt>
+                  <dt>{tr('syncSettings.ultimoDadoNoServidor')}</dt>
                   <dd>{formatTimestamp(status.serverLastCommitAt)}</dd>
                 </div>
                 <div className="sync-meta-row">
-                  <dt>Último commit deste app</dt>
+                  <dt>{tr('syncSettings.ultimoCommitDesteApp')}</dt>
                   <dd>{formatTimestamp(status.lastCommitAt)}</dd>
                 </div>
                 <div className="sync-meta-row">
-                  <dt>Último pull deste app</dt>
+                  <dt>{tr('syncSettings.ultimoPullDesteApp')}</dt>
                   <dd>{formatTimestamp(status.lastPullAt)}</dd>
                 </div>
               </dl>
@@ -693,7 +687,7 @@ export function SyncSettings(): React.JSX.Element {
                   </>
                 ) : (
                   <span className="setting-description">
-                    Envios e recebimentos ficam disponíveis após cadastrar um token.
+                    {tr('syncSettings.enviosERecebimentosFicamDisponiveis')}
                   </span>
                 )}
                 <Button
@@ -702,8 +696,8 @@ export function SyncSettings(): React.JSX.Element {
                   variant="outline"
                   iconOnly
                   disabled={statusLoading || busy}
-                  aria-label="Atualizar status"
-                  title="Atualizar status"
+                  aria-label={tr('syncSettings.atualizarStatus')}
+                  title={tr('syncSettings.atualizarStatus')}
                   onClick={() => void refreshStatus()}
                 >
                   <RefreshCw size={16} />
@@ -731,7 +725,7 @@ export function SyncSettings(): React.JSX.Element {
               onClick={() => setTokenExpanded(!tokenIsExpanded)}
             >
               <span className="preference-label" id="sync-token-title">
-                Token de acesso
+                {tr('syncSettings.tokenDeAcesso')}
               </span>
               <ChevronDown size={15} aria-hidden="true" />
             </button>
@@ -740,7 +734,7 @@ export function SyncSettings(): React.JSX.Element {
               {hasToken ? (
                 <div className="sync-token-field">
                   <Input
-                    aria-label="Token de acesso"
+                    aria-label={tr('syncSettings.tokenDeAcesso')}
                     readOnly
                     spellCheck={false}
                     value={revealedToken ?? '•'.repeat(28)}
@@ -750,8 +744,16 @@ export function SyncSettings(): React.JSX.Element {
                     variant="ghost"
                     iconOnly
                     disabled={busy}
-                    aria-label={revealedToken ? 'Ocultar token' : 'Mostrar token'}
-                    title={revealedToken ? 'Ocultar token' : 'Mostrar token'}
+                    aria-label={
+                      revealedToken
+                        ? tr('syncSettings.ocultarToken')
+                        : tr('syncSettings.mostrarToken')
+                    }
+                    title={
+                      revealedToken
+                        ? tr('syncSettings.ocultarToken')
+                        : tr('syncSettings.mostrarToken')
+                    }
                     onClick={() => void toggleReveal()}
                   >
                     {revealedToken ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -761,8 +763,8 @@ export function SyncSettings(): React.JSX.Element {
                     variant="ghost"
                     iconOnly
                     disabled={busy}
-                    aria-label="Copiar token"
-                    title="Copiar token"
+                    aria-label={tr('syncSettings.copiarToken')}
+                    title={tr('syncSettings.copiarToken')}
                     onClick={() => void copyToken()}
                   >
                     <Copy size={16} />
@@ -777,7 +779,7 @@ export function SyncSettings(): React.JSX.Element {
                     onClick={() => void createToken()}
                   >
                     <Link2 size={16} />
-                    Cadastrar token
+                    {tr('syncSettings.cadastrarToken')}
                   </Button>
                   <Button
                     type="button"
@@ -785,7 +787,7 @@ export function SyncSettings(): React.JSX.Element {
                     disabled={busy || statusLoading || storageBlocked}
                     onClick={openAttach}
                   >
-                    Acoplar token
+                    {tr('syncSettings.acoplarToken')}
                   </Button>
                 </div>
               )}
@@ -806,13 +808,13 @@ export function SyncSettings(): React.JSX.Element {
               {hasToken && (
                 <section className="sync-danger-zone" aria-labelledby="sync-danger-title">
                   <h4 className="sync-danger-title" id="sync-danger-title">
-                    Zona de perigo
+                    {tr('syncSettings.zonaDePerigo')}
                   </h4>
                   <div className="sync-danger-row">
                     <div>
-                      <span className="preference-label">Desacoplar token</span>
+                      <span className="preference-label">{tr('syncSettings.desacoplarToken')}</span>
                       <p className="setting-description">
-                        Remove o token deste app. Os dados no servidor continuam lá.
+                        {tr('syncSettings.removeOTokenDesteApp')}
                       </p>
                     </div>
                     <Button
@@ -822,15 +824,13 @@ export function SyncSettings(): React.JSX.Element {
                       onClick={() => setConfirm('detach')}
                     >
                       <Unplug size={16} />
-                      Desacoplar
+                      {tr('syncSettings.desacoplar')}
                     </Button>
                   </div>
                   <div className="sync-danger-row">
                     <div>
-                      <span className="preference-label">Apagar token</span>
-                      <p className="setting-description">
-                        Apaga o token e os dados sincronizados no servidor. Não dá para desfazer.
-                      </p>
+                      <span className="preference-label">{tr('syncSettings.apagarToken')}</span>
+                      <p className="setting-description">{tr('syncSettings.apagaOTokenEOs')}</p>
                     </div>
                     <Button
                       type="button"
@@ -839,7 +839,7 @@ export function SyncSettings(): React.JSX.Element {
                       onClick={() => setConfirm('delete')}
                     >
                       <Trash2 size={16} />
-                      Apagar token
+                      {tr('syncSettings.apagarToken')}
                     </Button>
                   </div>
                 </section>
@@ -864,7 +864,7 @@ export function SyncSettings(): React.JSX.Element {
       )}
       {pullPreview && (
         <Modal
-          title="Prévia do pull"
+          title={tr('syncSettings.previaDoPull')}
           className="sync-pull-preview-modal"
           descriptionId={pullPreviewMessageId}
           onClose={() => setPullPreview(null)}
@@ -875,8 +875,8 @@ export function SyncSettings(): React.JSX.Element {
             </span>
             <p className="confirmation-dialog-message" id={pullPreviewMessageId}>
               {pullPreview.hasChanges
-                ? 'Estas são as mudanças que o pull fará neste perfil em relação aos dados atuais. O nome deste perfil não será alterado.'
-                : 'Os dados locais já estão iguais aos do servidor. Nada será alterado.'}
+                ? tr('syncSettings.estasSaoAsMudancasQue')
+                : tr('syncSettings.osDadosLocaisJaEstao')}
             </p>
           </div>
           {pullPreview.hasChanges && <ProfileDiffView preview={pullPreview} />}
@@ -892,11 +892,11 @@ export function SyncSettings(): React.JSX.Element {
                   variant="outline"
                   onClick={() => setPullPreview(null)}
                 >
-                  Cancelar
+                  {tr('texts.cancelar')}
                 </Button>
                 <Button type="button" variant="primary" onClick={() => void pull()}>
                   <CloudDownload size={16} />
-                  Baixar e substituir
+                  {tr('syncQuickActions.baixarESubstituir')}
                 </Button>
               </>
             ) : (
@@ -906,7 +906,7 @@ export function SyncSettings(): React.JSX.Element {
                 variant="primary"
                 onClick={() => setPullPreview(null)}
               >
-                Fechar
+                {tr('modal.fechar')}
               </Button>
             )}
           </div>
@@ -915,7 +915,7 @@ export function SyncSettings(): React.JSX.Element {
 
       {serverOpen && status && (
         <Modal
-          title="Servidor de sincronização"
+          title={tr('syncSettings.servidorDeSincronizacao')}
           className="sync-server-modal"
           busy={busy}
           onClose={() => setServerOpen(false)}
@@ -928,7 +928,7 @@ export function SyncSettings(): React.JSX.Element {
             }}
           >
             <div className="profile-form-field">
-              <label htmlFor="sync-api-url">Rota da API</label>
+              <label htmlFor="sync-api-url">{tr('syncSettings.rotaDaApi')}</label>
               <div className="sync-route-controls">
                 <div className="sync-token-field">
                   <Input
@@ -950,8 +950,8 @@ export function SyncSettings(): React.JSX.Element {
                     variant="ghost"
                     iconOnly
                     disabled={busy}
-                    aria-label="Colar rota da API"
-                    title="Colar rota da API"
+                    aria-label={tr('syncSettings.colarRotaDaApi')}
+                    title={tr('syncSettings.colarRotaDaApi')}
                     onClick={() => void pasteRoute()}
                   >
                     <ClipboardPaste size={16} />
@@ -963,14 +963,14 @@ export function SyncSettings(): React.JSX.Element {
                   disabled={busy || !serverDraft.trim() || serverDraft.trim() === status.apiUrl}
                   onClick={() => void saveRoute(true)}
                 >
-                  Testar
+                  {tr('syncSettings.testar')}
                 </Button>
               </div>
               <div className="sync-route-feedback" aria-busy={operation === 'test-route'}>
                 {operation === 'test-route' ? (
                   <p className="sync-api-loading" role="status">
                     <LoaderCircle size={16} aria-hidden="true" />
-                    Testando rota…
+                    {tr('syncSettings.testandoRota')}
                   </p>
                 ) : serverError ? (
                   <p className="sync-api-result is-error" role="alert">
@@ -982,16 +982,16 @@ export function SyncSettings(): React.JSX.Element {
                     role={serverProbe.online ? 'status' : 'alert'}
                   >
                     {serverProbe.online
-                      ? 'API online · conexão verificada'
-                      : 'Servidor Sync não encontrado.'}
+                      ? tr('syncSettings.apiOnlineConexaoVerificada')
+                      : tr('syncSettings.servidorSyncNaoEncontrado')}
                   </p>
                 ) : (
-                  <p className="setting-description">Teste a rota antes de adicionar o servidor.</p>
+                  <p className="setting-description">{tr('syncSettings.testeARotaAntesDe')}</p>
                 )}
               </div>
               {serverProbe?.online && serverProbe.help && (
                 <details className="sync-api-about" key={serverProbe.apiUrl}>
-                  <summary>Sobre a API</summary>
+                  <summary>{tr('syncSettings.sobreAApi')}</summary>
                   <p className="setting-description sync-help">{serverProbe.help}</p>
                 </details>
               )}
@@ -1001,11 +1001,8 @@ export function SyncSettings(): React.JSX.Element {
                 <div className="sync-route-warning-heading">
                   <ShieldAlert size={16} aria-hidden="true" />
                   <div>
-                    <strong>O token atual será desacoplado</strong>
-                    <p>
-                      Este perfil ficará sem token até você cadastrar ou acoplar outro. O token
-                      antigo e os dados continuam no servidor anterior.
-                    </p>
+                    <strong>{tr('syncSettings.oTokenAtualSeraDesacoplado')}</strong>
+                    <p>{tr('syncSettings.estePerfilFicaraSemToken')}</p>
                   </div>
                 </div>
                 <div className="sync-route-backup">
@@ -1017,10 +1014,10 @@ export function SyncSettings(): React.JSX.Element {
                       onClick={() => void copyToken()}
                     >
                       <Copy size={14} />
-                      Copiar token antigo
+                      {tr('syncSettings.copiarTokenAntigo')}
                     </Button>
                   )}
-                  <p>Guarde o token em um local seguro antes de continuar.</p>
+                  <p>{tr('syncSettings.guardeOTokenEmUm')}</p>
                 </div>
                 <div className="sync-route-confirmation">
                   <Checkbox
@@ -1028,7 +1025,7 @@ export function SyncSettings(): React.JSX.Element {
                     onChange={setServerAcknowledged}
                     disabled={busy}
                   >
-                    Entendi que preciso cadastrar ou acoplar outro token.
+                    {tr('syncSettings.entendiQuePrecisoCadastrarOu')}
                   </Checkbox>
                 </div>
               </div>
@@ -1037,11 +1034,13 @@ export function SyncSettings(): React.JSX.Element {
               {!serverProbe?.online ? (
                 <p className="setting-description">
                   {operation === 'test-route'
-                    ? 'Aguarde o teste da rota.'
-                    : 'Teste a rota para continuar.'}
+                    ? tr('syncSettings.aguardeOTesteDaRota')
+                    : tr('syncSettings.testeARotaParaContinuar')}
                 </p>
               ) : hasToken && !serverAcknowledged ? (
-                <p className="setting-description">Confirme o aviso para continuar.</p>
+                <p className="setting-description">
+                  {tr('syncSettings.confirmeOAvisoParaContinuar')}
+                </p>
               ) : null}
               <div className="profile-form-submit">
                 <Button
@@ -1050,7 +1049,7 @@ export function SyncSettings(): React.JSX.Element {
                   disabled={busy}
                   onClick={() => setServerOpen(false)}
                 >
-                  Cancelar
+                  {tr('texts.cancelar')}
                 </Button>
                 <Button
                   type="submit"
@@ -1063,7 +1062,9 @@ export function SyncSettings(): React.JSX.Element {
                     serverDraft.trim() === status.apiUrl
                   }
                 >
-                  {operation === 'save-route' ? 'Salvando…' : 'Adicionar servidor'}
+                  {operation === 'save-route'
+                    ? tr('taskBoard.salvando')
+                    : tr('syncSettings.adicionarServidor')}
                 </Button>
               </div>
             </div>
@@ -1073,7 +1074,7 @@ export function SyncSettings(): React.JSX.Element {
 
       {attachOpen && (
         <Modal
-          title="Acoplar token"
+          title={tr('syncSettings.acoplarToken')}
           busy={operation === 'attach'}
           onClose={() => setAttachOpen(false)}
         >
@@ -1085,13 +1086,13 @@ export function SyncSettings(): React.JSX.Element {
             }}
           >
             <div className="profile-form-field">
-              <label htmlFor="sync-attach-token">Token existente</label>
+              <label htmlFor="sync-attach-token">{tr('syncSettings.tokenExistente')}</label>
               <Input
                 id="sync-attach-token"
                 type="password"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Cole o token"
+                placeholder={tr('syncSettings.coleOToken')}
                 value={attachValue}
                 autoFocus
                 disabled={operation === 'attach'}
@@ -1100,10 +1101,7 @@ export function SyncSettings(): React.JSX.Element {
                   setAttachError('')
                 }}
               />
-              <p className="setting-description">
-                Cole o token gerado em outro dispositivo. Ele fica guardado pelo armazenamento
-                seguro do sistema neste perfil.
-              </p>
+              <p className="setting-description">{tr('syncSettings.coleOTokenGeradoEm')}</p>
             </div>
             {attachError && (
               <p className="setting-feedback error" role="alert">
@@ -1118,14 +1116,16 @@ export function SyncSettings(): React.JSX.Element {
                   disabled={operation === 'attach'}
                   onClick={() => setAttachOpen(false)}
                 >
-                  Cancelar
+                  {tr('texts.cancelar')}
                 </Button>
                 <Button
                   type="submit"
                   variant="primary"
                   disabled={operation === 'attach' || !attachValue.trim()}
                 >
-                  {operation === 'attach' ? 'Acoplando…' : 'Acoplar'}
+                  {operation === 'attach'
+                    ? tr('syncSettings.acoplando')
+                    : tr('syncSettings.acoplar')}
                 </Button>
               </div>
             </div>
@@ -1135,9 +1135,9 @@ export function SyncSettings(): React.JSX.Element {
 
       {confirm === 'commit' && (
         <ConfirmationDialog
-          title="Enviar dados (commit)?"
-          message="O último dado salvo no servidor será sobrescrito. Se outra máquina tiver uma versão mais recente, ela será perdida. Esta ação não pode ser desfeita."
-          confirmLabel="Enviar dados"
+          title={tr('syncQuickActions.enviarDadosCommit2')}
+          message={tr('syncQuickActions.oUltimoDadoSalvoNo')}
+          confirmLabel={tr('syncQuickActions.enviarDados')}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             setConfirm(null)
@@ -1147,9 +1147,9 @@ export function SyncSettings(): React.JSX.Element {
       )}
       {confirm === 'detach' && (
         <ConfirmationDialog
-          title="Desacoplar token?"
-          message="O token será removido apenas deste aplicativo. Ele continuará válido no servidor; guarde-o se quiser acoplar novamente."
-          confirmLabel="Desacoplar"
+          title={tr('syncSettings.desacoplarToken2')}
+          message={tr('syncSettings.oTokenSeraRemovidoApenas')}
+          confirmLabel={tr('syncSettings.desacoplar')}
           destructive={false}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
@@ -1160,9 +1160,9 @@ export function SyncSettings(): React.JSX.Element {
       )}
       {confirm === 'delete' && (
         <ConfirmationDialog
-          title="Apagar token?"
-          message="O token e o último pacote de dados serão apagados no servidor. Esta ação não pode ser desfeita."
-          confirmLabel="Apagar token"
+          title={tr('syncSettings.apagarToken2')}
+          message={tr('syncSettings.oTokenEOUltimo')}
+          confirmLabel={tr('syncSettings.apagarToken')}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             setConfirm(null)
@@ -1187,7 +1187,7 @@ export function SyncSettings(): React.JSX.Element {
           </div>
           <div className="confirmation-dialog-actions">
             <Button type="button" variant="primary" onClick={() => setWarning(null)}>
-              Entendi
+              {tr('syncSettings.entendi')}
             </Button>
           </div>
         </Modal>

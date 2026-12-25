@@ -28,6 +28,7 @@ import { ACTIVE_WORKSPACE_SETTING_KEY, GENERAL_WORKSPACE_ID } from '../shared/wo
 import { migrateProfileRoot } from './profileMigrations'
 import { profileEntities } from './profileEntities'
 import { asDate, asRecord, asText, onlyKeys, validateSettings } from './profileValidation'
+import { tr } from '../shared/i18n'
 
 let config: ApiConfig
 
@@ -189,7 +190,7 @@ async function mergedSettings(
       throw new ApiError(
         400,
         'VALIDATION_ERROR',
-        error instanceof Error ? error.message : 'Preferências inválidas.'
+        error instanceof Error ? error.message : tr('appSettingService.preferenciasInvalidas')
       )
     }
   }
@@ -222,15 +223,15 @@ export function validateProfileJson(value: unknown): ProfileJson {
     'settings',
     ...PROFILE_ENTITY_KEYS
   ] as const
-  onlyKeys(root, rootKeys, 'JSON do perfil')
-  const profile = asRecord(root.profile, 'O campo "profile" deve ser um objeto.')
+  onlyKeys(root, rootKeys, tr('profileMigrations.jsonDoPerfil'))
+  const profile = asRecord(root.profile, tr('profileSyncService.oCampoProfileDeveSer'))
   onlyKeys(profile, ['name'], 'profile')
-  const exportedAt = asDate(root.exportedAt, 'A data de exportação é inválida.')
-  const appVersion = asText(root.appVersion, 40, 'A versão do aplicativo no JSON é inválida.')
+  const exportedAt = asDate(root.exportedAt, tr('profileSyncService.aDataDeExportacaoE'))
+  const appVersion = asText(root.appVersion, 40, tr('profileSyncService.aVersaoDoAplicativoNo'))
   const profileName = asText(
     profile.name,
     MAX_PROFILE_NAME_LENGTH,
-    'O nome do perfil deve ter entre 1 e 40 caracteres.'
+    tr('profileSyncService.oNomeDoPerfilDeve')
   )
   const context: Partial<ProfileJson> = {}
   for (const entity of profileEntities) {

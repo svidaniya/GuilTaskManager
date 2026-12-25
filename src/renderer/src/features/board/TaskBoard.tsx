@@ -51,6 +51,7 @@ import {
   type LinkLayerCache
 } from './boardPaint'
 import './board.css'
+import { tr } from '../../../../shared/i18n'
 
 /** Identifica o bloco arrastado da barra lateral. É só um nome interno: não precisa mudar. */
 const DRAG_TYPE = 'application/x-guil-board-item'
@@ -287,7 +288,7 @@ export function TaskBoard({
       } catch (cause) {
         dirty.current ??= next
         setStatus('error')
-        setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o mural.')
+        setError(cause instanceof Error ? cause.message : tr('taskBoard.naoFoiPossivelSalvarO'))
         return false
       }
     })
@@ -325,7 +326,7 @@ export function TaskBoard({
           if (rect) viewRef.current = fit(board.items, rect)
         },
         (cause: unknown) => {
-          setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o mural.')
+          setError(cause instanceof Error ? cause.message : tr('taskBoard.naoFoiPossivelAbrirO'))
         }
       ),
     [taskId]
@@ -1201,7 +1202,7 @@ export function TaskBoard({
       ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Mural de ${title}`}
+      aria-label={tr('taskBoard.muralDe', { title })}
       tabIndex={-1}
       onKeyDown={(event) => {
         event.stopPropagation()
@@ -1225,32 +1226,46 @@ export function TaskBoard({
     >
       <header className="task-board-header">
         <Button variant="secondary" type="button" data-sound="back" onClick={() => void close()}>
-          <ArrowLeft size={14} aria-hidden="true" /> Voltar
+          <ArrowLeft size={14} aria-hidden="true" /> {tr('taskBoard.voltar')}
         </Button>
         <div className="task-board-title">
-          <p className="eyebrow">{taskId ? 'MURAL DA TAREFA' : 'MURAL INICIAL'}</p>
+          <p className="eyebrow">
+            {taskId ? tr('taskBoard.muralDaTarefa') : tr('taskBoard.muralInicial')}
+          </p>
           <h2>{title}</h2>
         </div>
         <span className={`task-board-status ${status}`} role="status">
-          {status === 'saved' ? 'Salvo' : status === 'saving' ? 'Salvando…' : 'Não salvo'}
+          {status === 'saved'
+            ? tr('taskBoard.salvo')
+            : status === 'saving'
+              ? tr('taskBoard.salvando')
+              : tr('taskBoard.naoSalvo')}
         </span>
         {removed.length > 0 && (
           <Button variant="ghost" type="button" onClick={undo}>
-            <Undo2 size={14} aria-hidden="true" /> Desfazer exclusão
+            <Undo2 size={14} aria-hidden="true" /> {tr('taskBoard.desfazerExclusao')}
           </Button>
         )}
         <div className="task-board-zoom" role="group" aria-label="Zoom">
-          <button type="button" aria-label="Diminuir zoom" onClick={() => zoomAt(1 / 1.2)}>
+          <button
+            type="button"
+            aria-label={tr('taskBoard.diminuirZoom')}
+            onClick={() => zoomAt(1 / 1.2)}
+          >
             <Minus size={14} />
           </button>
           <span ref={zoomLabelRef}>100%</span>
-          <button type="button" aria-label="Aumentar zoom" onClick={() => zoomAt(1.2)}>
+          <button
+            type="button"
+            aria-label={tr('taskBoard.aumentarZoom')}
+            onClick={() => zoomAt(1.2)}
+          >
             <Plus size={14} />
           </button>
           <button
             type="button"
-            aria-label="Enquadrar tudo"
-            title="Enquadrar tudo"
+            aria-label={tr('taskBoard.enquadrarTudo')}
+            title={tr('taskBoard.enquadrarTudo')}
             onClick={() => jumpToView(fit(items, canvasRef.current!.getBoundingClientRect()))}
           >
             <Maximize size={14} />
@@ -1261,17 +1276,17 @@ export function TaskBoard({
         <div className="task-board-error" role="alert">
           <span>{error}</span>
           <Button variant="outline" type="button" onClick={() => void (content ? flush() : load())}>
-            Tentar novamente
+            {tr('taskBoard.tentarNovamente')}
           </Button>
           {status === 'error' && (
             <Button variant="ghost" type="button" onClick={onClose}>
-              Fechar sem salvar
+              {tr('taskBoard.fecharSemSalvar')}
             </Button>
           )}
         </div>
       )}
       <div className="task-board-main">
-        <nav className="task-board-rail" aria-label="Adicionar ao mural">
+        <nav className="task-board-rail" aria-label={tr('taskBoard.adicionarAoMural')}>
           {BOARD_ITEM_TYPES.map((type) => {
             const { label, icon: Icon } = BOARD_TYPES[type]
             return (
@@ -1280,7 +1295,7 @@ export function TaskBoard({
                 type="button"
                 draggable
                 disabled={!content || items.length >= MAX_BOARD_ITEMS}
-                title={`Adicionar ${label.toLowerCase()}: clique ou arraste`}
+                title={tr('taskBoard.adicionarCliqueOuArraste', { v: label.toLowerCase() })}
                 onClick={() => add(type, canvasCenter())}
                 onDragStart={(event) => event.dataTransfer.setData(DRAG_TYPE, type)}
               >
@@ -1417,36 +1432,39 @@ export function TaskBoard({
             />
           )}
           {content && !items.length && (
-            <p className="task-board-empty">
-              Arraste um bloco da barra, dê dois cliques para criar uma nota ou cole um link com
-              Ctrl+V.
-            </p>
+            <p className="task-board-empty">{tr('taskBoard.arrasteUmBlocoDaBarra')}</p>
           )}
-          {!content && !error && <p className="task-board-empty">Carregando mural…</p>}
+          {!content && !error && (
+            <p className="task-board-empty">{tr('taskBoard.carregandoMural')}</p>
+          )}
           <div className="board-selection-area" ref={selectionAreaRef} />
           {!selecting && chosen.size > 0 && (
             <div
               className="board-selection-bar"
               role="toolbar"
-              aria-label="Blocos selecionados"
+              aria-label={tr('taskBoard.blocosSelecionados')}
               onPointerDown={(event) => event.stopPropagation()}
               onDoubleClick={(event) => event.stopPropagation()}
             >
-              <span>{chosen.size === 1 ? '1 selecionado' : `${chosen.size} selecionados`}</span>
+              <span>
+                {chosen.size === 1
+                  ? '1 selecionado'
+                  : tr('taskBoard.selecionados', { size: chosen.size })}
+              </span>
               <button
                 type="button"
                 className="board-selection-copy"
-                title="Copiar (Ctrl+C); cole com Ctrl+V"
+                title={tr('taskBoard.copiarCtrlCColeCom')}
                 onClick={() => {
                   // O evento copy nasce no elemento focado; o quadro precisa ser o alvo.
                   rootRef.current?.focus()
                   document.execCommand('copy')
                 }}
               >
-                <Copy size={13} /> Copiar
+                <Copy size={13} /> {tr('taskBoard.copiar')}
               </button>
               <button type="button" data-sound="delete" onClick={eraseChosen}>
-                <Trash2 size={13} /> Apagar
+                <Trash2 size={13} /> {tr('taskBoard.apagar')}
               </button>
             </div>
           )}

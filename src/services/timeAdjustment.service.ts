@@ -5,6 +5,7 @@ import { atomic } from '../models/database'
 import type { TimeAdjustmentData } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { rule } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(
   filters: Parameters<typeof model.findAll>[0] = {}
@@ -17,7 +18,7 @@ export async function findById(id: string): Promise<TimeAdjustment> {
 export function create(data: TimeAdjustmentData): Promise<TimeAdjustment> {
   return atomic(async () => {
     requireRecord(await tasks.findById(data.taskId))
-    rule(data.seconds !== 0, 'O ajuste deve ser diferente de zero.')
+    rule(data.seconds !== 0, tr('timeAdjustmentService.oAjusteDeveSerDiferente'))
     return model.create(data)
   })
 }
@@ -25,7 +26,10 @@ export function update(id: string, data: Partial<TimeAdjustmentData>): Promise<T
   return atomic(async () => {
     const current = await findById(id)
     requireRecord(await tasks.findById(data.taskId ?? current.taskId))
-    rule((data.seconds ?? current.seconds) !== 0, 'O ajuste deve ser diferente de zero.')
+    rule(
+      (data.seconds ?? current.seconds) !== 0,
+      tr('timeAdjustmentService.oAjusteDeveSerDiferente')
+    )
     return model.update(id, data)
   })
 }

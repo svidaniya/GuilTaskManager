@@ -1,4 +1,5 @@
 import { MAX_WORKSPACE_BACKGROUND_DIMENSION } from '../../../../shared/preferences'
+import { tr } from '../../../../shared/i18n'
 
 export async function prepareBackgroundImage(
   source: Blob
@@ -13,7 +14,7 @@ export async function prepareBackgroundImage(
       const height = Math.max(1, Math.round(bitmap.height * scale))
       const canvas = new OffscreenCanvas(width, height)
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Não foi possível preparar a imagem.')
+      if (!context) throw new Error(tr('prepareBackgroundImage.naoFoiPossivelPrepararA'))
       context.drawImage(bitmap, 0, 0, width, height)
       prepared = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })
     }
@@ -22,7 +23,7 @@ export async function prepareBackgroundImage(
       const reader = new FileReader()
       reader.onload = () =>
         typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error())
-      reader.onerror = () => reject(new Error('Não foi possível preparar a imagem.'))
+      reader.onerror = () => reject(new Error(tr('prepareBackgroundImage.naoFoiPossivelPrepararA')))
       reader.readAsDataURL(prepared)
     })
     return { dataUrl, sizeBytes: prepared.size }

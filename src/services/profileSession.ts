@@ -1,4 +1,5 @@
 import { ApiError } from '../shared/apiError'
+import { tr } from '../shared/i18n'
 
 let pending: Promise<unknown> = Promise.resolve()
 let activeId: string | null = null
@@ -17,5 +18,5 @@ export function selectProfile(id: string | null): void {
 }
 export function requireProfileContext(id: string | undefined): void {
   if (!id || id !== activeId)
-    throw new ApiError(409, 'PROFILE_CHANGED', 'Selecione o perfil novamente para continuar.')
+    throw new ApiError(409, 'PROFILE_CHANGED', tr('profileSession.selecioneOPerfilNovamentePara'))
 }

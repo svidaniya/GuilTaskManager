@@ -12,6 +12,7 @@ import { atomic } from '../models/database'
 import type { TaskTemplateData } from '../shared/api'
 import { requireRecord } from '../shared/apiError'
 import { existingTags, rule, uniqueName } from './rules'
+import { tr } from '../shared/i18n'
 
 export function findAll(
   filters: Parameters<typeof model.findAll>[0] = {}
@@ -33,10 +34,7 @@ export async function checkContent(data: Partial<TaskTemplateData>): Promise<voi
   }
   const start = minutes('start'),
     due = minutes('due')
-  rule(
-    start === null || due === null || due >= start,
-    'O prazo do modelo deve ser posterior ao início.'
-  )
+  rule(start === null || due === null || due >= start, tr('taskTemplateService.oPrazoDoModeloDeve'))
 }
 export function create(data: TaskTemplateData): Promise<TaskTemplate> {
   return atomic(async () => {
@@ -68,7 +66,10 @@ export function duplicate(id: string): Promise<TaskTemplate> {
   return atomic(async () => {
     const original = await findById(id)
     const names = new Set((await findAll()).map((item) => item.name.toLocaleLowerCase('pt-BR')))
-    const base = `${original.name} (cópia)`.slice(0, MAX_TEMPLATE_NAME_LENGTH)
+    const base = tr('taskTemplateService.copia', { name: original.name }).slice(
+      0,
+      MAX_TEMPLATE_NAME_LENGTH
+    )
     let name = base,
       suffix = 2
     while (names.has(name.toLocaleLowerCase('pt-BR'))) {

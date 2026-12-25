@@ -18,6 +18,7 @@ import { dirname } from 'node:path'
 import type { ApiConfig } from './config/api'
 import { connectDatabase, disconnectDatabase, initializeDatabase } from './models/connection'
 import { routes } from './routes'
+import { tr } from './shared/i18n'
 
 export interface LocalApi {
   baseUrl: string
@@ -45,7 +46,7 @@ export async function startServer(
   api.use((request, response, next) => {
     const origin = request.headers.origin
     if (origin && origin !== config.rendererOrigin) {
-      const error = new ApiError(403, 'FORBIDDEN_ORIGIN', 'Origem não permitida.')
+      const error = new ApiError(403, 'FORBIDDEN_ORIGIN', tr('server.origemNaoPermitida'))
       next(error)
       return
     }
@@ -64,7 +65,7 @@ export async function startServer(
   api.use(express.json({ limit: API_JSON_LIMIT }))
   api.use(routes)
   api.use((_request, _response, next) => {
-    next(new ApiError(404, 'NOT_FOUND', 'Rota não encontrada.'))
+    next(new ApiError(404, 'NOT_FOUND', tr('server.rotaNaoEncontrada')))
   })
   api.use(handleError)
 
@@ -82,7 +83,7 @@ export async function startServer(
       })
     })
     const address = server.address()
-    if (!address || typeof address === 'string') throw new Error('Endereço da API inválido.')
+    if (!address || typeof address === 'string') throw new Error(tr('server.enderecoDaApiInvalido'))
     const timer = setInterval(() => {
       void exclusive(() => processDue()).catch((error) =>
         console.error('Falha ao executar rotina:', error)

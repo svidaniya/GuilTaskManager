@@ -10,6 +10,7 @@ import {
   SYNC_TAG_BYTES
 } from '../config/sync'
 import { ApiError } from '../shared/apiError'
+import { tr } from '../shared/i18n'
 
 function keyFromToken(token: string): Buffer {
   return Buffer.from(
@@ -27,7 +28,7 @@ function invalidPackage(): never {
   throw new ApiError(
     400,
     'SYNC_INVALID_PACKAGE',
-    'Pacote de sincronização inválido ou criptografado com outro token.'
+    tr('cryptoService.pacoteDeSincronizacaoInvalidoOu')
   )
 }
 

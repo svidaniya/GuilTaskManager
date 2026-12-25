@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ArrowLeftRight, ArrowRight, Minus, Repeat, Trash2 } from 'lucide-react'
 import type { BoardLink } from '../../../../shared/board'
+import { tr } from '../../../../shared/i18n'
 
 /** Estilo de uma ligação: traço, pontas de seta, sentido e exclusão. */
 export function LinkMenu({
@@ -50,14 +51,14 @@ export function LinkMenu({
       ref={ref}
       className="board-link-menu"
       role="toolbar"
-      aria-label="Estilo da ligação"
+      aria-label={tr('linkMenu.estiloDaLigacao')}
       style={{ left: position.x, top: position.y }}
       onPointerDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
     >
       <button
         type="button"
-        title="Linha contínua"
+        title={tr('linkMenu.linhaContinua')}
         aria-pressed={!link.dashed}
         onClick={() => onChange({ ...link, dashed: false })}
       >
@@ -65,7 +66,7 @@ export function LinkMenu({
       </button>
       <button
         type="button"
-        title="Linha tracejada"
+        title={tr('linkMenu.linhaTracejada')}
         aria-pressed={Boolean(link.dashed)}
         onClick={() => onChange({ ...link, dashed: true })}
       >
@@ -76,7 +77,7 @@ export function LinkMenu({
       <hr />
       <button
         type="button"
-        title="Sem seta"
+        title={tr('linkMenu.semSeta')}
         aria-pressed={!link.arrow}
         onClick={() => setArrow(undefined)}
       >
@@ -88,7 +89,7 @@ export function LinkMenu({
       </button>
       <button
         type="button"
-        title="Seta"
+        title={tr('linkMenu.seta')}
         aria-pressed={link.arrow === 'end'}
         onClick={() => setArrow('end')}
       >
@@ -96,17 +97,22 @@ export function LinkMenu({
       </button>
       <button
         type="button"
-        title="Seta nos dois lados"
+        title={tr('linkMenu.setaNosDoisLados')}
         aria-pressed={link.arrow === 'both'}
         onClick={() => setArrow('both')}
       >
         <ArrowLeftRight size={16} />
       </button>
-      <button type="button" title="Inverter sentido" onClick={reverse}>
+      <button type="button" title={tr('linkMenu.inverterSentido')} onClick={reverse}>
         <Repeat size={15} />
       </button>
       <hr />
-      <button type="button" title="Remover ligação" data-sound="delete" onClick={onRemove}>
+      <button
+        type="button"
+        title={tr('linkMenu.removerLigacao')}
+        data-sound="delete"
+        onClick={onRemove}
+      >
         <Trash2 size={15} />
       </button>
     </div>

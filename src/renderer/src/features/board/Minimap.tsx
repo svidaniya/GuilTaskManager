@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef }
 import type { BoardItem } from '../../../../shared/board'
 import { clamp, type Box } from './boardGeometry'
 import { BOARD_COLOR_HEX, type BoardPalette, type BoardView } from './boardPaint'
+import { tr } from '../../../../shared/i18n'
 
 const WIDTH = 180
 const HEIGHT = 120
@@ -155,7 +156,7 @@ export const Minimap = forwardRef<
       height={HEIGHT}
       style={{ width: WIDTH, height: HEIGHT }}
       role="img"
-      aria-label="Minimapa do mural"
+      aria-label={tr('minimap.minimapaDoMural')}
       onPointerDown={(event) => {
         event.stopPropagation()
         event.preventDefault()

@@ -54,6 +54,7 @@ import {
   toIsoDateTime,
   toLocalDateTime
 } from './taskUtils'
+import { displayName, tr } from '../../../../shared/i18n'
 
 export function TaskDetailsDialog({
   workspaceId,
@@ -167,7 +168,11 @@ export function TaskDetailsDialog({
       estimatedSeconds = parseDuration(estimate)
       setEstimateError('')
     } catch (parseError) {
-      setEstimateError(parseError instanceof Error ? parseError.message : 'Estimativa inválida.')
+      setEstimateError(
+        parseError instanceof Error
+          ? parseError.message
+          : tr('taskDetailsDialog.estimativaInvalida')
+      )
       return
     }
     setIsSaving(true)
@@ -214,7 +219,7 @@ export function TaskDetailsDialog({
       setTemplateSaved(true)
     } catch (cause) {
       setTemplateSaveError(
-        cause instanceof Error ? cause.message : 'Não foi possível salvar o modelo.'
+        cause instanceof Error ? cause.message : tr('taskDetailsDialog.naoFoiPossivelSalvarO')
       )
     } finally {
       setTemplateSaveBusy(false)
@@ -232,7 +237,7 @@ export function TaskDetailsDialog({
       await onRefresh()
     } catch (error) {
       setSubtaskError(
-        error instanceof Error ? error.message : 'Não foi possível criar a subtarefa.'
+        error instanceof Error ? error.message : tr('taskDetailsDialog.naoFoiPossivelCriarA')
       )
     } finally {
       setSubtaskBusy(false)
@@ -247,7 +252,7 @@ export function TaskDetailsDialog({
       setSubtaskError('')
     } catch (error) {
       setSubtaskError(
-        error instanceof Error ? error.message : 'Não foi possível atualizar a subtarefa.'
+        error instanceof Error ? error.message : tr('taskDetailsDialog.naoFoiPossivelAtualizarA')
       )
     } finally {
       setSubtaskBusy(false)
@@ -270,8 +275,12 @@ export function TaskDetailsDialog({
       >
         <header className="task-dialog-header">
           <div>
-            <p className="eyebrow">DETALHES DA TAREFA</p>
-            <h2 id="task-dialog-title">{isEditing ? 'Editar tarefa' : 'Visualizar tarefa'}</h2>
+            <p className="eyebrow">{tr('taskDetailsDialog.detalhesDaTarefa')}</p>
+            <h2 id="task-dialog-title">
+              {isEditing
+                ? tr('taskDetailsDialog.editarTarefa')
+                : tr('taskDetailsDialog.visualizarTarefa')}
+            </h2>
           </div>
           <div className="task-dialog-header-actions">
             {!isEditing && (
@@ -279,8 +288,8 @@ export function TaskDetailsDialog({
                 variant="ghost"
                 type="button"
                 iconOnly
-                aria-label="Abrir mural"
-                title="Abrir mural"
+                aria-label={tr('boardButton.abrirMural')}
+                title={tr('boardButton.abrirMural')}
                 onClick={() => setShowBoard(true)}
               >
                 <Network size={16} aria-hidden="true" />
@@ -291,8 +300,8 @@ export function TaskDetailsDialog({
                 variant="ghost"
                 type="button"
                 iconOnly
-                aria-label="Editar tarefa"
-                title="Editar tarefa"
+                aria-label={tr('taskDetailsDialog.editarTarefa')}
+                title={tr('taskDetailsDialog.editarTarefa')}
                 onClick={() => setIsEditing(true)}
               >
                 <Pencil size={16} aria-hidden="true" />
@@ -305,8 +314,8 @@ export function TaskDetailsDialog({
               variant="ghost"
               type="button"
               iconOnly
-              aria-label="Salvar tarefa como modelo"
-              title="Salvar como modelo"
+              aria-label={tr('taskDetailsDialog.salvarTarefaComoModelo')}
+              title={tr('taskDetailsDialog.salvarComoModelo')}
               onClick={() => {
                 setTemplateName(title)
                 setTemplateSaveError('')
@@ -320,7 +329,7 @@ export function TaskDetailsDialog({
               data-sound="back"
               className="task-icon-action"
               type="button"
-              aria-label="Fechar detalhes"
+              aria-label={tr('taskDetailsDialog.fecharDetalhes')}
               onClick={onClose}
             >
               <X size={17} />
@@ -330,11 +339,11 @@ export function TaskDetailsDialog({
         {isEditing && (
           <form className="task-details-form" onSubmit={submit}>
             <ContentSection
-              title="Informações gerais"
+              title={tr('taskDetailsDialog.informacoesGerais')}
               className="form-field full-field task-form-section task-description-section"
             >
               <label className="form-field">
-                <span>Título</span>
+                <span>{tr('taskDetailsDialog.titulo')}</span>
                 <Input
                   autoFocus
                   maxLength={MAX_TASK_TITLE_LENGTH}
@@ -345,7 +354,7 @@ export function TaskDetailsDialog({
               </label>
               <div className="form-field mt-4">
                 <span>
-                  Descrição <small>Opcional</small>
+                  {tr('boardCard.descricao')} <small>{tr('boardCard.opcional')}</small>
                 </span>
                 <MarkdownDescription value={description} onChange={setDescription} />
               </div>
@@ -353,31 +362,30 @@ export function TaskDetailsDialog({
             <ContentSection
               collapsible
               defaultCollapsed
-              title="Data e tempo"
+              title={tr('taskDetailsDialog.dataETempo')}
               className="form-field full-field task-form-section"
             >
               <div className="task-date-fields">
                 <DateTimeField
-                  label="Data e hora de início"
+                  label={tr('taskDetailsDialog.dataEHoraDeInicio')}
                   field="start"
                   value={startAt}
                   onChange={changeStartAt}
                 />
                 <DateTimeField
-                  label="Data e hora limite"
+                  label={tr('taskDetailsDialog.dataEHoraLimite')}
                   field="due"
                   value={dueAt}
                   onChange={changeDueAt}
                 />
                 <fieldset className="form-field estimate-field full-field">
                   <legend>
-                    Estimativa de duração <small>Opcional</small>
+                    {tr('taskDetailsDialog.estimativaDeDuracao')}{' '}
+                    <small>{tr('boardCard.opcional')}</small>
                   </legend>
-                  <p>
-                    Tempo previsto para realizar a tarefa, independente das datas. Use d, h, m e s.
-                  </p>
+                  <p>{tr('taskDetailsDialog.tempoPrevistoParaRealizarA')}</p>
                   <Input
-                    aria-label="Estimativa de duração"
+                    aria-label={tr('taskDetailsDialog.estimativaDeDuracao')}
                     className="duration-input"
                     type="text"
                     inputMode="text"
@@ -399,19 +407,19 @@ export function TaskDetailsDialog({
             <ContentSection
               collapsible
               defaultCollapsed
-              title="Marcadores"
+              title={tr('taskDetailsDialog.marcadores')}
               className="form-field full-field task-form-section"
             >
               <div className="task-marker-fields">
                 <label className="form-field priority-field">
                   <span>
-                    Prioridade <small>Opcional</small>
+                    {tr('taskDetailsDialog.prioridade')} <small>{tr('boardCard.opcional')}</small>
                   </span>
                   <PriorityPicker priority={priority} onChange={setPriority} />
                 </label>
                 <div className="form-field tag-select-field">
                   <span>
-                    Tags <small>Opcional</small>
+                    Tags <small>{tr('boardCard.opcional')}</small>
                   </span>
                   {tags.length ? (
                     <TagMultiSelect
@@ -428,20 +436,23 @@ export function TaskDetailsDialog({
                         onOpenAppearance()
                       }}
                     >
-                      Cadastre uma tag aqui
+                      {tr('taskDetailsDialog.cadastreUmaTagAqui')}
                     </a>
                   )}
                 </div>
               </div>
             </ContentSection>
             <ContentSection
-              title="Subtarefas"
+              title={tr('kanbanBoard.subtarefas')}
               className="form-field full-field task-form-section subtasks-section"
               collapsible
               defaultCollapsed
             >
               <p className="subtasks-progress-label">
-                {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
+                {tr('taskDetailsDialog.deConcluidas', {
+                  completed: task.subtaskProgress.completed,
+                  total: task.subtaskProgress.total
+                })}
                 {task.subtaskProgress.total > 0 && (
                   <strong>
                     {Math.round(
@@ -454,7 +465,7 @@ export function TaskDetailsDialog({
               <div
                 className="subtask-progress mb-2"
                 role="progressbar"
-                aria-label="Progresso das subtarefas"
+                aria-label={tr('taskDetailsDialog.progressoDasSubtarefas')}
                 aria-valuenow={task.subtaskProgress.completed}
                 aria-valuemin={0}
                 aria-valuemax={task.subtaskProgress.total}
@@ -474,7 +485,7 @@ export function TaskDetailsDialog({
                       type="button"
                       role="checkbox"
                       aria-checked={completed}
-                      aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
+                      aria-label={`${completed ? tr('taskDetailsDialog.reabrir') : tr('ui.concluir')} ${subtask.title}`}
                       disabled={subtaskBusy}
                       onClick={() =>
                         void mutateSubtask(() =>
@@ -487,7 +498,7 @@ export function TaskDetailsDialog({
                       {completed && <Check size={12} />}
                     </button>
                     <Input
-                      aria-label="Nome da subtarefa"
+                      aria-label={tr('taskDetailsDialog.nomeDaSubtarefa')}
                       defaultValue={subtask.title}
                       maxLength={MAX_TASK_TITLE_LENGTH}
                       onBlur={(event) => {
@@ -506,7 +517,7 @@ export function TaskDetailsDialog({
                       className="task-icon-action delete-action"
                       type="button"
                       data-sound="delete"
-                      aria-label={`Excluir ${subtask.title}`}
+                      aria-label={tr('taskDetailsDialog.excluir', { title: subtask.title })}
                       disabled={subtaskBusy}
                       onClick={() => void mutateSubtask(() => apiData.tasks.delete(subtask.id))}
                     >
@@ -518,8 +529,8 @@ export function TaskDetailsDialog({
               <div className="subtask-create-form">
                 <Plus size={14} aria-hidden="true" />
                 <Input
-                  aria-label="Título da nova subtarefa"
-                  placeholder="Adicionar subtarefa..."
+                  aria-label={tr('taskDetailsDialog.tituloDaNovaSubtarefa')}
+                  placeholder={tr('taskDetailsDialog.adicionarSubtarefa')}
                   maxLength={MAX_TASK_TITLE_LENGTH}
                   value={newSubtaskTitle}
                   onChange={(event) => setNewSubtaskTitle(event.target.value)}
@@ -537,7 +548,7 @@ export function TaskDetailsDialog({
                   disabled={!newSubtaskTitle.trim() || subtaskBusy}
                   onClick={() => void addSubtask()}
                 >
-                  Adicionar
+                  {tr('statusSettings.adicionar')}
                 </Button>
               </div>
               {subtaskError && (
@@ -550,7 +561,7 @@ export function TaskDetailsDialog({
                   checked={completeWhenSubtasksComplete}
                   onChange={setCompleteWhenSubtasksComplete}
                 >
-                  Concluir tarefa ao finalizar subtarefas
+                  {tr('taskDetailsDialog.concluirTarefaAoFinalizarSubtarefas')}
                 </Checkbox>
               </div>
             </ContentSection>
@@ -568,7 +579,7 @@ export function TaskDetailsDialog({
                 type="button"
                 onClick={() => setIsEditing(false)}
               >
-                Cancelar edição
+                {tr('taskDetailsDialog.cancelarEdicao')}
               </Button>
               <Button
                 variant="primary"
@@ -585,7 +596,7 @@ export function TaskDetailsDialog({
         {!isEditing && (
           <div className="task-detail-view">
             <ContentSection
-              title="Informações gerais"
+              title={tr('taskDetailsDialog.informacoesGerais')}
               className="task-detail-section task-detail-overview"
             >
               <div className="task-detail-hero-top">
@@ -612,7 +623,7 @@ export function TaskDetailsDialog({
                   <MarkdownPreview value={normalizeTaskDescription(task.description)} />
                 </div>
               ) : (
-                <p className="task-detail-empty">Sem descrição.</p>
+                <p className="task-detail-empty">{tr('taskDetailsDialog.semDescricao')}</p>
               )}
               {task.tags.length > 0 && (
                 <div className="task-table-tags" aria-label="Tags">
@@ -628,52 +639,61 @@ export function TaskDetailsDialog({
                 </div>
               )}
             </ContentSection>
-            <ContentSection title="Planejamento" className="task-detail-section">
+            <ContentSection
+              title={tr('taskDetailsDialog.planejamento')}
+              className="task-detail-section"
+            >
               <dl className="task-detail-grid">
                 <div>
                   <dt>Status</dt>
                   <dd>{task.status}</dd>
                 </div>
                 <div>
-                  <dt>Prioridade</dt>
-                  <dd>{task.priority ? priorityLabel(task.priority) : 'Sem prioridade'}</dd>
-                </div>
-                <div>
-                  <dt>Início</dt>
+                  <dt>{tr('taskDetailsDialog.prioridade')}</dt>
                   <dd>
-                    {task.startAt ? formatDateTime(task.startAt, humanDateOptions) : 'Não definido'}
+                    {task.priority
+                      ? priorityLabel(task.priority)
+                      : tr('preferencesContext.semPrioridade')}
                   </dd>
                 </div>
                 <div>
-                  <dt>Prazo</dt>
+                  <dt>{tr('ganttBoard.inicio2')}</dt>
+                  <dd>
+                    {task.startAt
+                      ? formatDateTime(task.startAt, humanDateOptions)
+                      : tr('taskDetailsDialog.naoDefinido')}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{tr('boardTypes.prazo')}</dt>
                   <dd>
                     {task.dueAt ? (
                       <span
                         className={`task-detail-deadline task-deadline${isOverdue ? ' overdue' : ''}${dueToday ? ' due-today' : ''}`}
-                        aria-label={`${isOverdue ? 'Prazo vencido' : 'Prazo'}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
+                        aria-label={`${isOverdue ? tr('kanbanBoard.prazoVencido') : tr('boardTypes.prazo')}: ${formatDateTime(task.dueAt, humanDateOptions)}`}
                       >
                         {isOverdue && <AlertTriangle size={12} aria-hidden="true" />}
                         {dueToday && <Flag size={12} aria-hidden="true" />}
-                        {isOverdue ? 'Vencida' : 'Prazo'}:{' '}
+                        {isOverdue ? tr('taskDetailsDialog.vencida') : tr('boardTypes.prazo')}:{' '}
                         <time dateTime={task.dueAt}>
                           {formatDateTime(task.dueAt, humanDateOptions)}
                         </time>
                       </span>
                     ) : (
-                      'Não definido'
+                      tr('taskDetailsDialog.naoDefinido')
                     )}
                   </dd>
                 </div>
                 <div>
-                  <dt>Estimativa</dt>
+                  <dt>{tr('taskDetailsDialog.estimativa')}</dt>
                   <dd>
                     {task.estimatedSeconds === null
-                      ? 'Não definida'
+                      ? tr('taskDetailsDialog.naoDefinida')
                       : formatEstimate(task.estimatedSeconds)}
                   </dd>
                 </div>
                 <div>
-                  <dt>Tempo registrado</dt>
+                  <dt>{tr('taskDetailsDialog.tempoRegistrado')}</dt>
                   <dd>
                     {formatEstimate(
                       trackedSeconds +
@@ -689,25 +709,28 @@ export function TaskDetailsDialog({
                   </dd>
                 </div>
                 <div>
-                  <dt>Criada em</dt>
+                  <dt>{tr('taskDetailsDialog.criadaEm')}</dt>
                   <dd>{formatDateTime(task.createdAt, humanDateOptions)}</dd>
                 </div>
                 <div>
-                  <dt>Atualizada em</dt>
+                  <dt>{tr('taskDetailsDialog.atualizadaEm')}</dt>
                   <dd>{formatDateTime(task.updatedAt, humanDateOptions)}</dd>
                 </div>
                 {task.completedAt && (
                   <div>
-                    <dt>Concluída em</dt>
+                    <dt>{tr('taskDetailsDialog.concluidaEm')}</dt>
                     <dd>{formatDateTime(task.completedAt, humanDateOptions)}</dd>
                   </div>
                 )}
               </dl>
             </ContentSection>
-            <ContentSection title="Subtarefas" className="task-detail-section">
+            <ContentSection title={tr('kanbanBoard.subtarefas')} className="task-detail-section">
               <div className="task-detail-section-heading">
                 <span>
-                  {task.subtaskProgress.completed} de {task.subtaskProgress.total} concluídas
+                  {tr('taskDetailsDialog.deConcluidas', {
+                    completed: task.subtaskProgress.completed,
+                    total: task.subtaskProgress.total
+                  })}
                 </span>
               </div>
               {task.subtasks.length ? (
@@ -725,8 +748,10 @@ export function TaskDetailsDialog({
                           type="button"
                           role="checkbox"
                           aria-checked={completed}
-                          aria-label={`${completed ? 'Reabrir' : 'Concluir'} ${subtask.title}`}
-                          title={`${completed ? 'Reabrir' : 'Concluir'} subtarefa`}
+                          aria-label={`${completed ? tr('taskDetailsDialog.reabrir') : tr('ui.concluir')} ${subtask.title}`}
+                          title={tr('taskDetailsDialog.subtarefa', {
+                            v: completed ? tr('taskDetailsDialog.reabrir') : tr('ui.concluir')
+                          })}
                           aria-pressed={completed}
                           disabled={subtaskBusy}
                           onClick={() =>
@@ -746,7 +771,7 @@ export function TaskDetailsDialog({
                   })}
                 </ul>
               ) : (
-                <p className="task-detail-empty">Nenhuma subtarefa.</p>
+                <p className="task-detail-empty">{tr('taskDetailsDialog.nenhumaSubtarefa')}</p>
               )}
               {subtaskError && (
                 <p className="setting-feedback error" role="alert">
@@ -755,8 +780,8 @@ export function TaskDetailsDialog({
               )}
               <p className="task-detail-note">
                 {task.completeWhenSubtasksComplete
-                  ? 'Concluir todas as subtarefas também conclui esta tarefa.'
-                  : 'A tarefa não é concluída automaticamente com as subtarefas.'}
+                  ? tr('taskDetailsDialog.concluirTodasAsSubtarefasTambem')
+                  : tr('taskDetailsDialog.aTarefaNaoEConcluida')}
               </p>
             </ContentSection>
             <TaskTimeSection {...timeSectionProps} state={timeSessions} editing={false} />
@@ -767,7 +792,7 @@ export function TaskDetailsDialog({
             )}
             <footer className="task-dialog-footer">
               <Button data-sound="back" variant="secondary" type="button" onClick={onClose}>
-                Fechar
+                {tr('modal.fechar')}
               </Button>
             </footer>
           </div>
@@ -778,14 +803,14 @@ export function TaskDetailsDialog({
 
       {showTemplateSave && (
         <Modal
-          title="Salvar como modelo"
+          title={tr('taskDetailsDialog.salvarComoModelo')}
           onClose={() => setShowTemplateSave(false)}
           busy={templateSaveBusy}
         >
           {templateSaved ? (
             <div className="task-template-save-form">
               <p className="setting-feedback success" role="status">
-                Modelo “{templateName}” salvo.
+                {tr('taskDetailsDialog.modeloSalvo', { templateName })}
               </p>
               <div className="task-template-footer">
                 <Button
@@ -794,7 +819,7 @@ export function TaskDetailsDialog({
                   type="button"
                   onClick={() => setShowTemplateSave(false)}
                 >
-                  Fechar
+                  {tr('modal.fechar')}
                 </Button>
               </div>
             </div>
@@ -804,7 +829,7 @@ export function TaskDetailsDialog({
               onSubmit={(event) => void saveAsTemplate(event)}
             >
               <label className="form-field">
-                <span>Nome do modelo</span>
+                <span>{tr('taskDetailsDialog.nomeDoModelo')}</span>
                 <Input
                   autoFocus
                   required
@@ -813,10 +838,7 @@ export function TaskDetailsDialog({
                   onChange={(event) => setTemplateName(event.target.value)}
                 />
               </label>
-              <p className="setting-description">
-                O modelo vai guardar o título, a descrição, a prioridade, as tags, a estimativa e as
-                subtarefas desta tarefa.
-              </p>
+              <p className="setting-description">{tr('taskDetailsDialog.oModeloVaiGuardarO')}</p>
               {templateSaveError && (
                 <p className="task-error" role="alert">
                   {templateSaveError}
@@ -833,7 +855,7 @@ export function TaskDetailsDialog({
                   {COMMON_TEXT.cancel}
                 </Button>
                 <Button variant="primary" type="submit" disabled={templateSaveBusy}>
-                  {templateSaveBusy ? COMMON_TEXT.saving : 'Salvar modelo'}
+                  {templateSaveBusy ? COMMON_TEXT.saving : tr('taskDetailsDialog.salvarModelo')}
                 </Button>
               </div>
             </form>
@@ -889,7 +911,9 @@ function MoveTaskMenu({
       await onMove(destinationId)
       setOpen(false)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível mover a tarefa.')
+      setError(
+        cause instanceof Error ? cause.message : tr('taskDetailsDialog.naoFoiPossivelMoverA')
+      )
     } finally {
       setBusy(false)
     }
@@ -902,8 +926,8 @@ function MoveTaskMenu({
           variant="ghost"
           type="button"
           iconOnly
-          aria-label="Mover para outro workspace"
-          title="Mover para outro workspace"
+          aria-label={tr('taskDetailsDialog.moverParaOutroWorkspace')}
+          title={tr('taskDetailsDialog.moverParaOutroWorkspace')}
           aria-haspopup="menu"
           aria-expanded={open}
           disabled={busy}
@@ -922,7 +946,7 @@ function MoveTaskMenu({
             ref={menuRef}
             className="task-move-menu"
             role="menu"
-            aria-label="Mover para workspace"
+            aria-label={tr('taskDetailsDialog.moverParaWorkspace')}
             tabIndex={-1}
             onBlur={(event) => {
               const next = event.relatedTarget
@@ -957,9 +981,11 @@ function MoveTaskMenu({
               items[nextIndex].focus()
             }}
           >
-            <p className="task-move-menu-title">Mover para workspace</p>
+            <p className="task-move-menu-title">{tr('taskDetailsDialog.moverParaWorkspace')}</p>
             {task.subtaskProgress.total > 0 && (
-              <p className="task-move-menu-note">As subtarefas serão movidas junto.</p>
+              <p className="task-move-menu-note">
+                {tr('taskDetailsDialog.asSubtarefasSeraoMovidasJunto')}
+              </p>
             )}
             {destinations.map((workspace) => (
               <button
@@ -971,12 +997,12 @@ function MoveTaskMenu({
                 onClick={() => void choose(workspace.id)}
               >
                 <WorkspaceIconGlyph icon={workspace.icon} size={14} />
-                <span>{workspace.name}</span>
+                <span>{displayName(workspace.name)}</span>
               </button>
             ))}
             {busy && (
               <p className="task-move-menu-note" role="status">
-                Movendo…
+                {tr('taskDetailsDialog.movendo')}
               </p>
             )}
             {error && (
@@ -1068,7 +1094,7 @@ export function DateTimeField({
   return (
     <div className="form-field date-time-field">
       <span>
-        {label} <small>Opcional</small>
+        {label} <small>{tr('boardCard.opcional')}</small>
       </span>
       <DateTimePicker
         label={label}

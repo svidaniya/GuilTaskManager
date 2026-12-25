@@ -13,6 +13,7 @@ import {
   toIsoDateTime,
   toLocalDateTime
 } from './taskUtils'
+import { language, tr } from '../../../../shared/i18n'
 
 type GanttScale = 'day' | 'week' | 'month'
 type Tick = { start: Date; end: Date; label: string; detail: string; width: number }
@@ -44,7 +45,7 @@ function addDays(date: Date, amount: number): Date {
 
 function ticksFor(scale: GanttScale, offset: number, today: Date, count: number): Tick[] {
   const formatShort = (date: Date): string =>
-    new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
+    new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'short' })
       .format(date)
       .replace('.', '')
   if (scale === 'day') {
@@ -54,7 +55,7 @@ function ticksFor(scale: GanttScale, offset: number, today: Date, count: number)
       return {
         start,
         end: addDays(start, 1),
-        label: new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
+        label: new Intl.DateTimeFormat(language(), { weekday: 'short' })
           .format(start)
           .replace('.', ''),
         detail: String(start.getDate()).padStart(2, '0'),
@@ -72,7 +73,7 @@ function ticksFor(scale: GanttScale, offset: number, today: Date, count: number)
         start,
         end,
         label: `${formatShort(start)} – ${formatShort(addDays(end, -1))}`,
-        detail: `Sem. ${index + 1}`,
+        detail: tr('ganttBoard.sem', { v: index + 1 }),
         width: WEEK_WIDTH
       }
     })
@@ -84,7 +85,7 @@ function ticksFor(scale: GanttScale, offset: number, today: Date, count: number)
     return {
       start,
       end,
-      label: new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(start).replace('.', ''),
+      label: new Intl.DateTimeFormat(language(), { month: 'short' }).format(start).replace('.', ''),
       detail: String(start.getFullYear()),
       width: MONTH_WIDTH
     }
@@ -111,7 +112,7 @@ function dateOnly(value: string | null): Date | null {
 }
 
 function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' })
+  return new Intl.DateTimeFormat(language(), { day: '2-digit', month: 'short' })
     .format(date)
     .replace('.', '')
 }
@@ -348,7 +349,7 @@ export function GanttBoard({
     const startAt = field === 'startAt' ? normalized : task.startAt
     const dueAt = field === 'dueAt' ? normalized : task.dueAt
     if (startAt && dueAt && Date.parse(startAt) > Date.parse(dueAt)) {
-      setDateError('A data de início deve ser anterior ao prazo.')
+      setDateError(tr('ganttBoard.aDataDeInicioDeve'))
       return
     }
     setDateError('')
@@ -361,8 +362,10 @@ export function GanttBoard({
       dateOnly(task.startAt) ?? dateOnly(task.dueAt) ?? dateOnly(task.createdAt) ?? todayStart
     const end = dateOnly(task.dueAt) ?? start
     const dateDescription = hasPlannedDates
-      ? `${task.startAt ? `Início ${formatDateTime(task.startAt, humanDateOptions)}` : ''} ${task.dueAt ? `Prazo ${formatDateTime(task.dueAt, humanDateOptions)}` : ''}`.trim()
-      : `Sem datas planejadas · criada em ${formatDateTime(task.createdAt, humanDateOptions)}`
+      ? `${task.startAt ? tr('ganttBoard.inicio', { v: formatDateTime(task.startAt, humanDateOptions) }) : ''} ${task.dueAt ? tr('ganttBoard.prazo', { v: formatDateTime(task.dueAt, humanDateOptions) }) : ''}`.trim()
+      : tr('ganttBoard.semDatasPlanejadasCriadaEm', {
+          v: formatDateTime(task.createdAt, humanDateOptions)
+        })
     const startPosition = positionFor(start, ticks)
     const endPosition = positionFor(addDays(end, 1), ticks)
     const left = Math.max(0, Math.min(totalWidth, startPosition))
@@ -388,7 +391,7 @@ export function GanttBoard({
               className="gantt-task-select"
               type="button"
               aria-pressed={selected}
-              title="Selecionar para ajustar datas"
+              title={tr('ganttBoard.selecionarParaAjustarDatas')}
               onClick={() => {
                 setSelectedTaskId(task.id)
                 setDateError('')
@@ -400,8 +403,8 @@ export function GanttBoard({
             <button
               className="gantt-task-open"
               type="button"
-              aria-label={`Abrir detalhes de ${task.title}`}
-              title="Abrir detalhes da tarefa"
+              aria-label={tr('ganttBoard.abrirDetalhesDe', { title: task.title })}
+              title={tr('ganttBoard.abrirDetalhesDaTarefa')}
               onClick={() => onOpenDetails(task)}
             >
               <Pencil size={12} aria-hidden="true" />
@@ -448,7 +451,10 @@ export function GanttBoard({
               className={`gantt-offscreen-marker ${outsideLeft ? 'left' : 'right'}`}
               type="button"
               title={`${task.title}: ${dateDescription}`}
-              aria-label={`${task.title}, período fora da janela visível. ${dateDescription}. Navegar até o período da tarefa.`}
+              aria-label={tr('ganttBoard.periodoForaDaJanelaVisivel', {
+                title: task.title,
+                dateDescription
+              })}
               onClick={() => navigateTo(outsideLeft ? start : end)}
             >
               {outsideLeft ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
@@ -468,7 +474,11 @@ export function GanttBoard({
                 }
                 type="button"
                 title={`${task.title} · ${dateDescription}`}
-                aria-label={`${task.title}; status ${task.status}; ${dateDescription}. Selecionar para ajustar as datas.`}
+                aria-label={tr('ganttBoard.statusSelecionarParaAjustarAs', {
+                  title: task.title,
+                  status: task.status,
+                  dateDescription
+                })}
                 aria-pressed={selected}
                 onClick={() => {
                   setSelectedTaskId(task.id)
@@ -482,7 +492,7 @@ export function GanttBoard({
                 title={
                   hasPlannedDates
                     ? `${task.title}: ${formatDate(start)} – ${formatDate(end)}`
-                    : `${task.title}: criada em ${formatDate(start)}`
+                    : tr('ganttBoard.criadaEm', { title: task.title, v: formatDate(start) })
                 }
                 onClick={() => onOpenDetails(task)}
               >
@@ -496,15 +506,15 @@ export function GanttBoard({
   }
 
   return (
-    <section className="gantt-view" aria-label="Cronograma Gantt">
+    <section className="gantt-view" aria-label={tr('ganttBoard.cronogramaGantt')}>
       <div className="gantt-toolbar">
         <div className="gantt-navigation">
           <Button
             variant="ghost"
             type="button"
             iconOnly
-            aria-label="Período anterior"
-            title="Período anterior"
+            aria-label={tr('ganttBoard.periodoAnterior')}
+            title={tr('ganttBoard.periodoAnterior')}
             onClick={() => navigatePeriod(-1)}
           >
             <ChevronLeft size={16} />
@@ -516,14 +526,14 @@ export function GanttBoard({
             onClick={resetTimeline}
           >
             <CalendarDays size={14} />
-            Hoje
+            {tr('ganttBoard.hoje')}
           </Button>
           <Button
             variant="ghost"
             type="button"
             iconOnly
-            aria-label="Próximo período"
-            title="Próximo período"
+            aria-label={tr('ganttBoard.proximoPeriodo')}
+            title={tr('ganttBoard.proximoPeriodo')}
             onClick={() => navigatePeriod(1)}
           >
             <ChevronRight size={16} />
@@ -531,12 +541,12 @@ export function GanttBoard({
           <span className="gantt-range-label">{rangeLabel}</span>
         </div>
         <SelectPicker
-          label="Escala do cronograma"
+          label={tr('ganttBoard.escalaDoCronograma')}
           value={scale}
           options={[
-            { value: 'day', label: 'Dias' },
-            { value: 'week', label: 'Semanas' },
-            { value: 'month', label: 'Meses' }
+            { value: 'day', label: tr('autoBackupSettings.dias') },
+            { value: 'week', label: tr('ganttBoard.semanas') },
+            { value: 'month', label: tr('ganttBoard.meses') }
           ]}
           onChange={(value) => {
             const nextScale = value as GanttScale
@@ -550,15 +560,18 @@ export function GanttBoard({
       </div>
 
       {selectedTask && (
-        <div className="gantt-date-editor" aria-label={`Ajustar datas de ${selectedTask.title}`}>
+        <div
+          className="gantt-date-editor"
+          aria-label={tr('ganttBoard.ajustarDatasDe', { title: selectedTask.title })}
+        >
           <div className="gantt-date-editor-heading">
             <strong>{selectedTask.title}</strong>
-            <span>Datas planejadas</span>
+            <span>{tr('ganttBoard.datasPlanejadas')}</span>
           </div>
           <label>
-            <span>Início</span>
+            <span>{tr('ganttBoard.inicio2')}</span>
             <DateTimePicker
-              label={`Data de início de ${selectedTask.title}`}
+              label={tr('ganttBoard.dataDeInicioDe', { title: selectedTask.title })}
               value={toLocalDateTime(selectedTask.startAt)}
               onChange={(value) => updateDate(selectedTask, 'startAt', value)}
               allowTextEntry
@@ -567,9 +580,9 @@ export function GanttBoard({
             />
           </label>
           <label>
-            <span>Prazo</span>
+            <span>{tr('boardTypes.prazo')}</span>
             <DateTimePicker
-              label={`Prazo de ${selectedTask.title}`}
+              label={tr('ganttBoard.prazoDe', { title: selectedTask.title })}
               value={toLocalDateTime(selectedTask.dueAt)}
               onChange={(value) => updateDate(selectedTask, 'dueAt', value)}
               allowTextEntry
@@ -583,8 +596,8 @@ export function GanttBoard({
             className="gantt-date-editor-close"
             type="button"
             iconOnly
-            aria-label="Fechar painel de datas planejadas"
-            title="Fechar painel de datas planejadas"
+            aria-label={tr('ganttBoard.fecharPainelDeDatasPlanejadas')}
+            title={tr('ganttBoard.fecharPainelDeDatasPlanejadas')}
             onClick={() => {
               setSelectedTaskId(null)
               setDateError('')
@@ -611,7 +624,7 @@ export function GanttBoard({
         onPointerCancel={endPointerDrag}
         onLostPointerCapture={endPointerDrag}
         role="region"
-        aria-label="Cronograma; role horizontalmente para navegar"
+        aria-label={tr('ganttBoard.cronogramaRoleHorizontalmenteParaNavegar')}
         tabIndex={0}
       >
         <div
@@ -624,7 +637,7 @@ export function GanttBoard({
             } as React.CSSProperties
           }
         >
-          <div className="gantt-header-label">Tarefa</div>
+          <div className="gantt-header-label">{tr('boardTypes.tarefa')}</div>
           <div className="gantt-timeline-header" style={{ width: totalWidth }}>
             {ticks.map((tick, index) => {
               const todayTick = todayStart >= tick.start && todayStart < tick.end
@@ -670,7 +683,7 @@ export function GanttBoard({
             )
           ) : (
             <div className="gantt-empty" style={{ width: totalWidth }}>
-              Nenhuma tarefa nos resultados atuais.
+              {tr('ganttBoard.nenhumaTarefaNosResultadosAtuais')}
             </div>
           )}
         </div>

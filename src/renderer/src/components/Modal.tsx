@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { Button } from './ui'
 import { playUiSound } from './uiSounds'
 import { useModalExitAnimation } from './useModalExitAnimation'
+import { tr } from '../../../shared/i18n'
 
 export function Modal({
   title,
@@ -107,7 +108,7 @@ export function Modal({
                 variant="ghost"
                 iconOnly
                 disabled={busy}
-                aria-label="Fechar"
+                aria-label={tr('modal.fechar')}
                 onClick={onClose}
               >
                 <X size={17} />

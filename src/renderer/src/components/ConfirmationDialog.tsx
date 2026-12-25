@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from './ui'
 import { Modal } from './Modal'
+import { tr } from '../../../shared/i18n'
 
 export function ConfirmationDialog({
   title,
@@ -10,7 +11,7 @@ export function ConfirmationDialog({
   confirmLabel,
   cancelLabel,
   busy = false,
-  busyLabel = 'Processando…',
+  busyLabel = tr('confirmationDialog.processando'),
   destructive = true,
   onConfirm,
   onCancel,

@@ -10,14 +10,15 @@ import {
 } from '../../../../shared/preferences'
 import { usePreferences } from './preferencesContext'
 import { BackupHistory } from './BackupHistory'
+import { tr } from '../../../../shared/i18n'
 
 const STATUS_REFRESH_MS = 5000
 
 const UNIT_LABELS: Record<AutoBackupUnit, string> = {
-  seconds: 'Segundos',
-  minutes: 'Minutos',
-  hours: 'Horas',
-  days: 'Dias'
+  seconds: tr('autoBackupSettings.segundos'),
+  minutes: tr('autoBackupSettings.minutos'),
+  hours: tr('autoBackupSettings.horas'),
+  days: tr('autoBackupSettings.dias')
 }
 
 function DurationField({
@@ -53,7 +54,7 @@ function DurationField({
           onChange={(next) => onChange(next, unit)}
         />
         <SelectPicker
-          label={`Unidade de ${title.toLocaleLowerCase('pt-BR')}`}
+          label={tr('autoBackupSettings.unidadeDe', { v: title.toLocaleLowerCase('pt-BR') })}
           value={unit}
           disabled={disabled}
           options={units.map((option) => ({ value: option, label: UNIT_LABELS[option] }))}
@@ -104,7 +105,9 @@ export function AutoBackupSettings(): React.JSX.Element {
       const directory = await window.api.app.pickBackupDirectory()
       if (directory) update({ directory })
     } catch (cause) {
-      setPickError(cause instanceof Error ? cause.message : 'Não foi possível escolher a pasta.')
+      setPickError(
+        cause instanceof Error ? cause.message : tr('autoBackupSettings.naoFoiPossivelEscolherA')
+      )
     }
   }
 
@@ -118,7 +121,7 @@ export function AutoBackupSettings(): React.JSX.Element {
         onClick={() => setExpanded(!expanded)}
       >
         <span className="preference-label" id={titleId}>
-          Backups automáticos
+          {tr('autoBackupSettings.backupsAutomaticos')}
         </span>
         <ChevronDown size={15} aria-hidden="true" />
       </button>
@@ -128,34 +131,35 @@ export function AutoBackupSettings(): React.JSX.Element {
           disabled={disabled}
           onChange={(enabled) => update({ enabled })}
         >
-          Ativar backups automáticos
+          {tr('autoBackupSettings.ativarBackupsAutomaticos')}
         </Switch>
         {settings.enabled && (
           <>
-            <p className="setting-description">
-              Salva o mesmo arquivo JSON do “Exportar backup” enquanto o GuiL está aberto, com este
-              perfil ativo. Se nada mudou desde o último arquivo, nenhum novo é criado.
-            </p>
+            <p className="setting-description">{tr('autoBackupSettings.salvaOMesmoArquivoJson')}</p>
             <div className="preference-row">
               <div>
-                <span className="preference-label">Quando fazer o backup</span>
-                <p className="setting-description">Por tempo ou conforme você altera os dados.</p>
+                <span className="preference-label">
+                  {tr('autoBackupSettings.quandoFazerOBackup')}
+                </span>
+                <p className="setting-description">
+                  {tr('autoBackupSettings.porTempoOuConformeVoce')}
+                </p>
               </div>
               <SelectPicker
-                label="Quando fazer o backup"
+                label={tr('autoBackupSettings.quandoFazerOBackup')}
                 value={settings.mode}
                 disabled={disabled}
                 options={[
-                  { value: 'interval', label: 'A cada intervalo' },
-                  { value: 'change', label: 'A cada alteração' }
+                  { value: 'interval', label: tr('autoBackupSettings.aCadaIntervalo') },
+                  { value: 'change', label: tr('autoBackupSettings.aCadaAlteracao') }
                 ]}
                 onChange={(mode) => update({ mode: mode as AutoBackupPreferences['mode'] })}
               />
             </div>
             {settings.mode === 'interval' ? (
               <DurationField
-                title="Intervalo"
-                description="Tempo entre um backup e outro."
+                title={tr('autoBackupSettings.intervalo')}
+                description={tr('autoBackupSettings.tempoEntreUmBackupE')}
                 value={settings.intervalValue}
                 unit={settings.intervalUnit}
                 units={['seconds', 'minutes', 'hours', 'days']}
@@ -164,8 +168,8 @@ export function AutoBackupSettings(): React.JSX.Element {
               />
             ) : (
               <DurationField
-                title="Tempo de espera"
-                description="Contado a partir da última alteração."
+                title={tr('autoBackupSettings.tempoDeEspera')}
+                description={tr('autoBackupSettings.contadoAPartirDaUltima')}
                 value={settings.delayValue}
                 unit={settings.delayUnit}
                 units={['seconds', 'minutes', 'hours']}
@@ -175,14 +179,13 @@ export function AutoBackupSettings(): React.JSX.Element {
             )}
             <div className="preference-row">
               <div>
-                <span className="preference-label">Máximo de backups</span>
+                <span className="preference-label">{tr('autoBackupSettings.maximoDeBackups')}</span>
                 <p className="setting-description">
-                  Conta os automáticos e os de antes do pull. Ao passar do limite, o mais antigo é
-                  apagado.
+                  {tr('autoBackupSettings.contaOsAutomaticosEOs')}
                 </p>
               </div>
               <NumberInput
-                label="Máximo de backups"
+                label={tr('autoBackupSettings.maximoDeBackups')}
                 value={settings.maxBackups}
                 min={1}
                 max={MAX_AUTO_BACKUP_VALUE}
@@ -193,9 +196,9 @@ export function AutoBackupSettings(): React.JSX.Element {
           </>
         )}
         <div className="backup-folder">
-          <span className="preference-label">Pasta dos backups</span>
+          <span className="preference-label">{tr('autoBackupSettings.pastaDosBackups')}</span>
           <p className="setting-description">
-            Usada pelos backups automáticos e pelo backup antes do pull.
+            {tr('autoBackupSettings.usadaPelosBackupsAutomaticosE')}
           </p>
           {status && <code className="sync-server-url">{status.directory}</code>}
           <div className="preference-actions">
@@ -206,7 +209,7 @@ export function AutoBackupSettings(): React.JSX.Element {
               onClick={() => void pickDirectory()}
             >
               <FolderOpen size={14} />
-              Escolher pasta
+              {tr('autoBackupSettings.escolherPasta')}
             </Button>
             {settings.directory !== null && (
               <Button
@@ -216,7 +219,7 @@ export function AutoBackupSettings(): React.JSX.Element {
                 onClick={() => update({ directory: null })}
               >
                 <RotateCcw size={14} />
-                Usar pasta padrão
+                {tr('autoBackupSettings.usarPastaPadrao')}
               </Button>
             )}
           </div>
@@ -224,7 +227,8 @@ export function AutoBackupSettings(): React.JSX.Element {
         <BackupHistory />
         {(pickError || status?.lastError) && (
           <p className="setting-feedback error" role="alert">
-            {pickError || `Não foi possível gravar o último backup: ${status?.lastError}`}
+            {pickError ||
+              tr('autoBackupSettings.naoFoiPossivelGravarO', { lastError: status?.lastError })}
           </p>
         )}
       </div>

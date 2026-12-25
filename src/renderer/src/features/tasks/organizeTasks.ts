@@ -13,6 +13,7 @@ import {
   type TaskOrganization,
   type TaskSortField
 } from '../../../../shared/preferences'
+import { tr } from '../../../../shared/i18n'
 
 export { DEFAULT_TASK_ORGANIZATION }
 export type { SortDirection, TaskGroupBy, TaskOrganization, TaskSortField }
@@ -119,7 +120,8 @@ export function groupTasks(
       }))
       .filter((group) => group.tasks.length > 0)
     const untagged = tasks.filter((task) => task.tags.length === 0)
-    if (untagged.length) groups.push({ id: 'tag:none', name: 'Sem tag', tasks: untagged })
+    if (untagged.length)
+      groups.push({ id: 'tag:none', name: tr('organizeTasks.semTag'), tasks: untagged })
     return groups
   }
 

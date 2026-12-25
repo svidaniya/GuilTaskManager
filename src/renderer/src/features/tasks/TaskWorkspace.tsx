@@ -56,6 +56,7 @@ import {
 import { GENERAL_WORKSPACE_ID } from '../../../../shared/workspace'
 import { TaskOriginContext } from './originContext'
 import { getWorkspaceFilters, loadWorkspaceFilters, saveWorkspaceFilters } from './workspaceFilters'
+import { tr } from '../../../../shared/i18n'
 
 // main.css: task-created 280ms + 40ms cleanup margin; task-removed 180ms + 10ms.
 const TASK_ENTER_CLEANUP_MS = 320
@@ -170,12 +171,14 @@ export function TaskWorkspace({
         if (cancelled) return
         const task = findTask(loadedTasks, notificationTaskId)
         if (task) setSelectedTask(task)
-        else setError('A tarefa desta notificação não foi encontrada.')
+        else setError(tr('taskWorkspace.aTarefaDestaNotificacaoNao'))
         onNotificationTaskOpened?.()
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Não foi possível abrir a tarefa.')
+          setError(
+            cause instanceof Error ? cause.message : tr('taskWorkspace.naoFoiPossivelAbrirA')
+          )
           onNotificationTaskOpened?.()
         }
       })
@@ -226,7 +229,7 @@ export function TaskWorkspace({
     filtersTouchedRef.current = true
     setFiltersState(next)
     saveWorkspaceFilters(workspaceId, next).catch(() =>
-      setError('Não foi possível salvar os filtros deste workspace.')
+      setError(tr('taskWorkspace.naoFoiPossivelSalvarOs'))
     )
   }
   useEffect(() => {
@@ -236,7 +239,7 @@ export function TaskWorkspace({
         if (alive && !filtersTouchedRef.current) setFiltersState(saved)
       })
       .catch(() => {
-        if (alive) setError('Não foi possível carregar os filtros deste workspace.')
+        if (alive) setError(tr('taskWorkspace.naoFoiPossivelCarregarOs'))
       })
     return () => {
       alive = false
@@ -289,9 +292,7 @@ export function TaskWorkspace({
       .catch((cause) => {
         if (alive)
           setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Não foi possível salvar o estado dos agrupamentos.'
+            cause instanceof Error ? cause.message : tr('taskWorkspace.naoFoiPossivelSalvarO')
           )
       })
     return () => {
@@ -357,7 +358,9 @@ export function TaskWorkspace({
       .catch((loadError: unknown) => {
         if (!cancelled)
           setError(
-            loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tags.'
+            loadError instanceof Error
+              ? loadError.message
+              : tr('taskWorkspace.naoFoiPossivelCarregarAs')
           )
       })
     return () => {
@@ -385,7 +388,7 @@ export function TaskWorkspace({
           setError(
             loadError instanceof Error
               ? loadError.message
-              : 'Não foi possível carregar o cronômetro.'
+              : tr('taskWorkspace.naoFoiPossivelCarregarO')
           )
       })
     return () => {
@@ -409,7 +412,7 @@ export function TaskWorkspace({
       setError(
         storageError instanceof Error
           ? storageError.message
-          : 'Não foi possível salvar o estado dos agrupamentos.'
+          : tr('taskWorkspace.naoFoiPossivelSalvarO')
       )
     }
   }
@@ -425,7 +428,7 @@ export function TaskWorkspace({
       setError(
         trackerError instanceof Error
           ? trackerError.message
-          : 'Não foi possível atualizar o cronômetro.'
+          : tr('taskWorkspace.naoFoiPossivelAtualizarO')
       )
     } finally {
       setTrackerBusy(false)
@@ -460,7 +463,9 @@ export function TaskWorkspace({
         .catch((loadError: unknown) => {
           if (ignore || requestVersion !== version) return
           setError(
-            loadError instanceof Error ? loadError.message : 'Não foi possível carregar as tarefas.'
+            loadError instanceof Error
+              ? loadError.message
+              : tr('taskBlock.naoFoiPossivelCarregarAs')
           )
         })
         .finally(() => {
@@ -490,7 +495,9 @@ export function TaskWorkspace({
       playUiSound('newTask')
     } catch (createError) {
       setError(
-        createError instanceof Error ? createError.message : 'Não foi possível criar a tarefa.'
+        createError instanceof Error
+          ? createError.message
+          : tr('taskWorkspace.naoFoiPossivelCriarA')
       )
     }
   }
@@ -503,7 +510,9 @@ export function TaskWorkspace({
       return true
     } catch (updateError) {
       setError(
-        updateError instanceof Error ? updateError.message : 'Não foi possível atualizar a tarefa.'
+        updateError instanceof Error
+          ? updateError.message
+          : tr('taskWorkspace.naoFoiPossivelAtualizarA')
       )
       return false
     }
@@ -527,7 +536,9 @@ export function TaskWorkspace({
     moveNoticeIdRef.current += 1
     setMoveNotice({
       id: moveNoticeIdRef.current,
-      message: `Tarefa movida para “${destination?.name ?? 'outro workspace'}”.`
+      message: tr('taskWorkspace.tarefaMovidaPara', {
+        v: destination?.name ?? tr('taskWorkspace.outroWorkspace')
+      })
     })
   }
 
@@ -539,7 +550,9 @@ export function TaskWorkspace({
       setError('')
     } catch (deleteError) {
       setError(
-        deleteError instanceof Error ? deleteError.message : 'Não foi possível excluir a tarefa.'
+        deleteError instanceof Error
+          ? deleteError.message
+          : tr('taskWorkspace.naoFoiPossivelExcluirA')
       )
     } finally {
       clearTaskAnimation([task.id])
@@ -564,7 +577,11 @@ export function TaskWorkspace({
       const firstError = failures[0]
       const detail = firstError instanceof Error ? ` ${firstError.message}` : ''
       setError(
-        `Não foi possível excluir ${failures.length} de ${groupTasks.length} tarefas.${detail}`
+        tr('taskWorkspace.naoFoiPossivelExcluirDe', {
+          count: failures.length,
+          count2: groupTasks.length,
+          detail
+        })
       )
     } else {
       setError('')
@@ -599,18 +616,22 @@ export function TaskWorkspace({
         <div>
           <p className="subheading-description">
             {hasFilters
-              ? `${filteredTasks.length} de ${tasks.length} tarefas`
-              : `${tasks.length} ${tasks.length === 1 ? 'tarefa' : 'tarefas'}`}
+              ? tr('taskWorkspace.deTarefas', { count: filteredTasks.length, count2: tasks.length })
+              : `${tasks.length} ${tasks.length === 1 ? tr('profileDiffView.tarefa') : tr('kanbanBoard.tarefas')}`}
           </p>
         </div>
         <div className="task-heading-actions">
           <Button variant="outline" type="button" onClick={() => setShowTemplates(true)}>
-            <PanelsTopLeft size={14} /> Modelos
+            <PanelsTopLeft size={14} /> {tr('taskWorkspace.modelos')}
           </Button>
-          <div className="task-view-selector" role="group" aria-label="Visualização das tarefas">
+          <div
+            className="task-view-selector"
+            role="group"
+            aria-label={tr('taskWorkspace.visualizacaoDasTarefas')}
+          >
             {[
-              { id: 'list' as const, label: 'Lista', icon: ListTodo },
-              { id: 'table' as const, label: 'Tabela', icon: Table2 },
+              { id: 'list' as const, label: tr('boardTypes.lista'), icon: ListTodo },
+              { id: 'table' as const, label: tr('boardTypes.tabela'), icon: Table2 },
               { id: 'kanban' as const, label: 'Kanban', icon: Columns3 },
               { id: 'gantt' as const, label: 'Gantt', icon: ChartGantt }
             ].map(({ id, label, icon: Icon }) => (
@@ -631,18 +652,18 @@ export function TaskWorkspace({
               </button>
             ))}
           </div>
-          <div className="task-organization" aria-label="Ordenação e agrupamento">
+          <div className="task-organization" aria-label={tr('taskWorkspace.ordenacaoEAgrupamento')}>
             <SelectPicker
-              label="Ordenar por"
+              label={tr('taskWorkspace.ordenarPor')}
               value={organization.field}
               options={[
-                { value: 'title', label: 'Título' },
-                { value: 'priority', label: 'Prioridade' },
-                { value: 'startAt', label: 'Data de início' },
-                { value: 'dueAt', label: 'Data de conclusão' },
-                { value: 'estimatedSeconds', label: 'Estimativa' },
-                { value: 'tracked', label: 'Tempo gasto' },
-                { value: 'createdAt', label: 'Criação' }
+                { value: 'title', label: tr('taskDetailsDialog.titulo') },
+                { value: 'priority', label: tr('taskDetailsDialog.prioridade') },
+                { value: 'startAt', label: tr('taskWorkspace.dataDeInicio') },
+                { value: 'dueAt', label: tr('taskWorkspace.dataDeConclusao') },
+                { value: 'estimatedSeconds', label: tr('taskDetailsDialog.estimativa') },
+                { value: 'tracked', label: tr('taskFilters.tempoGasto3') },
+                { value: 'createdAt', label: tr('taskWorkspace.criacao') }
               ]}
               onChange={(field) =>
                 updateOrganization({ ...organization, field: field as TaskOrganization['field'] })
@@ -653,9 +674,15 @@ export function TaskWorkspace({
               className="task-sort-direction"
               type="button"
               aria-label={
-                organization.direction === 'asc' ? 'Ordenação crescente' : 'Ordenação decrescente'
+                organization.direction === 'asc'
+                  ? tr('taskWorkspace.ordenacaoCrescente')
+                  : tr('taskWorkspace.ordenacaoDecrescente')
               }
-              title={organization.direction === 'asc' ? 'Crescente' : 'Decrescente'}
+              title={
+                organization.direction === 'asc'
+                  ? tr('taskWorkspace.crescente')
+                  : tr('taskWorkspace.decrescente')
+              }
               onClick={() =>
                 updateOrganization({
                   ...organization,
@@ -670,13 +697,13 @@ export function TaskWorkspace({
               )}
             </Button>
             <SelectPicker
-              label="Agrupar tarefas"
+              label={tr('taskWorkspace.agruparTarefas')}
               value={groupBy}
               options={[
-                { value: 'none', label: 'Sem agrupamento' },
+                { value: 'none', label: tr('taskWorkspace.semAgrupamento') },
                 { value: 'status', label: 'Status' },
                 { value: 'tag', label: 'Tag' },
-                { value: 'priority', label: 'Prioridade' },
+                { value: 'priority', label: tr('taskDetailsDialog.prioridade') },
                 ...(isGeneral ? [{ value: 'workspace', label: 'Workspace' }] : [])
               ]}
               onChange={(value) =>
@@ -695,7 +722,7 @@ export function TaskWorkspace({
                 type="button"
                 onClick={() => updateOrganization({ ...DEFAULT_TASK_ORGANIZATION })}
               >
-                Redefinir
+                {tr('taskWorkspace.redefinir')}
               </Button>
             )}
           </div>
@@ -706,9 +733,9 @@ export function TaskWorkspace({
         <form className="task-create-form" onSubmit={createTask}>
           <CirclePlus size={17} aria-hidden="true" />
           <Input
-            aria-label="Título da nova tarefa"
+            aria-label={tr('taskWorkspace.tituloDaNovaTarefa')}
             maxLength={MAX_TASK_TITLE_LENGTH}
-            placeholder="Adicionar uma tarefa..."
+            placeholder={tr('taskWorkspace.adicionarUmaTarefa')}
             required
             value={newTitle}
             onChange={(event) => setNewTitle(event.target.value)}
@@ -720,7 +747,7 @@ export function TaskWorkspace({
             data-sound="dedicated"
             disabled={!newTitle.trim()}
           >
-            Adicionar
+            {tr('statusSettings.adicionar')}
           </Button>
         </form>
       </TaskFilters>
@@ -733,30 +760,30 @@ export function TaskWorkspace({
 
       <div className="task-list" aria-live="polite" ref={taskListRef}>
         {isLoading ? (
-          <p className="task-list-message">Carregando tarefas...</p>
+          <p className="task-list-message">{tr('taskWorkspace.carregandoTarefas')}</p>
         ) : tasks.length === 0 && activeView !== 'kanban' && activeView !== 'gantt' ? (
           <div className="task-empty-state">
             <span className="empty-icon">
               <Check size={19} />
             </span>
             <div>
-              <h3>Nenhuma tarefa neste workspace</h3>
-              <p>Adicione uma tarefa acima para começar a organizar suas atividades.</p>
+              <h3>{tr('taskWorkspace.nenhumaTarefaNesteWorkspace')}</h3>
+              <p>{tr('taskWorkspace.adicioneUmaTarefaAcimaPara')}</p>
             </div>
           </div>
         ) : filteredTasks.length === 0 &&
           !((activeView === 'kanban' || activeView === 'gantt') && tasks.length === 0) ? (
           <div className="task-filter-empty">
             <div>
-              <h3>Nenhuma tarefa encontrada</h3>
-              <p>Ajuste ou limpe os filtros para ver outras tarefas.</p>
+              <h3>{tr('taskWorkspace.nenhumaTarefaEncontrada')}</h3>
+              <p>{tr('taskWorkspace.ajusteOuLimpeOsFiltros')}</p>
             </div>
             <Button
               variant="outline"
               type="button"
               onClick={() => setFilters({ ...EMPTY_TASK_FILTERS })}
             >
-              Limpar filtros
+              {tr('taskFilters.limparFiltros')}
             </Button>
           </div>
         ) : activeView === 'table' ? (
@@ -830,7 +857,7 @@ export function TaskWorkspace({
             <section
               className="task-status-group"
               key={group.id}
-              aria-label={`Grupo ${group.name}`}
+              aria-label={tr('taskWorkspace.grupo', { name: group.name })}
             >
               <h3 className="task-status-group-heading">
                 <button
@@ -852,8 +879,8 @@ export function TaskWorkspace({
                   className="task-group-delete"
                   type="button"
                   iconOnly
-                  aria-label={`Excluir todas as tarefas do agrupamento ${group.name}`}
-                  title="Excluir tarefas deste agrupamento"
+                  aria-label={tr('taskTable.excluirTodasAsTarefasDo', { name: group.name })}
+                  title={tr('taskTable.excluirTarefasDesteAgrupamento')}
                   onClick={() =>
                     setPendingDelete({
                       kind: 'group',
@@ -939,13 +966,30 @@ export function TaskWorkspace({
       )}
       {pendingDelete && (
         <ConfirmationDialog
-          title={pendingDelete.kind === 'task' ? 'Excluir tarefa?' : 'Excluir agrupamento?'}
+          title={
+            pendingDelete.kind === 'task'
+              ? tr('taskWorkspace.excluirTarefa')
+              : tr('taskWorkspace.excluirAgrupamento')
+          }
           message={
             pendingDelete.kind === 'task'
-              ? `Excluir “${pendingDelete.task.title}” permanentemente? O mural dela também será apagado. Esta ação não pode ser desfeita.`
-              : `Excluir permanentemente ${pendingDelete.tasks.length} ${pendingDelete.tasks.length === 1 ? 'tarefa' : 'tarefas'} do agrupamento “${pendingDelete.groupName}”, junto com os murais delas? Esta ação não pode ser desfeita.`
+              ? tr('taskWorkspace.excluirPermanentementeOMuralDela', {
+                  title: pendingDelete.task.title
+                })
+              : tr('taskWorkspace.excluirPermanentementeDoAgrupamentoJunto', {
+                  count: pendingDelete.tasks.length,
+                  v:
+                    pendingDelete.tasks.length === 1
+                      ? tr('profileDiffView.tarefa')
+                      : tr('kanbanBoard.tarefas'),
+                  groupName: pendingDelete.groupName
+                })
           }
-          confirmLabel={pendingDelete.kind === 'task' ? 'Excluir tarefa' : 'Excluir tarefas'}
+          confirmLabel={
+            pendingDelete.kind === 'task'
+              ? tr('taskWorkspace.excluirTarefa2')
+              : tr('taskWorkspace.excluirTarefas')
+          }
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => {
             const deletion = pendingDelete
@@ -985,7 +1029,7 @@ export function TaskWorkspace({
             type="button"
             variant="ghost"
             iconOnly
-            aria-label="Fechar aviso"
+            aria-label={tr('reloadNotice.fecharAviso')}
             onClick={() => setMoveNotice(null)}
           >
             <X size={15} />

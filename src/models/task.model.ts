@@ -36,6 +36,7 @@ export async function moveTree(
 }
 
 import { ApiError } from '../shared/apiError'
+import { tr } from '../shared/i18n'
 
 export function findPending(workspaceId: string): Promise<Task[]> {
   return database().task.findMany({
@@ -46,13 +47,13 @@ export function findPending(workspaceId: string): Promise<Task[]> {
 
 export async function markAsDone(id: string): Promise<Task> {
   const status = await database().taskStatus.findFirst({ where: { isCompleted: true } })
-  if (!status) throw new ApiError(409, 'INVALID_STATE', 'Não há status de conclusão.')
+  if (!status) throw new ApiError(409, 'INVALID_STATE', tr('taskModel.naoHaStatusDeConclusao'))
   return update(id, { statusName: status.name, completedAt: new Date() })
 }
 
 export async function markAsPending(id: string): Promise<Task> {
   const status = await database().taskStatus.findFirst({ where: { isInitial: true } })
-  if (!status) throw new ApiError(409, 'INVALID_STATE', 'Não há status inicial.')
+  if (!status) throw new ApiError(409, 'INVALID_STATE', tr('taskModel.naoHaStatusInicial'))
   return update(id, { statusName: status.name, completedAt: null })
 }
 

@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 export type NotificationSound = 'none' | 'generic' | 'pomodoro' | 'attention'
 
 export type NotificationTarget =
@@ -21,22 +22,22 @@ export type NotificationOptions = {
 
 export function validateNotificationOptions(options: NotificationOptions): void {
   if (!options || typeof options.title !== 'string' || typeof options.description !== 'string')
-    throw new Error('Conteúdo da notificação inválido.')
+    throw new Error(tr('notifications.conteudoDaNotificacaoInvalido'))
   if (
     options.sound !== undefined &&
     !['none', 'generic', 'pomodoro', 'attention'].includes(options.sound)
   )
-    throw new Error('Som de notificação inválido.')
+    throw new Error(tr('notifications.somDeNotificacaoInvalido'))
   if (
     options.volume !== undefined &&
     (!Number.isFinite(options.volume) || options.volume < 0 || options.volume > 100)
   )
-    throw new Error('O volume da notificação deve estar entre 0 e 100.')
+    throw new Error(tr('notifications.oVolumeDaNotificacaoDeve'))
   if (options.icon !== undefined && typeof options.icon !== 'string')
-    throw new Error('Ícone de notificação inválido.')
+    throw new Error(tr('notifications.iconeDeNotificacaoInvalido'))
   for (const field of ['soundOnly', 'onlyWhenMinimized'] as const) {
     if (options[field] !== undefined && typeof options[field] !== 'boolean')
-      throw new Error('Opção de notificação inválida.')
+      throw new Error(tr('notifications.opcaoDeNotificacaoInvalida'))
   }
   if (options.target !== undefined) {
     const target = options.target
@@ -52,6 +53,6 @@ export function validateNotificationOptions(options: NotificationOptions): void 
           typeof target.workspaceId !== 'string' ||
           !target.workspaceId.trim()))
     )
-      throw new Error('Destino da notificação inválido.')
+      throw new Error(tr('notifications.destinoDaNotificacaoInvalido'))
   }
 }

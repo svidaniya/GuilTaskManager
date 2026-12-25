@@ -19,6 +19,7 @@ import { applyProfileJson, buildProfileJson, previewProfileJson } from './profil
 import { activeProfileId } from './profileSession'
 import { diffProfileJson, stripMetadataTimestamps } from './syncDiff'
 import { profileEntities } from './profileEntities'
+import { tr } from '../shared/i18n'
 
 // Every function here must run inside `exclusive`, like any other database work.
 
@@ -152,7 +153,7 @@ async function stateFor(profileId: string, directory: string): Promise<State> {
 async function write(current: State, json: ProfileJson, keep: number): Promise<string> {
   onActivity?.(true)
   try {
-    if (!isAbsolute(current.directory)) throw new Error('A pasta de backup é inválida.')
+    if (!isAbsolute(current.directory)) throw new Error(tr('autoBackupService.aPastaDeBackupE'))
     await mkdir(current.directory, { recursive: true })
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
     const path = join(current.directory, `guil-backup-${stamp}${fileSuffix(current.profileId)}`)
@@ -166,7 +167,8 @@ async function write(current: State, json: ProfileJson, keep: number): Promise<s
     return path
   } catch (error) {
     current.failedAt = Date.now()
-    current.lastError = error instanceof Error ? error.message : 'Falha ao gravar o backup.'
+    current.lastError =
+      error instanceof Error ? error.message : tr('autoBackupService.falhaAoGravarOBackup')
     throw error
   } finally {
     onActivity?.(false)
@@ -237,11 +239,11 @@ async function findBackup(id: string): Promise<ProfileJson> {
   const directory = directoryOf(await readSettings())
   const entries = await listBackups(directory, activeProfileId()!)
   if (!entries.some((entry) => entry.id === id))
-    throw new ApiError(404, 'NOT_FOUND', 'Este backup não está mais na pasta.')
+    throw new ApiError(404, 'NOT_FOUND', tr('autoBackupService.esteBackupNaoEstaMais'))
   try {
     return await readBackup(directory, id)
   } catch {
-    throw new ApiError(400, 'BACKUP_UNREADABLE', 'Não foi possível ler o arquivo de backup.')
+    throw new ApiError(400, 'BACKUP_UNREADABLE', tr('autoBackupService.naoFoiPossivelLerO'))
   }
 }
 
@@ -270,7 +272,7 @@ export async function remove(id: string): Promise<void> {
   const directory = directoryOf(await readSettings())
   const entries = await listBackups(directory, activeProfileId()!)
   if (!entries.some((entry) => entry.id === id))
-    throw new ApiError(404, 'NOT_FOUND', 'Este backup não está mais na pasta.')
+    throw new ApiError(404, 'NOT_FOUND', tr('autoBackupService.esteBackupNaoEstaMais'))
   await unlink(join(directory, id))
 }
 
@@ -287,5 +289,9 @@ export async function removeAll(): Promise<void> {
     }
   }
   if (failed)
-    throw new ApiError(500, 'BACKUP_DELETE_FAILED', `Não foi possível apagar ${failed} backup(s).`)
+    throw new ApiError(
+      500,
+      'BACKUP_DELETE_FAILED',
+      tr('autoBackupService.naoFoiPossivelApagarBackup', { failed })
+    )
 }

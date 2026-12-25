@@ -24,6 +24,7 @@ import {
   setProtectedWorkspaceIds,
   subscribeWorkspaceData
 } from './workspaceDataCache'
+import { tr } from '../../../../shared/i18n'
 
 const SPINNER_DELAY_MS = 150
 const SPINNER_MIN_DURATION_MS = 250
@@ -161,9 +162,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
     } catch (cause) {
       if (!mountedRef.current || version !== loadVersionRef.current) return null
       const message =
-        cause instanceof Error ? cause.message : 'Não foi possível carregar os workspaces.'
+        cause instanceof Error ? cause.message : tr('workspaceProvider.naoFoiPossivelCarregarOs')
       if (showLoading || !activeIdRef.current) setError(message)
-      else setPersistenceError(`Não foi possível atualizar os workspaces. ${message}`)
+      else setPersistenceError(tr('workspaceProvider.naoFoiPossivelAtualizarOs', { message }))
       return null
     } finally {
       if (mountedRef.current && version === loadVersionRef.current) setLoading(false)
@@ -224,7 +225,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
       .catch((cause: unknown) => {
         if (!mountedRef.current || version !== loadVersionRef.current) return
         setError(
-          cause instanceof Error ? cause.message : 'Não foi possível carregar os workspaces.'
+          cause instanceof Error ? cause.message : tr('workspaceProvider.naoFoiPossivelCarregarOs')
         )
       })
       .finally(() => {
@@ -256,9 +257,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
           } catch (cause) {
             if (mountedRef.current) {
               const detail = cause instanceof Error ? ` ${cause.message}` : ''
-              setPersistenceError(
-                `Não foi possível lembrar o último workspace.${detail} Ele pode não ser restaurado ao reabrir o aplicativo.`
-              )
+              setPersistenceError(tr('workspaceProvider.naoFoiPossivelLembrarO', { detail }))
             }
           }
         }
@@ -318,7 +317,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
             setActiveWorkspaceId(fallbackId)
             void persistActive(fallbackId)
           }
-          setPersistenceError('Não foi possível carregar as tarefas deste workspace.')
+          setPersistenceError(tr('workspaceProvider.naoFoiPossivelCarregarAs'))
         })
     },
     [applyContent, clearSwitchTimers, persistActive]
@@ -355,7 +354,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
     } catch (cause) {
       if (!mountedRef.current || version !== loadVersionRef.current) return
       const detail = cause instanceof Error ? ` ${cause.message}` : ''
-      setPersistenceError(`Não foi possível atualizar os workspaces após a restauração.${detail}`)
+      setPersistenceError(tr('workspaceProvider.naoFoiPossivelAtualizarOs2', { detail }))
     }
   }, [clearSwitchTimers, setRunningPomodoroWorkspaceId])
 
@@ -422,9 +421,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }): React.
   const deleteWorkspace = useCallback(
     async (id: string): Promise<WorkspaceDeleteResult> => {
       if (runningPomodoroWorkspaceRef.current === id)
-        throw new Error(
-          'Pause ou conclua o Pomodoro em execução neste workspace antes de excluí-lo.'
-        )
+        throw new Error(tr('workspaceProvider.pauseOuConcluaOPomodoro'))
       if (persistTargetRef.current === id) persistTargetRef.current = null
       if (persistRunRef.current) await persistRunRef.current
       try {

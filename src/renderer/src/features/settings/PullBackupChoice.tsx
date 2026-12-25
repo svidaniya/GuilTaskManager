@@ -1,4 +1,5 @@
 import { Checkbox } from '../../components/ui'
+import { tr } from '../../../../shared/i18n'
 
 export function PullBackupChoice({
   checked,
@@ -12,12 +13,9 @@ export function PullBackupChoice({
   return (
     <div className="pull-backup-choice">
       <Checkbox checked={checked} disabled={disabled} onChange={onChange}>
-        Fazer backup dos dados atuais antes do pull?
+        {tr('pullBackupChoice.fazerBackupDosDadosAtuais')}
       </Checkbox>
-      <p className="setting-description">
-        Se você se arrepender, volte a ele em Configurações &gt; Backup e recuperação &gt; Backups
-        automáticos.
-      </p>
+      <p className="setting-description">{tr('pullBackupChoice.seVoceSeArrependerVolte')}</p>
     </div>
   )
 }

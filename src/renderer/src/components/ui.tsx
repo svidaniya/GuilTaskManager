@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import type { Tag } from '../../../shared/task'
 import { COLOR_PICKER_COLORS, MAX_TAGS_PER_TASK, isLimitReached } from '../../../shared/config'
+import { language, tr } from '../../../shared/i18n'
 
 export function AdaptivePopover({
   anchorRef,
@@ -36,7 +37,10 @@ export function AdaptivePopover({
 }): React.JSX.Element {
   const popoverRef = useRef<HTMLDivElement>(null)
   const [style, setStyle] = useState<React.CSSProperties>({
-    position: 'fixed', left: 0, top: 0, visibility: 'hidden'
+    position: 'fixed',
+    left: 0,
+    top: 0,
+    visibility: 'hidden'
   })
   useLayoutEffect(() => {
     const update = (): void => {
@@ -49,7 +53,8 @@ export function AdaptivePopover({
       const height = Math.min(size.height, window.innerHeight - 16)
       const below = window.innerHeight - rect.bottom - 8
       const above = rect.top - 8
-      const placeAbove = placement === 'above' || (placement === 'auto' && below < height && above > below)
+      const placeAbove =
+        placement === 'above' || (placement === 'auto' && below < height && above > below)
       const available = placeAbove ? above : window.innerHeight - rect.bottom - 8
       const top = placeAbove ? rect.top - height - 6 : rect.bottom + 6
       setStyle({
@@ -78,8 +83,14 @@ export function AdaptivePopover({
     if (!onDismiss) return
     const dismissOutside = (event: PointerEvent): void => {
       const target = event.target
-      const nestedPopover = target instanceof Element ? target.closest('.ui-adaptive-popover') : null
-      if (target instanceof Node && !popoverRef.current?.contains(target) && !anchorRef.current?.contains(target) && !nestedPopover)
+      const nestedPopover =
+        target instanceof Element ? target.closest('.ui-adaptive-popover') : null
+      if (
+        target instanceof Node &&
+        !popoverRef.current?.contains(target) &&
+        !anchorRef.current?.contains(target) &&
+        !nestedPopover
+      )
         onDismiss()
     }
     const dismissEscape = (event: KeyboardEvent): void => {
@@ -95,7 +106,14 @@ export function AdaptivePopover({
     }
   }, [anchorRef, onDismiss])
   return createPortal(
-    <div ref={(node) => { popoverRef.current = node; if (containerRef) containerRef.current = node }} className={`ui-adaptive-popover ${className}`} style={style}>
+    <div
+      ref={(node) => {
+        popoverRef.current = node
+        if (containerRef) containerRef.current = node
+      }}
+      className={`ui-adaptive-popover ${className}`}
+      style={style}
+    >
       {children}
     </div>,
     document.body
@@ -336,7 +354,7 @@ export function NumberInput({
       <button
         className="ui-number-input-button"
         type="button"
-        aria-label={`Diminuir ${label}`}
+        aria-label={tr('ui.diminuir', { label })}
         disabled={disabled || value <= min}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => stepValue(-1)}
@@ -365,7 +383,7 @@ export function NumberInput({
       <button
         className="ui-number-input-button"
         type="button"
-        aria-label={`Aumentar ${label}`}
+        aria-label={tr('ui.aumentar', { label })}
         disabled={disabled || value >= max}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => stepValue(1)}
@@ -415,15 +433,34 @@ export function SelectPicker({
         <span>{selected}</span>
         <ChevronDown size={14} />
       </button>
-      {open && <AdaptivePopover anchorRef={triggerRef} matchAnchorWidth containerRef={menuRef} onDismiss={() => setOpen(false)}>
-        <div className="ui-select-menu" role="listbox" aria-label={label}>
-          {options.map((option) => (
-            <button key={option.value} type="button" role="option" aria-selected={option.value === value} disabled={disabled} className={`ui-select-option${option.value === value ? ' selected' : ''}`} onClick={() => { onChange(option.value); setOpen(false) }}>
-              <span>{option.label}</span>{option.value === value && <Check size={14} />}
-            </button>
-          ))}
-        </div>
-      </AdaptivePopover>}
+      {open && (
+        <AdaptivePopover
+          anchorRef={triggerRef}
+          matchAnchorWidth
+          containerRef={menuRef}
+          onDismiss={() => setOpen(false)}
+        >
+          <div className="ui-select-menu" role="listbox" aria-label={label}>
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                disabled={disabled}
+                className={`ui-select-option${option.value === value ? ' selected' : ''}`}
+                onClick={() => {
+                  onChange(option.value)
+                  setOpen(false)
+                }}
+              >
+                <span>{option.label}</span>
+                {option.value === value && <Check size={14} />}
+              </button>
+            ))}
+          </div>
+        </AdaptivePopover>
+      )}
     </div>
   )
 }
@@ -449,7 +486,7 @@ export function MultiSelectPicker({
   const selectedLabel = selected.length
     ? selected.length <= 2
       ? selected.map((option) => option.label).join(', ')
-      : `${selected.length} selecionados`
+      : tr('ui.selecionados', { count: selected.length })
     : placeholder
 
   function toggle(optionValue: string): void {
@@ -474,33 +511,40 @@ export function MultiSelectPicker({
         <span className={selected.length ? '' : 'ui-select-placeholder'}>{selectedLabel}</span>
         <ChevronDown size={14} />
       </button>
-      {open && <AdaptivePopover anchorRef={triggerRef} matchAnchorWidth containerRef={menuRef} onDismiss={() => setOpen(false)}>
-        <div
-          className="ui-select-menu"
-          role="listbox"
-          aria-label={label}
-          aria-multiselectable="true"
+      {open && (
+        <AdaptivePopover
+          anchorRef={triggerRef}
+          matchAnchorWidth
+          containerRef={menuRef}
+          onDismiss={() => setOpen(false)}
         >
-          {options.map((option) => {
-            const selectedOption = value.includes(option.value)
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="option"
-                aria-selected={selectedOption}
-                className={`ui-select-option${selectedOption ? ' selected' : ''}`}
-                onClick={() => toggle(option.value)}
-              >
-                <span className="ui-multi-select-check" aria-hidden="true">
-                  {selectedOption && <Check size={12} />}
-                </span>
-                <span>{option.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </AdaptivePopover>}
+          <div
+            className="ui-select-menu"
+            role="listbox"
+            aria-label={label}
+            aria-multiselectable="true"
+          >
+            {options.map((option) => {
+              const selectedOption = value.includes(option.value)
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={selectedOption}
+                  className={`ui-select-option${selectedOption ? ' selected' : ''}`}
+                  onClick={() => toggle(option.value)}
+                >
+                  <span className="ui-multi-select-check" aria-hidden="true">
+                    {selectedOption && <Check size={12} />}
+                  </span>
+                  <span>{option.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </AdaptivePopover>
+      )}
     </div>
   )
 }
@@ -551,48 +595,60 @@ export function ColorPicker({
           setOpen(!open)
         }}
       >
-        {onConfirm ? <><Plus size={14} aria-hidden="true" /> {label}</> : <>
-          <i style={{ backgroundColor: value }} />
-          <ChevronDown size={12} />
-        </>}
+        {onConfirm ? (
+          <>
+            <Plus size={14} aria-hidden="true" /> {label}
+          </>
+        ) : (
+          <>
+            <i style={{ backgroundColor: value }} />
+            <ChevronDown size={12} />
+          </>
+        )}
       </button>
-      {open && <AdaptivePopover anchorRef={triggerRef} containerRef={popoverRef} onDismiss={() => setOpen(false)}>
-        <div className="ui-color-popover">
-          <span className="ui-popover-label">Cor</span>
-          <div className="ui-color-swatches">
-            {COLOR_PICKER_COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                className={`ui-color-swatch${color === value ? ' selected' : ''}`}
-                data-sound={onConfirm ? 'dedicated' : undefined}
-                style={{ backgroundColor: color }}
-                aria-label={color}
-                aria-pressed={color === value}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => commit(color)}
+      {open && (
+        <AdaptivePopover
+          anchorRef={triggerRef}
+          containerRef={popoverRef}
+          onDismiss={() => setOpen(false)}
+        >
+          <div className="ui-color-popover">
+            <span className="ui-popover-label">{tr('ui.cor')}</span>
+            <div className="ui-color-swatches">
+              {COLOR_PICKER_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className={`ui-color-swatch${color === value ? ' selected' : ''}`}
+                  data-sound={onConfirm ? 'dedicated' : undefined}
+                  style={{ backgroundColor: color }}
+                  aria-label={color}
+                  aria-pressed={color === value}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => commit(color)}
+                />
+              ))}
+            </div>
+            <label className="ui-color-hex">
+              <span>HEX</span>
+              <Input
+                value={draft}
+                maxLength={7}
+                onChange={(event) => setDraft(event.target.value)}
+                onBlur={() => {
+                  if (!onConfirm || draft !== value) commit(draft)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    commit(draft)
+                  }
+                }}
               />
-            ))}
+            </label>
           </div>
-          <label className="ui-color-hex">
-            <span>HEX</span>
-            <Input
-              value={draft}
-              maxLength={7}
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={() => {
-                if (!onConfirm || draft !== value) commit(draft)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  commit(draft)
-                }
-              }}
-            />
-          </label>
-        </div>
-      </AdaptivePopover>}
+        </AdaptivePopover>
+      )}
     </div>
   )
 }
@@ -602,7 +658,7 @@ export function TagMultiSelect({
   value,
   onChange,
   maxSelected = MAX_TAGS_PER_TASK,
-  label = 'Selecionar tags'
+  label = tr('ui.selecionarTags')
 }: {
   tags: Tag[]
   value: string[]
@@ -653,71 +709,87 @@ export function TagMultiSelect({
               </span>
             ))
           ) : (
-            <span className="ui-tag-placeholder">Adicionar tags...</span>
+            <span className="ui-tag-placeholder">{tr('ui.adicionarTags')}</span>
           )}
         </span>
         <ChevronDown size={14} />
       </button>
-      {open && <AdaptivePopover anchorRef={triggerRef} containerRef={popoverRef} onDismiss={() => setOpen(false)}>
-        <div className="ui-tag-popover" role="dialog" aria-label="Selecionar tags">
-          <label className="ui-tag-search">
-            <Search size={14} />
-            <input
-              autoFocus
-              value={query}
-              placeholder="Buscar tags"
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <button data-sound="back" type="button" aria-label="Fechar seletor" onClick={() => setOpen(false)}>
-              <X size={13} />
-            </button>
-          </label>
-          {selectedTags.length > 0 && (
-            <div className="ui-tag-selected-list" aria-label="Tags selecionadas">
-              {selectedTags.map((tag) => (
+      {open && (
+        <AdaptivePopover
+          anchorRef={triggerRef}
+          containerRef={popoverRef}
+          onDismiss={() => setOpen(false)}
+        >
+          <div className="ui-tag-popover" role="dialog" aria-label={tr('ui.selecionarTags')}>
+            <label className="ui-tag-search">
+              <Search size={14} />
+              <input
+                autoFocus
+                value={query}
+                placeholder={tr('ui.buscarTags')}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button
+                data-sound="back"
+                type="button"
+                aria-label={tr('ui.fecharSeletor')}
+                onClick={() => setOpen(false)}
+              >
+                <X size={13} />
+              </button>
+            </label>
+            {selectedTags.length > 0 && (
+              <div className="ui-tag-selected-list" aria-label={tr('ui.tagsSelecionadas')}>
+                {selectedTags.map((tag) => (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    className="ui-tag-chip removable"
+                    style={{ '--tag-color': tag.color } as CSSProperties}
+                    onClick={() => toggle(tag.id)}
+                  >
+                    {tag.name}
+                    <X size={11} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="ui-tag-options" role="listbox" aria-multiselectable="true">
+              {filtered.map((tag) => (
                 <button
                   key={tag.id}
                   type="button"
-                  className="ui-tag-chip removable"
-                  style={{ '--tag-color': tag.color } as CSSProperties}
+                  role="option"
+                  aria-selected={selectedIds.includes(tag.id)}
+                  disabled={
+                    !selectedIds.includes(tag.id) && isLimitReached(maxSelected, selectedIds.length)
+                  }
+                  className="ui-tag-option"
                   onClick={() => toggle(tag.id)}
                 >
-                  {tag.name}
-                  <X size={11} />
+                  <span className="ui-tag-check">
+                    {selectedIds.includes(tag.id) && <Check size={12} />}
+                  </span>
+                  <span
+                    className="ui-tag-chip"
+                    style={{ '--tag-color': tag.color } as CSSProperties}
+                  >
+                    {tag.name}
+                  </span>
                 </button>
               ))}
+              {filtered.length === 0 && (
+                <p className="ui-tag-empty">{tr('ui.nenhumaTagEncontrada')}</p>
+              )}
             </div>
-          )}
-          <div className="ui-tag-options" role="listbox" aria-multiselectable="true">
-            {filtered.map((tag) => (
-              <button
-                key={tag.id}
-                type="button"
-                role="option"
-                aria-selected={selectedIds.includes(tag.id)}
-                disabled={
-                  !selectedIds.includes(tag.id) && isLimitReached(maxSelected, selectedIds.length)
-                }
-                className="ui-tag-option"
-                onClick={() => toggle(tag.id)}
-              >
-                <span className="ui-tag-check">
-                  {selectedIds.includes(tag.id) && <Check size={12} />}
-                </span>
-                <span className="ui-tag-chip" style={{ '--tag-color': tag.color } as CSSProperties}>
-                  {tag.name}
-                </span>
-              </button>
-            ))}
-            {filtered.length === 0 && <p className="ui-tag-empty">Nenhuma tag encontrada.</p>}
+            <div className="ui-tag-footer">
+              {maxSelected === 0
+                ? tr('ui.tagsSelecionadas2', { count: selectedTags.length })
+                : tr('ui.tagsSelecionadas3', { count: selectedTags.length, maxSelected })}
+            </div>
           </div>
-          <div className="ui-tag-footer">
-            {maxSelected === 0
-              ? `${selectedTags.length} tags selecionadas`
-              : `${selectedTags.length}/${maxSelected} tags selecionadas`}
-          </div>
-        </div>
-      </AdaptivePopover>}
+        </AdaptivePopover>
+      )}
     </div>
   )
 }
@@ -745,7 +817,7 @@ function NumberStepper({
     <div className="ui-number-stepper">
       <button
         type="button"
-        aria-label={`Diminuir ${label}`}
+        aria-label={tr('ui.diminuir', { label })}
         onClick={() => onChange((value - 1 + max + 1) % (max + 1))}
       >
         <Minus size={11} />
@@ -758,7 +830,7 @@ function NumberStepper({
       />
       <button
         type="button"
-        aria-label={`Aumentar ${label}`}
+        aria-label={tr('ui.aumentar', { label })}
         onClick={() => onChange((value + 1) % (max + 1))}
       >
         <Plus size={11} />
@@ -859,19 +931,19 @@ export function TimePicker({
         >
           <div className="ui-time-popover" role="dialog" aria-label={label}>
             <header className="ui-time-popover-header">
-              <span>Selecionar horário</span>
+              <span>{tr('ui.selecionarHorario')}</span>
               <strong>
                 {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
               </strong>
             </header>
             <div className="ui-time-columns">
               <section className="ui-time-column">
-                <h3>Hora</h3>
+                <h3>{tr('ui.hora')}</h3>
                 <div
                   ref={hourListRef}
                   className="ui-time-options"
                   role="listbox"
-                  aria-label={`${label}: hora`}
+                  aria-label={tr('ui.hora2', { label })}
                   onKeyDown={(event) => handleOptionKeyDown(event, 'hour')}
                 >
                   {hours.map((option) => (
@@ -891,12 +963,12 @@ export function TimePicker({
                 </div>
               </section>
               <section className="ui-time-column">
-                <h3>Minuto</h3>
+                <h3>{tr('ui.minuto')}</h3>
                 <div
                   ref={minuteListRef}
                   className="ui-time-options"
                   role="listbox"
-                  aria-label={`${label}: minuto`}
+                  aria-label={tr('ui.minuto2', { label })}
                   onKeyDown={(event) => handleOptionKeyDown(event, 'minute')}
                 >
                   {minutes.map((option) => (
@@ -918,7 +990,7 @@ export function TimePicker({
             </div>
             <footer className="ui-time-popover-footer">
               <Button type="button" variant="primary" onClick={() => setOpen(false)}>
-                Concluir
+                {tr('ui.concluir')}
               </Button>
             </footer>
           </div>
@@ -973,50 +1045,137 @@ export function DateTimePicker({
     )
   }
   const labelText = selected
-    ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(selected)
-    : 'Selecionar data'
+    ? new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(selected)
+    : tr('ui.selecionarData')
   const calendarPopover = open ? (
-        <div
-          className={`ui-calendar-popover${quickDates ? ' has-quick-dates' : ''}${quickDates && quickDatesSide === 'left' ? ' quick-dates-left' : ''}`}
-          role="dialog"
-          aria-label={label}
-        >
-          <div className="ui-calendar-main">
-            <header className="ui-calendar-header">
-            <button type="button" aria-label={'M\u00eas anterior'} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={14} /></button>
-            <strong>{new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(month)}</strong>
-            <button type="button" aria-label={'Pr\u00f3ximo m\u00eas'} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} /></button>
-          </header>
-          {allowTextEntry && (
-            <label className="ui-calendar-datetime-entry">
-              <span>Digitar data e hora</span>
-              <input
-                type="datetime-local"
-                aria-label={`${label} (digitar data e hora)`}
-                value={datePart ? `${datePart}T${timePart || DEFAULT_SCHEDULE_TIME}` : ''}
-                onChange={(event) => {
-                  const next = event.currentTarget.value
-                  if (next) setMonth(new Date(`${next.slice(0, 10)}T12:00:00`))
-                  onChange(next)
-                }}
-              />
-            </label>
+    <div
+      className={`ui-calendar-popover${quickDates ? ' has-quick-dates' : ''}${quickDates && quickDatesSide === 'left' ? ' quick-dates-left' : ''}`}
+      role="dialog"
+      aria-label={label}
+    >
+      <div className="ui-calendar-main">
+        <header className="ui-calendar-header">
+          <button
+            type="button"
+            aria-label={tr('ui.mesAnterior')}
+            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <strong>
+            {new Intl.DateTimeFormat(language(), { month: 'long', year: 'numeric' }).format(month)}
+          </strong>
+          <button
+            type="button"
+            aria-label={tr('ui.proximoMes')}
+            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+          >
+            <ChevronRight size={14} />
+          </button>
+        </header>
+        {allowTextEntry && (
+          <label className="ui-calendar-datetime-entry">
+            <span>{tr('ui.digitarDataEHora')}</span>
+            <input
+              type="datetime-local"
+              aria-label={tr('ui.digitarDataEHora2', { label })}
+              value={datePart ? `${datePart}T${timePart || DEFAULT_SCHEDULE_TIME}` : ''}
+              onChange={(event) => {
+                const next = event.currentTarget.value
+                if (next) setMonth(new Date(`${next.slice(0, 10)}T12:00:00`))
+                onChange(next)
+              }}
+            />
+          </label>
+        )}
+        <div className="ui-calendar-grid">
+          {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, index) => (
+            <span className="ui-calendar-weekday" key={`${day}${index}`}>
+              {day}
+            </span>
+          ))}
+          {cells.map((day, index) =>
+            day ? (
+              <button
+                type="button"
+                key={`${month.getMonth()}-${day}`}
+                className={`ui-calendar-day${selected?.getDate() === day && selected.getMonth() === month.getMonth() && selected.getFullYear() === month.getFullYear() ? ' selected' : ''}${new Date().toDateString() === new Date(month.getFullYear(), month.getMonth(), day).toDateString() ? ' today' : ''}`}
+                onClick={() => chooseDay(day)}
+              >
+                {day}
+              </button>
+            ) : (
+              <span key={`empty-${index}`} />
+            )
           )}
-          <div className="ui-calendar-grid">
-            {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, index) => <span className="ui-calendar-weekday" key={`${day}${index}`}>{day}</span>)}
-            {cells.map((day, index) => day ? (
-              <button type="button" key={`${month.getMonth()}-${day}`} className={`ui-calendar-day${selected?.getDate() === day && selected.getMonth() === month.getMonth() && selected.getFullYear() === month.getFullYear() ? ' selected' : ''}${new Date().toDateString() === new Date(month.getFullYear(), month.getMonth(), day).toDateString() ? ' today' : ''}`} onClick={() => chooseDay(day)}>{day}</button>
-            ) : <span key={`empty-${index}`} />)}
-          </div>
-          <div className="ui-calendar-time"><span>{'Hor\u00e1rio'}</span><NumberStepper label="hora" value={hour} min={0} max={23} onChange={(next) => chooseTime(next, minute)} /><b>:</b><NumberStepper label="minutos" value={minute} min={0} max={59} onChange={(next) => chooseTime(hour, next)} /></div>
-          <footer className="ui-calendar-footer">
-            <Button variant="ghost" type="button" onClick={() => { onChange(''); setOpen(false) }}>Limpar</Button>
-            <Button variant="primary" type="button" onClick={() => { if (!datePart) { const today = new Date(); onChange(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`) }; setOpen(false) }}>Concluir</Button>
-          </footer>
-          </div>
-          {quickDates && <aside className="ui-calendar-quick-dates" aria-label={'Datas r\u00e1pidas'}><strong>{'Datas r\u00e1pidas'}</strong><div>{quickDates.map(({ label: presetLabel, value: presetValue }) => <button key={presetLabel} type="button" onClick={() => { onChange(presetValue); setOpen(false) }}>{presetLabel}</button>)}</div></aside>}
         </div>
-      ) : null
+        <div className="ui-calendar-time">
+          <span>{tr('ui.horario')}</span>
+          <NumberStepper
+            label={tr('ui.hora3')}
+            value={hour}
+            min={0}
+            max={23}
+            onChange={(next) => chooseTime(next, minute)}
+          />
+          <b>:</b>
+          <NumberStepper
+            label={tr('ui.minutos')}
+            value={minute}
+            min={0}
+            max={59}
+            onChange={(next) => chooseTime(hour, next)}
+          />
+        </div>
+        <footer className="ui-calendar-footer">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => {
+              onChange('')
+              setOpen(false)
+            }}
+          >
+            {tr('ui.limpar')}
+          </Button>
+          <Button
+            variant="primary"
+            type="button"
+            onClick={() => {
+              if (!datePart) {
+                const today = new Date()
+                onChange(
+                  `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+                )
+              }
+              setOpen(false)
+            }}
+          >
+            {tr('ui.concluir')}
+          </Button>
+        </footer>
+      </div>
+      {quickDates && (
+        <aside className="ui-calendar-quick-dates" aria-label={tr('ui.datasRapidas')}>
+          <strong>{tr('ui.datasRapidas')}</strong>
+          <div>
+            {quickDates.map(({ label: presetLabel, value: presetValue }) => (
+              <button
+                key={presetLabel}
+                type="button"
+                onClick={() => {
+                  onChange(presetValue)
+                  setOpen(false)
+                }}
+              >
+                {presetLabel}
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+    </div>
+  ) : null
   return (
     <div className="ui-datetime" ref={ref}>
       <button
@@ -1038,17 +1197,27 @@ export function DateTimePicker({
         </span>
         <ChevronDown size={14} />
       </button>
-      {open && <AdaptivePopover anchorRef={triggerRef} containerRef={popoverRef}>
-        {calendarPopover}
-      </AdaptivePopover>}
+      {open && (
+        <AdaptivePopover anchorRef={triggerRef} containerRef={popoverRef}>
+          {calendarPopover}
+        </AdaptivePopover>
+      )}
     </div>
   )
 }
 
-function useDismissPopover(ref: { current: HTMLElement | null }, dismiss: () => void, extraRef?: { current: HTMLElement | null }): void {
+function useDismissPopover(
+  ref: { current: HTMLElement | null },
+  dismiss: () => void,
+  extraRef?: { current: HTMLElement | null }
+): void {
   useEffect(() => {
     function onPointerDown(event: PointerEvent): void {
-      if (event.target instanceof Node && !ref.current?.contains(event.target) && !extraRef?.current?.contains(event.target))
+      if (
+        event.target instanceof Node &&
+        !ref.current?.contains(event.target) &&
+        !extraRef?.current?.contains(event.target)
+      )
         dismiss()
     }
     function onKeyDown(event: KeyboardEvent): void {

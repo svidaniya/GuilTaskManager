@@ -10,6 +10,7 @@ import { previewWorkspaceMusic } from '../../components/workspaceMusicPreview'
 import { usePreferences } from './preferencesContext'
 import { DEFAULT_PREFERENCES, UI_SOUND_VOLUME_PREVIEW_SOUND } from '../../../../shared/preferences'
 import { previewMusicEffects } from '../../components/workspaceMusicEffects'
+import { tr } from '../../../../shared/i18n'
 
 export function AudioSettings(): React.JSX.Element {
   const { preferences, save } = usePreferences()
@@ -42,26 +43,28 @@ export function AudioSettings(): React.JSX.Element {
         })
       }
     } catch (cause) {
-      setTrackError(cause instanceof Error ? cause.message : 'Não foi possível importar a faixa.')
+      setTrackError(
+        cause instanceof Error ? cause.message : tr('audioSettings.naoFoiPossivelImportarA')
+      )
     } finally {
       setImporting(false)
     }
   }
 
   return (
-    <ContentSection title="Áudio" className="settings-content-section">
+    <ContentSection title={tr('audioSettings.audio')} className="settings-content-section">
       <div className="audio-settings-block">
         <Switch
           checked={preferences.uiSoundsEnabled}
           onChange={(uiSoundsEnabled) => void save({ ...preferences, uiSoundsEnabled })}
         >
-          <strong className="preference-label">Sons da interface</strong>
+          <strong className="preference-label">{tr('audioSettings.sonsDaInterface')}</strong>
           <span className="setting-description">
-            Cliques, rolagem, boas-vindas e outros efeitos. O aviso do Pomodoro tem toque próprio.
+            {tr('audioSettings.cliquesRolagemBoasVindasE')}
           </span>
         </Switch>
         <VolumeSlider
-          label="Volume dos sons da interface"
+          label={tr('audioSettings.volumeDosSonsDaInterface')}
           icon={<Volume2 size={16} />}
           value={preferences.uiSoundsVolume}
           disabled={!preferences.uiSoundsEnabled}
@@ -86,13 +89,13 @@ export function AudioSettings(): React.JSX.Element {
           checked={preferences.workspaceMusicEnabled}
           onChange={(workspaceMusicEnabled) => void save({ ...preferences, workspaceMusicEnabled })}
         >
-          <strong className="preference-label">Música de fundo da aplicação</strong>
-          <span className="setting-description">
-            O volume define o limite do fade ao voltar à janela.
-          </span>
+          <strong className="preference-label">
+            {tr('audioSettings.musicaDeFundoDaAplicacao')}
+          </strong>
+          <span className="setting-description">{tr('audioSettings.oVolumeDefineOLimite')}</span>
         </Switch>
         <VolumeSlider
-          label="Volume máximo da música da aplicação"
+          label={tr('audioSettings.volumeMaximoDaMusicaDa')}
           icon={<Music2 size={16} />}
           value={preferences.workspaceMusicVolume}
           disabled={!preferences.workspaceMusicEnabled}
@@ -107,25 +110,25 @@ export function AudioSettings(): React.JSX.Element {
           }}
         />
         <fieldset className="audio-track" disabled={!preferences.workspaceMusicEnabled}>
-          <legend className="sr-only">Faixa de música</legend>
+          <legend className="sr-only">{tr('audioSettings.faixaDeMusica')}</legend>
           <span className="audio-track-icon" aria-hidden="true">
             <Music2 size={18} />
           </span>
           <div className="audio-track-details">
             <div className="audio-track-name" aria-live="polite">
-              {preferences.workspaceMusicCustomName ?? 'Faixa padrão da aplicação'}
+              {preferences.workspaceMusicCustomName ?? tr('audioSettings.faixaPadraoDaAplicacao')}
             </div>
-            <p className="setting-description">MP3, WAV, OGG, M4A, AAC ou FLAC</p>
+            <p className="setting-description">{tr('audioSettings.mp3WavOggM4aAac')}</p>
           </div>
           <div className="audio-track-actions">
             <Button
               type="button"
               variant="outline"
               disabled={importing || preferences.workspaceMusicVolume === 0}
-              title="Ouvir faixa desde o início"
+              title={tr('audioSettings.ouvirFaixaDesdeOInicio')}
               onClick={() => previewWorkspaceMusic('listen')}
             >
-              <Play size={14} aria-hidden="true" /> Ouvir
+              <Play size={14} aria-hidden="true" /> {tr('audioSettings.ouvir')}
             </Button>
             <Button
               type="button"
@@ -133,7 +136,8 @@ export function AudioSettings(): React.JSX.Element {
               disabled={importing}
               onClick={() => void importTrack()}
             >
-              <Upload size={14} aria-hidden="true" /> {importing ? 'Importando…' : 'Importar faixa'}
+              <Upload size={14} aria-hidden="true" />{' '}
+              {importing ? tr('audioSettings.importando') : tr('audioSettings.importarFaixa')}
             </Button>
             <Button
               type="button"
@@ -148,7 +152,7 @@ export function AudioSettings(): React.JSX.Element {
                 })
               }}
             >
-              <RotateCcw size={14} aria-hidden="true" /> Padrão
+              <RotateCcw size={14} aria-hidden="true" /> {tr('audioSettings.padrao')}
             </Button>
           </div>
         </fieldset>
@@ -160,7 +164,7 @@ export function AudioSettings(): React.JSX.Element {
             aria-controls={effectsId}
             onClick={() => setEffectsExpanded((expanded) => !expanded)}
           >
-            <span className="preference-label">Efeitos da música</span>
+            <span className="preference-label">{tr('audioSettings.efeitosDaMusica')}</span>
             <ChevronDown size={15} aria-hidden="true" />
           </button>
           <div id={effectsId} hidden={!effectsExpanded}>
@@ -186,12 +190,12 @@ export function AudioSettings(): React.JSX.Element {
                     </strong>
                     <span className="setting-description">
                       {effect === 'lowpass'
-                        ? 'Suaviza os agudos para um som mais abafado.'
-                        : 'Adiciona uma sensação de ambiente à música.'}
+                        ? tr('audioSettings.suavizaOsAgudosParaUm')
+                        : tr('audioSettings.adicionaUmaSensacaoDeAmbiente')}
                     </span>
                   </Switch>
                   <VolumeSlider
-                    label={`Intensidade do ${effect}`}
+                    label={tr('audioSettings.intensidadeDo', { effect })}
                     defaultValue={DEFAULT_PREFERENCES.workspaceMusicEffects[effect]}
                     icon={<Music2 size={16} />}
                     value={effects[effect]}
@@ -289,8 +293,8 @@ function VolumeSlider({
           variant="ghost"
           iconOnly
           className="audio-volume-reset"
-          aria-label={`Restaurar ${label.toLowerCase()} ao padrão`}
-          title={`Restaurar padrão (${defaultValue}%)`}
+          aria-label={tr('audioSettings.restaurarAoPadrao', { v: label.toLowerCase() })}
+          title={tr('audioSettings.restaurarPadrao', { defaultValue })}
           onClick={() => {
             pendingVolume.current = null
             setDraft(defaultValue)

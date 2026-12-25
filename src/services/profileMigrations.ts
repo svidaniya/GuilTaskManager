@@ -2,6 +2,7 @@ import { ApiError } from '../shared/apiError'
 import { PROFILE_JSON_FORMAT_VERSION, GENERAL_WORKSPACE_TIMESTAMP } from '../shared/profileSync'
 import { GENERAL_WORKSPACE, GENERAL_WORKSPACE_ID } from '../shared/workspace'
 import { ROOT_KEYS, ROOT_KEYS_V2, asRecord, onlyKeys } from './profileValidation'
+import { tr } from '../shared/i18n'
 
 function withUniversalWorkspace(items: unknown): unknown {
   if (!Array.isArray(items)) return items
@@ -38,7 +39,7 @@ export function migrateProfileRoot(value: unknown): {
   root: Record<string, unknown>
   sourceVersion: number
 } {
-  const root = asRecord(value, 'Envie o JSON do perfil no corpo da requisição.')
+  const root = asRecord(value, tr('profileSyncController.envieOJsonDoPerfil'))
   const rawVersion = root.formatVersion
   if (rawVersion === PROFILE_JSON_FORMAT_VERSION)
     return { root, sourceVersion: PROFILE_JSON_FORMAT_VERSION }
@@ -50,15 +51,15 @@ export function migrateProfileRoot(value: unknown): {
     throw new ApiError(
       400,
       'UNSUPPORTED_FORMAT_VERSION',
-      `Este pacote foi criado por uma versão mais recente do GuiL (formato ${rawVersion}). Atualize o aplicativo para importar ou sincronizar. Nenhum dado foi alterado.`
+      tr('profileMigrations.estePacoteFoiCriadoPor', { rawVersion })
     )
   if (typeof rawVersion !== 'number' || !Number.isInteger(rawVersion) || rawVersion < 1)
     throw new ApiError(
       400,
       'UNSUPPORTED_FORMAT_VERSION',
-      `Formato de pacote inválido (versão recebida: ${String(rawVersion)}). Nenhum dado foi alterado.`
+      tr('profileMigrations.formatoDePacoteInvalidoVersao', { v: String(rawVersion) })
     )
-  onlyKeys(root, rawVersion === 1 ? ROOT_KEYS : ROOT_KEYS_V2, 'JSON do perfil')
+  onlyKeys(root, rawVersion === 1 ? ROOT_KEYS : ROOT_KEYS_V2, tr('profileMigrations.jsonDoPerfil'))
   let current = root
   for (let version = rawVersion; version < PROFILE_JSON_FORMAT_VERSION; version += 1) {
     const migrate = migrations[version]
@@ -66,7 +67,7 @@ export function migrateProfileRoot(value: unknown): {
       throw new ApiError(
         400,
         'UNSUPPORTED_FORMAT_VERSION',
-        `Não foi possível converter este pacote antigo (formato ${version}) para o formato atual. Nenhum dado foi alterado.`
+        tr('profileMigrations.naoFoiPossivelConverterEste', { version })
       )
     current = migrate(current)
   }

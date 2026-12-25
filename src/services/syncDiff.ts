@@ -8,6 +8,7 @@ import type {
   SyncPullDiffTotals
 } from '../shared/sync'
 import { profileEntities, type ProfileDiffLabelHelpers } from './profileEntities'
+import { tr } from '../shared/i18n'
 
 type JsonRecord = Record<string, unknown>
 
@@ -137,7 +138,9 @@ export function diffProfileJson(
 
   const helpers: ProfileDiffLabelHelpers = {
     taskReference: (taskId) =>
-      taskTitles.get(taskId) ? `"${taskTitles.get(taskId)}"` : `Tarefa ${shortId(taskId)}`,
+      taskTitles.get(taskId)
+        ? `"${taskTitles.get(taskId)}"`
+        : tr('syncDiff.tarefa', { v: shortId(taskId) }),
     tagReference: (tagId) =>
       tagNames.get(tagId) ? `"${tagNames.get(tagId)}"` : `Tag ${shortId(tagId)}`,
     routineItemTitle: (itemId) => routineItemTitles.get(itemId) ?? `Item ${shortId(itemId)}`,
@@ -180,12 +183,13 @@ export function diffProfileJson(
     Object.entries(settings).map(([key, value]) => ({ key, value }))
   addGroup(
     'settings',
-    'Configurações',
+    tr('syncDiff.configuracoes'),
     diffList(
       settingEntries(current.settings),
       settingEntries(incoming.settings),
       (setting) => setting.key,
-      (setting) => (setting.key === 'app.preferences' ? 'Preferências do perfil' : setting.key),
+      (setting) =>
+        setting.key === 'app.preferences' ? tr('syncDiff.preferenciasDoPerfil') : setting.key,
       (before, after) =>
         isRecord(before.value) && isRecord(after.value)
           ? changedFields(before.value, after.value)

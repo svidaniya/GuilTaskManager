@@ -44,6 +44,7 @@ import { MarkdownDescription } from './MarkdownDescription'
 import { markdownToPlainText } from './markdown'
 import { TemplateDateFields } from './TemplateDateFields'
 import { formatEstimate, parseDuration } from './taskUtils'
+import { tr } from '../../../../shared/i18n'
 
 // main.css: task-template-enter 380ms + 40ms cleanup margin; exit transition 220ms.
 const TEMPLATE_ENTER_CLEANUP_MS = 420
@@ -59,17 +60,22 @@ function describeDateSchedule(
   fixedTime: string | null,
   elapsedMinutes: number | null
 ): string {
-  if (mode === null || dayOffset === null) return 'Sem data'
+  if (mode === null || dayOffset === null) return tr('taskTemplatesDialog.semData')
   const dayLabel =
-    dayOffset === 0 ? 'mesmo dia' : `após ${dayOffset} ${dayOffset === 1 ? 'dia' : 'dias'}`
+    dayOffset === 0
+      ? tr('taskTemplatesDialog.mesmoDia')
+      : tr('taskTemplatesDialog.apos', {
+          dayOffset,
+          v: dayOffset === 1 ? tr('taskTemplatesDialog.dia') : tr('taskTemplatesDialog.dias')
+        })
   if (mode === 'fixed') return `${dayLabel}, ${fixedTime ?? DEFAULT_SCHEDULE_TIME}`
   const hours = Math.floor((elapsedMinutes ?? 0) / 60)
   const minutes = (elapsedMinutes ?? 0) % 60
   const timeLabel = [hours ? `${hours}h` : '', minutes ? `${minutes}min` : '']
     .filter(Boolean)
     .join(' ')
-  if (timeLabel) return `${dayLabel}, +${timeLabel} do uso`
-  return dayOffset === 0 ? 'no momento do uso' : dayLabel
+  if (timeLabel) return tr('taskTemplatesDialog.doUso', { dayLabel, timeLabel })
+  return dayOffset === 0 ? tr('taskTemplatesDialog.noMomentoDoUso') : dayLabel
 }
 
 export function TaskTemplatesDialog({
@@ -130,7 +136,11 @@ export function TaskTemplatesDialog({
       })
       .catch((cause: unknown) => {
         if (!cancelled)
-          setError(cause instanceof Error ? cause.message : 'Não foi possível carregar os modelos.')
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : tr('taskTemplatesDialog.naoFoiPossivelCarregarOs')
+          )
       })
     return () => {
       cancelled = true
@@ -174,7 +184,7 @@ export function TaskTemplatesDialog({
   }
 
   function readContent(): TaskTemplateContent {
-    if (!content) throw new Error('O conteúdo do modelo não foi carregado.')
+    if (!content) throw new Error(tr('taskTemplatesDialog.oConteudoDoModeloNao'))
     return {
       ...content,
       estimatedSeconds: parseDuration(estimate)
@@ -195,7 +205,9 @@ export function TaskTemplatesDialog({
         setMode('list')
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as alterações.')
+      setError(
+        cause instanceof Error ? cause.message : tr('taskTemplatesDialog.naoFoiPossivelSalvarAs')
+      )
     } finally {
       setBusy(false)
     }
@@ -208,7 +220,9 @@ export function TaskTemplatesDialog({
       await apiData.templates.duplicate(template.id)
       await refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível duplicar o modelo.')
+      setError(
+        cause instanceof Error ? cause.message : tr('taskTemplatesDialog.naoFoiPossivelDuplicarO')
+      )
     } finally {
       setBusy(false)
     }
@@ -231,7 +245,9 @@ export function TaskTemplatesDialog({
       await refresh()
     } catch (cause) {
       setExitingTemplateIds(new Set())
-      setError(cause instanceof Error ? cause.message : 'Não foi possível excluir o modelo.')
+      setError(
+        cause instanceof Error ? cause.message : tr('taskTemplatesDialog.naoFoiPossivelExcluirO')
+      )
     } finally {
       setBusy(false)
     }
@@ -262,7 +278,9 @@ export function TaskTemplatesDialog({
       await refresh()
     } catch (cause) {
       setExitingTemplateIds(new Set())
-      setError(cause instanceof Error ? cause.message : 'Não foi possível excluir os modelos.')
+      setError(
+        cause instanceof Error ? cause.message : tr('taskTemplatesDialog.naoFoiPossivelExcluirOs')
+      )
       await refresh()
     } finally {
       setBusy(false)
@@ -278,12 +296,12 @@ export function TaskTemplatesDialog({
 
   const title =
     mode === 'list'
-      ? 'Modelos de tarefa'
+      ? tr('taskTemplatesDialog.modelosDeTarefa')
       : mode === 'review'
-        ? 'Criar tarefa a partir do modelo'
+        ? tr('taskTemplatesDialog.criarTarefaAPartirDo')
         : target
-          ? 'Editar modelo'
-          : 'Novo modelo'
+          ? tr('taskTemplatesDialog.editarModelo')
+          : tr('taskTemplatesDialog.novoModelo')
 
   const boardBlocks = content?.board?.items.length ?? 0
 
@@ -301,11 +319,21 @@ export function TaskTemplatesDialog({
               iconOnly
               className={boardBlocks ? 'has-board' : undefined}
               disabled={busy}
-              aria-label={boardBlocks ? 'Editar mural' : 'Montar mural'}
+              aria-label={
+                boardBlocks
+                  ? tr('taskTemplatesDialog.editarMural')
+                  : tr('taskTemplatesDialog.montarMural')
+              }
               title={
                 boardBlocks
-                  ? `Mural: ${boardBlocks} ${boardBlocks === 1 ? 'bloco' : 'blocos'}`
-                  : 'Montar mural'
+                  ? tr('taskTemplatesDialog.mural', {
+                      boardBlocks,
+                      v:
+                        boardBlocks === 1
+                          ? tr('taskTemplatesDialog.bloco')
+                          : tr('taskTemplatesDialog.blocos')
+                    })
+                  : tr('taskTemplatesDialog.montarMural')
               }
               onClick={() => setBoardOpen(true)}
             >
@@ -319,18 +347,18 @@ export function TaskTemplatesDialog({
             <>
               <div className="task-template-list-heading">
                 <p className="setting-description">
-                  Use um modelo existente ou crie um novo sem partir de uma tarefa.
+                  {tr('taskTemplatesDialog.useUmModeloExistenteOu')}
                 </p>
                 <Button variant="primary" type="button" onClick={beginNew}>
-                  <Plus size={14} /> Novo modelo
+                  <Plus size={14} /> {tr('taskTemplatesDialog.novoModelo')}
                 </Button>
               </div>
               {templates.length > 0 && (
                 <>
                   <Input
                     type="search"
-                    aria-label="Buscar modelos pelo título"
-                    placeholder="Buscar por título..."
+                    aria-label={tr('taskTemplatesDialog.buscarModelosPeloTitulo')}
+                    placeholder={tr('taskTemplatesDialog.buscarPorTitulo')}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
@@ -348,7 +376,9 @@ export function TaskTemplatesDialog({
                       }}
                       disabled={busy || filteredTemplates.length === 0}
                     >
-                      Selecionar todos ({filteredTemplates.length})
+                      {tr('taskTemplatesDialog.selecionarTodos', {
+                        count: filteredTemplates.length
+                      })}
                     </Checkbox>
                     {selectedTemplateIds.length > 0 && (
                       <div className="task-template-bulk-delete">
@@ -361,8 +391,12 @@ export function TaskTemplatesDialog({
                         >
                           <Trash2 size={14} />{' '}
                           {confirmBulkDelete
-                            ? `Confirmar exclusão de ${selectedTemplateIds.length}`
-                            : `Excluir selecionados (${selectedTemplateIds.length})`}
+                            ? tr('taskTemplatesDialog.confirmarExclusaoDe', {
+                                count: selectedTemplateIds.length
+                              })
+                            : tr('taskTemplatesDialog.excluirSelecionados', {
+                                count: selectedTemplateIds.length
+                              })}
                         </Button>
                         {confirmBulkDelete && (
                           <Button
@@ -394,14 +428,16 @@ export function TaskTemplatesDialog({
                           onChange={(checked) => toggleTemplateSelection(template.id, checked)}
                           disabled={busy}
                         >
-                          <span className="sr-only">Selecionar {template.name}</span>
+                          <span className="sr-only">
+                            {tr('taskTemplatesDialog.selecionar', { name: template.name })}
+                          </span>
                         </Checkbox>
                         <Button
                           variant="outline"
                           type="button"
                           iconOnly
-                          aria-label={`Editar ${template.name}`}
-                          title="Editar"
+                          aria-label={tr('taskTemplatesDialog.editar', { name: template.name })}
+                          title={tr('boardCard.editar')}
                           disabled={busy}
                           onClick={() => begin(template, 'edit')}
                         >
@@ -411,8 +447,8 @@ export function TaskTemplatesDialog({
                           variant="outline"
                           type="button"
                           iconOnly
-                          aria-label={`Duplicar ${template.name}`}
-                          title="Duplicar"
+                          aria-label={tr('taskTemplatesDialog.duplicar2', { name: template.name })}
+                          title={tr('taskTemplatesDialog.duplicar')}
                           disabled={busy}
                           onClick={() => void duplicate(template)}
                         >
@@ -425,15 +461,21 @@ export function TaskTemplatesDialog({
                           data-sound={deleting === template.id ? 'delete' : undefined}
                           aria-label={
                             deleting === template.id
-                              ? `Confirmar exclusão de ${template.name}`
-                              : `Excluir ${template.name}`
+                              ? tr('taskTemplatesDialog.confirmarExclusaoDe2', {
+                                  name: template.name
+                                })
+                              : tr('taskTemplatesDialog.excluir2', { name: template.name })
                           }
-                          title={deleting === template.id ? 'Confirmar exclusão' : 'Excluir'}
+                          title={
+                            deleting === template.id
+                              ? tr('taskTemplatesDialog.confirmarExclusao')
+                              : tr('taskTemplatesDialog.excluir')
+                          }
                           disabled={busy}
                           onClick={() => void remove(template)}
                         >
                           {deleting === template.id ? (
-                            'Confirmar'
+                            tr('taskTemplatesDialog.confirmar')
                           ) : (
                             <Trash2 size={14} aria-hidden="true" />
                           )}
@@ -455,7 +497,7 @@ export function TaskTemplatesDialog({
                           disabled={busy}
                           onClick={() => begin(template, 'review')}
                         >
-                          Usar
+                          {tr('taskTemplatesDialog.usar')}
                         </Button>
                       </div>
                       <div className="task-template-card-copy">
@@ -481,7 +523,9 @@ export function TaskTemplatesDialog({
                             <span className="task-template-meta-item">
                               <Clock size={12} aria-hidden="true" />
                               <span>
-                                <span className="sr-only">Estimativa: </span>
+                                <span className="sr-only">
+                                  {tr('taskTemplatesDialog.estimativa')}{' '}
+                                </span>
                                 {formatEstimate(template.estimatedSeconds)}
                               </span>
                             </span>
@@ -490,13 +534,14 @@ export function TaskTemplatesDialog({
                             <span className="task-template-meta-item">
                               <CalendarDays size={12} aria-hidden="true" />
                               <span>
-                                Início:{' '}
-                                {describeDateSchedule(
-                                  template.startScheduleMode,
-                                  template.startDayOffset,
-                                  template.startFixedTime,
-                                  template.startElapsedMinutes
-                                )}
+                                {tr('taskRow.inicio', {
+                                  v: describeDateSchedule(
+                                    template.startScheduleMode,
+                                    template.startDayOffset,
+                                    template.startFixedTime,
+                                    template.startElapsedMinutes
+                                  )
+                                })}
                               </span>
                             </span>
                           )}
@@ -506,13 +551,14 @@ export function TaskTemplatesDialog({
                             <span className="task-template-meta-item">
                               <Flag size={12} aria-hidden="true" />
                               <span>
-                                Prazo:{' '}
-                                {describeDateSchedule(
-                                  template.dueScheduleMode,
-                                  template.dueDayOffset,
-                                  template.dueFixedTime,
-                                  template.dueElapsedMinutes
-                                )}
+                                {tr('taskTemplatesDialog.prazo', {
+                                  v: describeDateSchedule(
+                                    template.dueScheduleMode,
+                                    template.dueDayOffset,
+                                    template.dueFixedTime,
+                                    template.dueElapsedMinutes
+                                  )
+                                })}
                               </span>
                             </span>
                           )}
@@ -520,14 +566,22 @@ export function TaskTemplatesDialog({
                             <span className="task-template-meta-item">
                               <ListChecks size={12} aria-hidden="true" />
                               {template.subtasks.length}{' '}
-                              {template.subtasks.length === 1 ? 'subtarefa' : 'subtarefas'}
+                              {template.subtasks.length === 1
+                                ? tr('taskTemplatesDialog.subtarefa')
+                                : tr('profileDiffView.subtarefas')}
                             </span>
                           )}
-                          {template.priority && <span>Prioridade: {template.priority}</span>}
+                          {template.priority && (
+                            <span>
+                              {tr('taskTemplatesDialog.prioridade', {
+                                priority: template.priority
+                              })}
+                            </span>
+                          )}
                           {template.board && (
                             <span className="task-template-meta-item">
                               <Network size={12} aria-hidden="true" />
-                              Com mural
+                              {tr('taskTemplatesDialog.comMural')}
                             </span>
                           )}
                         </div>
@@ -537,20 +591,17 @@ export function TaskTemplatesDialog({
                 </div>
               ) : templates.length > 0 ? (
                 <div className="task-template-empty">
-                  <p>Nenhum modelo encontrado para “{search}”.</p>
+                  <p>{tr('taskTemplatesDialog.nenhumModeloEncontradoPara', { search })}</p>
                 </div>
               ) : (
                 <div className="task-template-empty">
                   <Plus size={20} />
-                  <p>
-                    Crie um modelo aqui ou salve uma tarefa existente como modelo pelos detalhes
-                    dela.
-                  </p>
+                  <p>{tr('taskTemplatesDialog.crieUmModeloAquiOu')}</p>
                 </div>
               )}
               <div className="task-template-footer">
                 <Button data-sound="back" variant="secondary" type="button" onClick={onClose}>
-                  Fechar
+                  {tr('modal.fechar')}
                 </Button>
               </div>
             </>
@@ -558,16 +609,16 @@ export function TaskTemplatesDialog({
             <form className="task-template-form" onSubmit={(event) => void save(event)}>
               {mode === 'review' && (
                 <p className="setting-description">
-                  Revise os dados da tarefa. As alterações feitas aqui não modificam o modelo.
+                  {tr('taskTemplatesDialog.reviseOsDadosDaTarefa')}
                 </p>
               )}
               <ContentSection
-                title="Informações gerais"
+                title={tr('taskDetailsDialog.informacoesGerais')}
                 className="form-field full-field task-form-section task-description-section"
               >
                 {mode === 'edit' && (
                   <label className="form-field">
-                    <span>Nome do modelo</span>
+                    <span>{tr('taskDetailsDialog.nomeDoModelo')}</span>
                     <Input
                       required
                       maxLength={MAX_TEMPLATE_NAME_LENGTH}
@@ -577,7 +628,7 @@ export function TaskTemplatesDialog({
                   </label>
                 )}
                 <label className="form-field">
-                  <span>Título da tarefa</span>
+                  <span>{tr('taskTemplatesDialog.tituloDaTarefa')}</span>
                   <Input
                     required
                     maxLength={MAX_TASK_TITLE_LENGTH}
@@ -586,7 +637,7 @@ export function TaskTemplatesDialog({
                   />
                 </label>
                 <div className="form-field">
-                  <span>Descrição</span>
+                  <span>{tr('boardCard.descricao')}</span>
                   <MarkdownDescription
                     value={content.description}
                     onChange={(description) => updateContent({ description })}
@@ -596,7 +647,7 @@ export function TaskTemplatesDialog({
               <ContentSection
                 collapsible
                 defaultCollapsed
-                title="Data e tempo"
+                title={tr('taskDetailsDialog.dataETempo')}
                 className="form-field full-field task-form-section"
               >
                 <TemplateDateFields
@@ -612,7 +663,7 @@ export function TaskTemplatesDialog({
                   onDueChange={(value) => updateContent(value)}
                 />
                 <label className="form-field">
-                  <span>Estimativa</span>
+                  <span>{tr('taskDetailsDialog.estimativa')}</span>
                   <Input
                     inputMode="text"
                     placeholder="Ex.: 1h 20m"
@@ -624,14 +675,14 @@ export function TaskTemplatesDialog({
               <ContentSection
                 collapsible
                 defaultCollapsed
-                title="Marcadores"
+                title={tr('taskDetailsDialog.marcadores')}
                 className="form-field full-field task-form-section"
               >
                 <div className="task-template-field-grid">
                   <label className="form-field">
-                    <span>Prioridade</span>
+                    <span>{tr('taskDetailsDialog.prioridade')}</span>
                     <SelectPicker
-                      label="Prioridade"
+                      label={tr('taskDetailsDialog.prioridade')}
                       value={content.priority ?? ''}
                       options={priorities}
                       onChange={(value) =>
@@ -652,13 +703,15 @@ export function TaskTemplatesDialog({
               <ContentSection
                 collapsible
                 defaultCollapsed
-                title="Subtarefas"
+                title={tr('kanbanBoard.subtarefas')}
                 className="form-field full-field task-form-section"
               >
                 <div className="task-template-subtasks">
                   <div className="task-template-subtasks-heading">
                     <p className="setting-description">
-                      {content.subtasks.length} subtarefas neste modelo.
+                      {tr('taskTemplatesDialog.subtarefasNesteModelo', {
+                        count: content.subtasks.length
+                      })}
                     </p>
                     <Button
                       variant="outline"
@@ -667,7 +720,7 @@ export function TaskTemplatesDialog({
                         updateContent({ subtasks: [...content.subtasks, emptySubtask()] })
                       }}
                     >
-                      <Plus size={14} /> Adicionar
+                      <Plus size={14} /> {tr('statusSettings.adicionar')}
                     </Button>
                   </div>
                   {content.subtasks.map((item, index) => (
@@ -675,15 +728,15 @@ export function TaskTemplatesDialog({
                       <Input
                         required
                         maxLength={MAX_TASK_TITLE_LENGTH}
-                        aria-label={`Título da subtarefa ${index + 1}`}
-                        placeholder={`Subtarefa ${index + 1}`}
+                        aria-label={tr('taskTemplatesDialog.tituloDaSubtarefa', { v: index + 1 })}
+                        placeholder={tr('taskTemplatesDialog.subtarefa2', { v: index + 1 })}
                         value={item.title}
                         onChange={(event) => updateSubtask(index, { title: event.target.value })}
                       />
                       <Button
                         variant="ghost"
                         type="button"
-                        aria-label={`Remover subtarefa ${index + 1}`}
+                        aria-label={tr('taskTemplatesDialog.removerSubtarefa', { v: index + 1 })}
                         onClick={() => {
                           updateContent({
                             subtasks: content.subtasks.filter((_, itemIndex) => itemIndex !== index)
@@ -712,16 +765,16 @@ export function TaskTemplatesDialog({
                     setError('')
                   }}
                 >
-                  <ArrowLeft size={14} /> Voltar
+                  <ArrowLeft size={14} /> {tr('taskBoard.voltar')}
                 </Button>
                 <Button variant="primary" type="submit" disabled={busy}>
                   {busy
                     ? COMMON_TEXT.saving
                     : mode === 'review'
-                      ? 'Criar tarefa'
+                      ? tr('taskTemplatesDialog.criarTarefa')
                       : target
-                        ? 'Salvar modelo'
-                        : 'Criar modelo'}
+                        ? tr('taskDetailsDialog.salvarModelo')
+                        : tr('taskTemplatesDialog.criarModelo')}
                 </Button>
               </div>
             </form>
@@ -737,7 +790,7 @@ export function TaskTemplatesDialog({
         // Fora do diálogo na árvore do React, para os cliques do mural não chegarem nele.
         <TaskBoard
           draft={{
-            title: name || content.title || 'Novo modelo',
+            title: name || content.title || tr('taskTemplatesDialog.novoModelo'),
             content: content.board ?? null,
             onChange: (board) => updateContent({ board })
           }}

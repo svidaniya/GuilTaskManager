@@ -7,6 +7,7 @@ import { AdaptivePopover, Button } from '../../components/ui'
 import { WorkspaceDialog, type WorkspaceDialogTarget } from './WorkspaceDialog'
 import { useWorkspaces } from './workspaceContext'
 import { WorkspaceIconGlyph } from './workspaceIcons'
+import { displayName, tr } from '../../../../shared/i18n'
 
 interface Notice {
   id: number
@@ -15,24 +16,27 @@ interface Notice {
 }
 
 function routineUsage(workspace: WorkspaceSummary): string {
-  return workspace.routineCount === 1 ? 'uma rotina' : `${workspace.routineCount} rotinas`
+  return workspace.routineCount === 1
+    ? tr('workspaceDialog.umaRotina')
+    : tr('workspaceDialog.rotinas', { routineCount: workspace.routineCount })
 }
 
 function lockNotice(workspace: WorkspaceSummary): string {
   const one = workspace.routineCount === 1
-  return `Este workspace está em uso por ${routineUsage(workspace)}. Troque o workspace ${
-    one ? 'da rotina' : 'das rotinas'
-  } antes de editá-lo ou excluí-lo.`
+  return tr('workspaceTabs.esteWorkspaceEstaEmUso', {
+    v: routineUsage(workspace),
+    v2: one ? tr('workspaceDialog.daRotina') : tr('workspaceDialog.dasRotinas')
+  })
 }
 
 function deleteMessage(workspace: WorkspaceSummary): string {
   if (workspace.taskCount === 0)
-    return `O workspace “${workspace.name}” está vazio e será excluído permanentemente. Esta ação não pode ser desfeita.`
+    return tr('workspaceTabs.oWorkspaceEstaVazioE', { name: workspace.name })
   const tasks =
     workspace.taskCount === 1
-      ? '1 tarefa será apagada'
-      : `${workspace.taskCount} tarefas serão apagadas`
-  return `Excluir o workspace “${workspace.name}”? ${tasks}, incluindo subtarefas, vínculos com tags e histórico de tempo. Esta ação não pode ser desfeita.`
+      ? tr('workspaceTabs.n1TarefaSeraApagada')
+      : tr('workspaceTabs.tarefasSeraoApagadas', { taskCount: workspace.taskCount })
+  return tr('workspaceTabs.excluirOWorkspaceIncluindoSubtarefas', { name: workspace.name, tasks })
 }
 
 function WorkspaceTabMenu({
@@ -71,7 +75,7 @@ function WorkspaceTabMenu({
         ref={menuRef}
         className="workspace-tab-menu"
         role="menu"
-        aria-label={`Ações do workspace ${workspace.name}`}
+        aria-label={tr('workspaceTabs.acoesDoWorkspace', { name: workspace.name })}
         tabIndex={-1}
         onBlur={(event) => {
           const next = event.relatedTarget
@@ -116,7 +120,7 @@ function WorkspaceTabMenu({
           }}
         >
           <Pencil size={14} aria-hidden="true" />
-          <span>Editar</span>
+          <span>{tr('boardCard.editar')}</span>
         </button>
         <button
           type="button"
@@ -130,12 +134,15 @@ function WorkspaceTabMenu({
           }}
         >
           <Trash2 size={14} aria-hidden="true" />
-          <span>Excluir</span>
+          <span>{tr('taskTemplatesDialog.excluir')}</span>
         </button>
         {locked && (
           <p className="workspace-tab-menu-note" id={noteId}>
-            Em uso por {routineUsage(workspace)}. Troque o workspace{' '}
-            {workspace.routineCount === 1 ? 'da rotina' : 'das rotinas'} para liberar.
+            {tr('workspaceTabs.emUsoPorTroqueO', { v: routineUsage(workspace) })}{' '}
+            {workspace.routineCount === 1
+              ? tr('workspaceDialog.daRotina')
+              : tr('workspaceDialog.dasRotinas')}{' '}
+            {tr('workspaceTabs.paraLiberar')}
           </p>
         )}
       </div>
@@ -274,16 +281,16 @@ export function WorkspaceTabs(): React.JSX.Element {
   async function proceedDelete(workspaceId: string): Promise<void> {
     const latest = await refreshWorkspaces()
     if (!latest) {
-      showNotice('error', 'Não foi possível consultar o workspace. Tente novamente.')
+      showNotice('error', tr('workspaceTabs.naoFoiPossivelConsultarO'))
       return
     }
     const fresh = latest.workspaces.find((item) => item.id === workspaceId)
     if (!fresh) {
-      showNotice('error', 'Este workspace não existe mais.')
+      showNotice('error', tr('workspaceTabs.esteWorkspaceNaoExisteMais'))
       return
     }
     if (fresh.isDefault) {
-      showNotice('error', 'O workspace Geral é padrão do GuiL e não pode ser excluído.')
+      showNotice('error', tr('workspaceTabs.oWorkspaceGeralEPadrao'))
       return
     }
     if (fresh.routineCount > 0) {
@@ -291,10 +298,7 @@ export function WorkspaceTabs(): React.JSX.Element {
       return
     }
     if (fresh.id === runningPomodoroWorkspaceId) {
-      showNotice(
-        'error',
-        'Pause ou conclua o Pomodoro em execução neste workspace antes de excluí-lo.'
-      )
+      showNotice('error', tr('workspaceProvider.pauseOuConcluaOPomodoro'))
       return
     }
     setDeleteTarget(fresh)
@@ -315,16 +319,18 @@ export function WorkspaceTabs(): React.JSX.Element {
       showNotice(
         'success',
         count === 0
-          ? `Workspace “${target.name}” excluído.`
-          : `Workspace “${target.name}” excluído com ${count} ${
-              count === 1 ? 'tarefa' : 'tarefas'
-            }.`
+          ? tr('workspaceTabs.workspaceExcluido', { name: target.name })
+          : tr('workspaceTabs.workspaceExcluidoCom', {
+              name: target.name,
+              count,
+              v: count === 1 ? tr('profileDiffView.tarefa') : tr('kanbanBoard.tarefas')
+            })
       )
     } catch (cause) {
       setDeleteTarget(null)
       showNotice(
         'error',
-        cause instanceof Error ? cause.message : 'Não foi possível excluir o workspace.'
+        cause instanceof Error ? cause.message : tr('workspaceTabs.naoFoiPossivelExcluirO')
       )
     } finally {
       setDeleteBusy(false)
@@ -363,7 +369,7 @@ export function WorkspaceTabs(): React.JSX.Element {
           {workspaces.map((workspace, index) => {
             const selected = workspace.id === activeWorkspaceId
             const tooltip = workspace.description
-              ? `${workspace.name} — ${workspace.description}`
+              ? `${displayName(workspace.name)} — ${displayName(workspace.description)}`
               : workspace.name
             return (
               <div
@@ -390,7 +396,7 @@ export function WorkspaceTabs(): React.JSX.Element {
                   onClick={() => {
                     if (selected) return
                     if (!selectWorkspace(workspace.id))
-                      showNotice('error', 'Não foi possível trocar de workspace.')
+                      showNotice('error', tr('workspaceTabs.naoFoiPossivelTrocarDe'))
                   }}
                   onKeyDown={(event) => {
                     let nextIndex: number | null = null
@@ -409,13 +415,13 @@ export function WorkspaceTabs(): React.JSX.Element {
                   ) : (
                     <WorkspaceIconGlyph icon={workspace.icon} />
                   )}
-                  <span className="workspace-tab-label">{workspace.name}</span>
+                  <span className="workspace-tab-label">{displayName(workspace.name)}</span>
                   {activeTrackerWorkspaceId === workspace.id && (
                     <span
                       className="workspace-tab-running"
                       role="img"
-                      aria-label="Tempo em execução neste workspace"
-                      title="Tempo em execução neste workspace"
+                      aria-label={tr('workspaceTabs.tempoEmExecucaoNesteWorkspace')}
+                      title={tr('workspaceTabs.tempoEmExecucaoNesteWorkspace')}
                     />
                   )}
                 </button>
@@ -427,8 +433,8 @@ export function WorkspaceTabs(): React.JSX.Element {
                     }}
                     type="button"
                     className="workspace-tab-menu-trigger"
-                    aria-label={`Ações do workspace ${workspace.name}`}
-                    title="Ações do workspace"
+                    aria-label={tr('workspaceTabs.acoesDoWorkspace', { name: workspace.name })}
+                    title={tr('workspaceTabs.acoesDoWorkspace2')}
                     aria-haspopup="menu"
                     aria-expanded={menuId === workspace.id}
                     onClick={(event) => {
@@ -459,8 +465,8 @@ export function WorkspaceTabs(): React.JSX.Element {
           variant="ghost"
           type="button"
           iconOnly
-          aria-label="Novo workspace"
-          title="Novo workspace"
+          aria-label={tr('workspaceDialog.novoWorkspace')}
+          title={tr('workspaceDialog.novoWorkspace')}
           onClick={() => {
             setMenuId(null)
             setDialog({ mode: 'create' })
@@ -490,11 +496,11 @@ export function WorkspaceTabs(): React.JSX.Element {
 
       {deleteTarget && (
         <ConfirmationDialog
-          title="Excluir workspace?"
+          title={tr('workspaceTabs.excluirWorkspace')}
           message={deleteMessage(deleteTarget)}
-          confirmLabel="Excluir workspace"
+          confirmLabel={tr('workspaceTabs.excluirWorkspace2')}
           busy={deleteBusy}
-          busyLabel="Excluindo…"
+          busyLabel={tr('profileGate.excluindo')}
           onCancel={() => {
             if (!deleteBusy) setDeleteTarget(null)
           }}
@@ -510,7 +516,7 @@ export function WorkspaceTabs(): React.JSX.Element {
             type="button"
             variant="ghost"
             iconOnly
-            aria-label="Fechar aviso"
+            aria-label={tr('reloadNotice.fecharAviso')}
             onClick={() => setNotice(null)}
           >
             <X size={15} />
@@ -529,7 +535,7 @@ export function WorkspaceTabs(): React.JSX.Element {
             <AlertTriangle size={17} />
           </span>
           <div className="pomodoro-toast-copy">
-            <strong>Não foi possível concluir a ação</strong>
+            <strong>{tr('workspaceTabs.naoFoiPossivelConcluirA')}</strong>
             <p>{notice.message}</p>
           </div>
           <Button
@@ -538,7 +544,7 @@ export function WorkspaceTabs(): React.JSX.Element {
             className="pomodoro-toast-close"
             type="button"
             iconOnly
-            aria-label="Fechar aviso"
+            aria-label={tr('reloadNotice.fecharAviso')}
             onClick={() => setNotice(null)}
           >
             <X size={15} />

@@ -8,6 +8,7 @@ import { Button } from '../../components/ui'
 import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { MarkdownPreview } from './MarkdownDescription'
 import { playUiSound } from '../../components/uiSounds'
+import { displayName, tr } from '../../../../shared/i18n'
 
 export function KanbanBoard({
   tasks,
@@ -77,7 +78,10 @@ export function KanbanBoard({
         key={task.id}
         draggable
         tabIndex={0}
-        aria-label={`${task.title}, ${task.status}. Use seta esquerda ou direita para mover entre status.`}
+        aria-label={tr('kanbanBoard.useSetaEsquerdaOuDireita', {
+          title: task.title,
+          status: task.status
+        })}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return
           if (event.key === 'ArrowLeft') {
@@ -126,7 +130,7 @@ export function KanbanBoard({
           )}
           {task.estimatedSeconds !== null && (
             <span className="kanban-estimate">
-              Estimativa {formatEstimate(task.estimatedSeconds)}
+              {tr('kanbanBoard.estimativa', { v: formatEstimate(task.estimatedSeconds) })}
             </span>
           )}
         </div>
@@ -149,16 +153,19 @@ export function KanbanBoard({
           >
             {overdue && <AlertTriangle size={12} aria-hidden="true" />}
             {dueToday && <Flag size={12} aria-hidden="true" />}
-            <span>{overdue ? 'Prazo vencido' : 'Prazo'}</span>
+            <span>{overdue ? tr('kanbanBoard.prazoVencido') : tr('boardTypes.prazo')}</span>
             <time dateTime={task.dueAt}>{formatDateTime(task.dueAt, humanDateOptions)}</time>
           </p>
         )}
         {progress !== null && (
           <div
             className="kanban-progress"
-            aria-label={`${task.subtaskProgress.completed} de ${task.subtaskProgress.total} subtarefas concluídas`}
+            aria-label={tr('kanbanBoard.deSubtarefasConcluidas', {
+              completed: task.subtaskProgress.completed,
+              total: task.subtaskProgress.total
+            })}
           >
-            <span>Subtarefas</span>
+            <span>{tr('kanbanBoard.subtarefas')}</span>
             <div className="kanban-progress-track">
               <span style={{ width: `${progress}%` }} />
             </div>
@@ -203,14 +210,19 @@ export function KanbanBoard({
           style={{ '--status-color': status.color } as React.CSSProperties}
           aria-hidden="true"
         />
-        <h2>{status.name}</h2>
+        <h2>{displayName(status.name)}</h2>
         <span className="kanban-column-count">{count}</span>
       </header>
     )
   }
 
   return (
-    <div className="kanban-scroll" role="region" aria-label="Quadro Kanban" tabIndex={0}>
+    <div
+      className="kanban-scroll"
+      role="region"
+      aria-label={tr('kanbanBoard.quadroKanban')}
+      tabIndex={0}
+    >
       <div
         className={`kanban-board${groups ? ' with-lanes' : ''}${groups?.[0]?.id.startsWith('workspace:') ? ' by-workspace' : ''}`}
         style={{
@@ -269,13 +281,13 @@ export function KanbanBoard({
             <section
               className={`kanban-column${dropTarget === status.name ? ' drag-over' : ''}`}
               key={status.name}
-              aria-label={`${status.name}: ${columnTasks.length} ${columnTasks.length === 1 ? 'tarefa' : 'tarefas'}`}
+              aria-label={`${status.name}: ${columnTasks.length} ${columnTasks.length === 1 ? tr('profileDiffView.tarefa') : tr('kanbanBoard.tarefas')}`}
               {...dropHandlers(status.name, status.name)}
             >
               {renderHeader(status, columnTasks.length)}
               <div className="kanban-column-cards">
                 {columnTasks.length === 0 ? (
-                  <p className="kanban-column-empty">Arraste uma tarefa para cá</p>
+                  <p className="kanban-column-empty">{tr('kanbanBoard.arrasteUmaTarefaParaCa')}</p>
                 ) : (
                   columnTasks.map((task) => renderCard(task, status))
                 )}

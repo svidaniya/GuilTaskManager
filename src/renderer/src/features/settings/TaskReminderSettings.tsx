@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/preferences'
 import { Button, ContentSection, Input, SelectPicker, Switch } from '../../components/ui'
 import { usePreferences } from './preferencesContext'
+import { tr } from '../../../../shared/i18n'
 
 const presetMinutes = [5, 30, 60, 300]
 
@@ -14,10 +15,13 @@ function formatReminder(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
   const parts: string[] = []
-  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hora' : 'horas'}`)
+  if (hours > 0)
+    parts.push(`${hours} ${hours === 1 ? tr('ui.hora3') : tr('taskReminderSettings.horas')}`)
   if (remainingMinutes > 0)
-    parts.push(`${remainingMinutes} ${remainingMinutes === 1 ? 'minuto' : 'minutos'}`)
-  return parts.join(' e ')
+    parts.push(
+      `${remainingMinutes} ${remainingMinutes === 1 ? tr('taskReminderSettings.minuto') : tr('ui.minutos')}`
+    )
+  return parts.join(` ${tr('common.and')} `)
 }
 
 function ReminderGroup({
@@ -53,11 +57,11 @@ function ReminderGroup({
       enteredAmount < 1 ||
       !Number.isSafeInteger(minutes)
     ) {
-      setValidationError('Informe um número inteiro maior que zero.')
+      setValidationError(tr('taskReminderSettings.informeUmNumeroInteiroMaior'))
       return
     }
     if (options.some((option) => option.minutes === minutes)) {
-      setValidationError('Esse intervalo já está na lista.')
+      setValidationError(tr('taskReminderSettings.esseIntervaloJaEstaNa'))
       return
     }
     onChange([...options, { minutes, enabled: true }].sort((a, b) => a.minutes - b.minutes))
@@ -69,9 +73,7 @@ function ReminderGroup({
       <h3 className="preference-label" id={`${inputId}-title`}>
         {title}
       </h3>
-      <p className="setting-description">
-        A notificação no horário do evento é sempre enviada. Configure os lembretes antecipados:
-      </p>
+      <p className="setting-description">{tr('taskReminderSettings.aNotificacaoNoHorarioDo')}</p>
       <div className="task-reminder-options">
         {options.map((option) => {
           const preset = presetMinutes.includes(option.minutes)
@@ -82,8 +84,10 @@ function ReminderGroup({
                 onChange={(enabled) => setEnabled(option.minutes, enabled)}
               >
                 {preset
-                  ? `Avisar ${formatReminder(option.minutes)} antes`
-                  : `Personalizado: ${formatReminder(option.minutes)} antes`}
+                  ? tr('taskReminderSettings.avisarAntes', { v: formatReminder(option.minutes) })
+                  : tr('taskReminderSettings.personalizadoAntes', {
+                      v: formatReminder(option.minutes)
+                    })}
               </Switch>
               {!preset && (
                 <Button
@@ -92,8 +96,10 @@ function ReminderGroup({
                   type="button"
                   iconOnly
                   data-sound="delete"
-                  aria-label={`Remover lembrete personalizado de ${formatReminder(option.minutes)}`}
-                  title="Remover lembrete"
+                  aria-label={tr('taskReminderSettings.removerLembretePersonalizadoDe', {
+                    v: formatReminder(option.minutes)
+                  })}
+                  title={tr('taskReminderSettings.removerLembrete')}
                   onClick={() =>
                     onChange(options.filter((item) => item.minutes !== option.minutes))
                   }
@@ -107,7 +113,8 @@ function ReminderGroup({
       </div>
       <form className="task-reminder-add-form" onSubmit={addCustomReminder}>
         <label className="sr-only" htmlFor={`${inputId}-amount`}>
-          Quantidade do lembrete personalizado para {kind === 'start' ? 'início' : 'prazo'}
+          {tr('taskReminderSettings.quantidadeDoLembretePersonalizadoPara')}{' '}
+          {kind === 'start' ? tr('profileDiffView.inicio') : tr('profileDiffView.prazo')}
         </label>
         <Input
           id={`${inputId}-amount`}
@@ -115,24 +122,31 @@ function ReminderGroup({
           min="1"
           step="1"
           value={amount}
-          aria-label={`Quantidade em ${kind === 'start' ? 'lembretes de início' : 'lembretes de prazo'}`}
+          aria-label={tr('taskReminderSettings.quantidadeEm', {
+            v:
+              kind === 'start'
+                ? tr('taskReminderSettings.lembretesDeInicio')
+                : tr('taskReminderSettings.lembretesDePrazo')
+          })}
           onChange={(event) => {
             setAmount(event.target.value)
             setValidationError('')
           }}
         />
         <SelectPicker
-          label={`Unidade do lembrete de ${kind === 'start' ? 'início' : 'prazo'}`}
+          label={tr('taskReminderSettings.unidadeDoLembreteDe', {
+            v: kind === 'start' ? tr('profileDiffView.inicio') : tr('profileDiffView.prazo')
+          })}
           value={unit}
           options={[
-            { value: 'minutes', label: 'Minutos' },
-            { value: 'hours', label: 'Horas' }
+            { value: 'minutes', label: tr('autoBackupSettings.minutos') },
+            { value: 'hours', label: tr('autoBackupSettings.horas') }
           ]}
           onChange={(value) => setUnit(value as 'minutes' | 'hours')}
         />
         <Button type="submit" variant="secondary">
           <Plus size={14} />
-          Adicionar
+          {tr('statusSettings.adicionar')}
         </Button>
       </form>
       {validationError && (
@@ -166,19 +180,21 @@ export function TaskReminderSettings(): React.JSX.Element {
   }
 
   return (
-    <ContentSection title="Lembretes de atividades" className="settings-content-section">
+    <ContentSection
+      title={tr('taskReminderSettings.lembretesDeAtividades')}
+      className="settings-content-section"
+    >
       <p className="setting-description">
-        Receba notificações sobre o início e o prazo das atividades. Os intervalos personalizados
-        podem ser definidos em minutos ou horas.
+        {tr('taskReminderSettings.recebaNotificacoesSobreOInicio')}
       </p>
       <ReminderGroup
-        title="Início da atividade"
+        title={tr('taskReminderSettings.inicioDaAtividade')}
         kind="start"
         options={reminders.start}
         onChange={(options) => update('start', options)}
       />
       <ReminderGroup
-        title="Vencimento da atividade"
+        title={tr('taskReminderSettings.vencimentoDaAtividade')}
         kind="due"
         options={reminders.due}
         onChange={(options) => update('due', options)}
@@ -191,7 +207,7 @@ export function TaskReminderSettings(): React.JSX.Element {
           onClick={() => void save({ ...preferences, taskReminders: copyDefaultReminders() })}
         >
           <RotateCcw size={14} />
-          Restaurar padrão
+          {tr('taskReminderSettings.restaurarPadrao')}
         </Button>
       </div>
     </ContentSection>

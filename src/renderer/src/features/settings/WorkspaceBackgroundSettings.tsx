@@ -10,14 +10,20 @@ import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { Button, SelectPicker } from '../../components/ui'
 import { usePreferences } from './preferencesContext'
 import { prepareBackgroundImage } from './prepareBackgroundImage'
+import { language, tr } from '../../../../shared/i18n'
 
 const defaultOpacity = DEFAULT_PREFERENCES.workspaceBackgroundOpacity
 const defaultBlur = DEFAULT_PREFERENCES.workspaceBackgroundBlur
 const effects = {
-  opacity: { preference: 'workspaceBackgroundOpacity', label: 'Opacidade', unit: '%', max: 100 },
+  opacity: {
+    preference: 'workspaceBackgroundOpacity',
+    label: tr('workspaceBackgroundSettings.opacidade'),
+    unit: '%',
+    max: 100
+  },
   blur: {
     preference: 'workspaceBackgroundBlur',
-    label: 'Desfoque',
+    label: tr('workspaceBackgroundSettings.desfoque'),
     unit: 'px',
     max: MAX_WORKSPACE_BACKGROUND_BLUR
   }
@@ -25,7 +31,7 @@ const effects = {
 type BackgroundEffect = keyof typeof effects
 const effectNames = Object.keys(effects) as BackgroundEffect[]
 const blurPreviewIntervalMs = 32
-const fileSizeFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+const fileSizeFormat = new Intl.NumberFormat(language(), { maximumFractionDigits: 1 })
 
 function formatImageSize(bytes: number): string {
   return bytes >= 1024 ** 2
@@ -156,11 +162,11 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
   async function importImage(file: File): Promise<void> {
     setError('')
     if (!WORKSPACE_BACKGROUND_IMAGE_TYPES.includes(file.type)) {
-      setError('Escolha uma imagem PNG, JPG ou WebP.')
+      setError(tr('workspaceBackgroundSettings.escolhaUmaImagemPngJpg'))
       return
     }
     if (file.size > MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB * 1024 * 1024) {
-      setError(`A imagem deve ter no máximo ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB.`)
+      setError(tr('index.aImagemDeveTerNo', { MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB }))
       return
     }
 
@@ -186,25 +192,35 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
           workspaceBackgroundImageIndex: nextIndex
         }))
       )
-        throw new Error('Não foi possível salvar essa imagem nas preferências.')
+        throw new Error(tr('workspaceBackgroundSettings.naoFoiPossivelSalvarEssa'))
       importedSource = null
     } catch (cause) {
       if (importedSource) {
         await window.api.app.deleteWorkspaceBackgroundImage(importedSource).catch(() => false)
       }
-      setError(cause instanceof Error ? cause.message : 'Não foi possível carregar essa imagem.')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : tr('workspaceBackgroundSettings.naoFoiPossivelCarregarEssa')
+      )
     } finally {
       setImporting(false)
     }
   }
 
   return (
-    <div className="theme-background-setting" role="group" aria-label="Imagem de fundo">
+    <div
+      className="theme-background-setting"
+      role="group"
+      aria-label={tr('workspaceBackgroundSettings.imagemDeFundo')}
+    >
       <div className="theme-background-heading">
         <div>
-          <span className="preference-label">Imagem de fundo</span>
+          <span className="preference-label">
+            {tr('workspaceBackgroundSettings.imagemDeFundo')}
+          </span>
           <p className="setting-description">
-            A imagem aparece suavizada atrás da aplicação para manter o texto legível.
+            {tr('workspaceBackgroundSettings.aImagemApareceSuavizadaAtras')}
           </p>
         </div>
         {source && (opacity !== defaultOpacity || blur !== defaultBlur) && (
@@ -212,8 +228,8 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
             variant="ghost"
             type="button"
             iconOnly
-            aria-label="Restaurar opacidade e desfoque padrão"
-            title="Restaurar opacidade e desfoque padrão"
+            aria-label={tr('workspaceBackgroundSettings.restaurarOpacidadeEDesfoquePadrao')}
+            title={tr('workspaceBackgroundSettings.restaurarOpacidadeEDesfoquePadrao')}
             onClick={() => void resetEffects()}
           >
             <RotateCcw size={14} aria-hidden="true" />
@@ -222,13 +238,15 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
       </div>
 
       <div className="preference-row">
-        <span className="preference-label">Área da imagem de fundo</span>
+        <span className="preference-label">
+          {tr('workspaceBackgroundSettings.areaDaImagemDeFundo')}
+        </span>
         <SelectPicker
-          label="Área da imagem de fundo"
+          label={tr('workspaceBackgroundSettings.areaDaImagemDeFundo')}
           value={preferences.workspaceBackgroundScope}
           options={[
-            { value: 'workspace', label: 'Apenas workspace' },
-            { value: 'window', label: 'Janela inteira' }
+            { value: 'workspace', label: tr('workspaceBackgroundSettings.apenasWorkspace') },
+            { value: 'window', label: tr('workspaceBackgroundSettings.janelaInteira') }
           ]}
           onChange={(scope) => {
             if (scope !== 'workspace' && scope !== 'window') return
@@ -266,7 +284,9 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
         <div className="theme-background-details">
           <div>
             <div className="theme-background-name" title={name ?? undefined}>
-              {source ? (name ?? 'Imagem personalizada') : 'Nenhuma imagem selecionada'}
+              {source
+                ? (name ?? tr('workspaceBackgroundSettings.imagemPersonalizada'))
+                : tr('workspaceBackgroundSettings.nenhumaImagemSelecionada')}
             </div>
             <p className="setting-description">
               {source
@@ -276,7 +296,9 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
                   ]
                     .filter(Boolean)
                     .join(' · ')
-                : `PNG, JPG ou WebP · até ${MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB} MB`}
+                : tr('workspaceBackgroundSettings.pngJpgOuWebpAte', {
+                    MAX_WORKSPACE_BACKGROUND_IMAGE_SIZE_MB
+                  })}
             </p>
           </div>
           <div className="theme-background-actions">
@@ -298,7 +320,9 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
               onClick={() => fileInput.current?.click()}
             >
               <Upload size={14} aria-hidden="true" />
-              {importing ? 'Importando…' : 'Importar imagem'}
+              {importing
+                ? tr('audioSettings.importando')
+                : tr('workspaceBackgroundSettings.importarImagem')}
             </Button>
           </div>
           {source && (
@@ -318,7 +342,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
                       min={0}
                       max={max}
                       value={value}
-                      aria-label={`${label} da imagem de fundo`}
+                      aria-label={tr('workspaceBackgroundSettings.daImagemDeFundo', { label })}
                       aria-valuetext={valueLabel}
                       onChange={({ currentTarget }) =>
                         previewEffect(effect, currentTarget.valueAsNumber)
@@ -339,7 +363,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
       <div
         className="theme-background-gallery"
         role="group"
-        aria-label="Fundos salvos"
+        aria-label={tr('workspaceBackgroundSettings.fundosSalvos')}
         onPointerDown={(event) => {
           galleryDragged.current = false
           if (
@@ -403,7 +427,9 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
           }}
         >
           <span className="theme-background-choice-preview solid" />
-          <span className="theme-background-choice-name">Sem imagem</span>
+          <span className="theme-background-choice-name">
+            {tr('workspaceBackgroundSettings.semImagem')}
+          </span>
         </button>
         {preferences.workspaceBackgroundImages.map((image, index) => (
           <div className="theme-background-choice-wrap" key={`${image.name}-${index}`}>
@@ -411,7 +437,7 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
               className={`theme-background-choice${selectedImageIndex === index ? ' selected' : ''}`}
               type="button"
               aria-pressed={selectedImageIndex === index}
-              aria-label={`Usar imagem ${image.name}`}
+              aria-label={tr('workspaceBackgroundSettings.usarImagem', { name: image.name })}
               title={image.name}
               onClick={() => {
                 setError('')
@@ -436,8 +462,8 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
               variant="destructive"
               type="button"
               iconOnly
-              aria-label={`Remover imagem ${image.name}`}
-              title="Remover imagem"
+              aria-label={tr('workspaceBackgroundSettings.removerImagem', { name: image.name })}
+              title={tr('workspaceBackgroundSettings.removerImagem2')}
               onClick={() => setConfirmRemoval(index)}
             >
               <Trash2 size={13} aria-hidden="true" />
@@ -452,9 +478,9 @@ export function WorkspaceBackgroundSettings(): React.JSX.Element {
       )}
       {confirmRemoval !== null && (
         <ConfirmationDialog
-          title="Remover imagem salva?"
-          message="A imagem será excluída da lista de fundos salvos."
-          confirmLabel="Remover imagem"
+          title={tr('workspaceBackgroundSettings.removerImagemSalva')}
+          message={tr('workspaceBackgroundSettings.aImagemSeraExcluidaDa')}
+          confirmLabel={tr('workspaceBackgroundSettings.removerImagem2')}
           onCancel={() => setConfirmRemoval(null)}
           onConfirm={() => {
             const current = latestPreferences.current

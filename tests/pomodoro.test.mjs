@@ -1,16 +1,25 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { test } from 'node:test'
 import ts from 'typescript'
+import { load } from './helpers/load.mjs'
 
 const filename = resolve('src/shared/pomodoro.ts')
 const code = ts.transpileModule(readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
 const module = { exports: {} }
-runInNewContext(code, { module, exports: module.exports })
+runInNewContext(code, {
+  module,
+  exports: module.exports,
+  require: (name) =>
+    load(
+      resolve(dirname(filename), name, name.endsWith('/i18n') ? 'index.ts' : '') +
+        (name.endsWith('/i18n') ? '' : '.ts')
+    )
+})
 const {
   completePomodoroPhase,
   clearGeneralPomodoroCycles,

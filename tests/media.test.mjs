@@ -73,6 +73,7 @@ runInNewContext(
     require: (name) => {
       if (name === 'electron') return electron
       if (name === '../server') return {}
+      if (name === '../shared/i18n') return load('src/shared/i18n/index.ts')
       if (name === '../services/notifications') return { setNotificationSender: () => undefined }
       if (name === '@electron-toolkit/utils') return { is: { dev: true } }
       return name.startsWith('.') ? load(resolve(dirname(filename), name) + '.ts') : external(name)

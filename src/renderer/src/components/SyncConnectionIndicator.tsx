@@ -6,6 +6,7 @@ import {
   SYNC_DEFAULT_REFRESH_SECONDS,
   type SyncStatus
 } from '../../../shared/sync'
+import { tr } from '../../../shared/i18n'
 
 const timers = new Map<string, { id: number; users: number }>()
 
@@ -77,14 +78,14 @@ export function SyncConnectionIndicator({
           : 'synced'
   const labels = {
     local: 'Local (Isolado)',
-    disconnected: 'Desconectado',
-    synced: 'Sincronizado',
-    unsynced: 'Desincronizado'
+    disconnected: tr('syncConnectionIndicator.desconectado'),
+    synced: tr('syncConnectionIndicator.sincronizado'),
+    unsynced: tr('syncConnectionIndicator.desincronizado')
   }
 
   const hint =
     state === 'unsynced' && syncAutoCommit
-      ? 'Sincronização pausada: há novidades para atualizar.'
+      ? tr('syncConnectionIndicator.sincronizacaoPausadaHaNovidadesPara')
       : labels[state]
 
   return (

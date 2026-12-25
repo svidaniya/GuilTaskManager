@@ -25,11 +25,12 @@ import * as syncApi from './syncApi.service'
 import { contentHash } from './autoBackup.service'
 import * as profilesModel from '../models/profile.model'
 import * as syncTokens from './syncToken.service'
+import { tr } from '../shared/i18n'
 
 function currentProfile(): string {
   const id = activeProfileId()
   if (!id)
-    throw new ApiError(409, 'PROFILE_CHANGED', 'Selecione o perfil novamente para continuar.')
+    throw new ApiError(409, 'PROFILE_CHANGED', tr('profileSession.selecioneOPerfilNovamentePara'))
   return id
 }
 
@@ -42,7 +43,7 @@ async function apiUrl(): Promise<string> {
     throw new ApiError(
       500,
       'PREFERENCES_INVALID',
-      error instanceof Error ? error.message : 'As preferências do perfil estão inválidas.'
+      error instanceof Error ? error.message : tr('syncService.asPreferenciasDoPerfilEstao')
     )
   }
 }
@@ -77,7 +78,7 @@ function tokenError(error: unknown): never {
   throw new ApiError(
     400,
     'VALIDATION_ERROR',
-    error instanceof Error ? error.message : 'O token é inválido.'
+    error instanceof Error ? error.message : tr('syncService.oTokenEInvalido')
   )
 }
 
@@ -87,11 +88,11 @@ async function requireToken(): Promise<{ profileId: string; token: string }> {
     throw new ApiError(
       503,
       'SAFE_STORAGE_UNAVAILABLE',
-      'O armazenamento seguro do sistema não está disponível para guardar o token.'
+      tr('syncService.oArmazenamentoSeguroDoSistema')
     )
   const token = await syncTokens.read(profileId)
   if (!token)
-    throw new ApiError(409, 'SYNC_TOKEN_MISSING', 'Nenhum token de sincronização está acoplado.')
+    throw new ApiError(409, 'SYNC_TOKEN_MISSING', tr('syncService.nenhumTokenDeSincronizacaoEsta'))
   return { profileId, token }
 }
 
@@ -125,12 +126,12 @@ export async function status(): Promise<SyncStatus> {
   let token: string | null = null
   let storageError: string | null = null
   if (!storageAvailable) {
-    storageError = 'O armazenamento seguro do sistema não está disponível para o token.'
+    storageError = tr('syncService.oArmazenamentoSeguroDoSistema2')
   } else {
     try {
       token = await syncTokens.read(profileId)
     } catch (error) {
-      storageError = error instanceof Error ? error.message : 'Não foi possível ler o token salvo.'
+      storageError = error instanceof Error ? error.message : tr('syncService.naoFoiPossivelLerO')
     }
   }
   const [healthResult, helpResult, , lastCommitResult] = await Promise.allSettled([
@@ -165,7 +166,7 @@ export async function testApi(value: string): Promise<SyncApiProbe> {
     throw new ApiError(
       400,
       'VALIDATION_ERROR',
-      error instanceof Error ? error.message : 'Rota inválida.'
+      error instanceof Error ? error.message : tr('syncSettings.rotaInvalida')
     )
   }
   // Read only public endpoints; never send the current token to another server.
@@ -181,7 +182,9 @@ export async function testApi(value: string): Promise<SyncApiProbe> {
       apiUrl: url,
       online,
       help,
-      message: online ? 'API online. Conexão verificada.' : 'A API não confirmou que está online.'
+      message: online
+        ? tr('syncService.apiOnlineConexaoVerificada')
+        : tr('syncService.aApiNaoConfirmouQue')
     }
   } catch (error) {
     if (error instanceof ApiError && error.status === 429) throw error
@@ -189,7 +192,7 @@ export async function testApi(value: string): Promise<SyncApiProbe> {
       apiUrl: url,
       online: false,
       help: null,
-      message: error instanceof Error ? error.message : 'Não foi possível conectar à API.'
+      message: error instanceof Error ? error.message : tr('syncService.naoFoiPossivelConectarA')
     }
   }
 }
@@ -200,14 +203,10 @@ export async function createToken(): Promise<{ token: string }> {
     throw new ApiError(
       503,
       'SAFE_STORAGE_UNAVAILABLE',
-      'O armazenamento seguro do sistema não está disponível para guardar o token.'
+      tr('syncService.oArmazenamentoSeguroDoSistema')
     )
   if (syncTokens.exists(profileId))
-    throw new ApiError(
-      409,
-      'SYNC_TOKEN_EXISTS',
-      'Já existe um token acoplado. Desacople antes de criar outro.'
-    )
+    throw new ApiError(409, 'SYNC_TOKEN_EXISTS', tr('syncService.jaExisteUmTokenAcoplado'))
   const url = await apiUrl()
   const token = await syncApi.createToken(url)
   try {
@@ -226,14 +225,10 @@ export async function attachToken(value: unknown): Promise<{ ok: true }> {
     throw new ApiError(
       503,
       'SAFE_STORAGE_UNAVAILABLE',
-      'O armazenamento seguro do sistema não está disponível para guardar o token.'
+      tr('syncService.oArmazenamentoSeguroDoSistema')
     )
   if (syncTokens.exists(profileId))
-    throw new ApiError(
-      409,
-      'SYNC_TOKEN_EXISTS',
-      'Já existe um token acoplado. Desacople antes de acoplar outro.'
-    )
+    throw new ApiError(409, 'SYNC_TOKEN_EXISTS', tr('syncService.jaExisteUmTokenAcoplado2'))
   let token: string
   try {
     token = normalizeSyncToken(value)
@@ -418,11 +413,7 @@ async function fetchRemoteProfile(
   try {
     payload = JSON.parse(clear) as unknown
   } catch {
-    throw new ApiError(
-      400,
-      'SYNC_INVALID_PACKAGE',
-      'O JSON recebido da sincronização é inválido. Nenhum dado foi alterado.'
-    )
+    throw new ApiError(400, 'SYNC_INVALID_PACKAGE', tr('syncService.oJsonRecebidoDaSincronizacao'))
   }
   return { payload, updatedAt: remote.updatedAt }
 }

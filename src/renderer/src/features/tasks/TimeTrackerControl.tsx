@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import { Button } from '../../components/ui'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
+import { tr } from '../../../../shared/i18n'
 
 export function TimeTrackerControl({
   taskId,
@@ -33,11 +34,14 @@ export function TimeTrackerControl({
   return (
     <div
       className={`time-tracker-control${active ? ' is-running' : ''}${compact ? ' compact' : ''}${onReset ? ' has-reset' : ''}`}
-      aria-label={`Tempo rastreado para ${taskTitle}`}
+      aria-label={tr('timeTrackerControl.tempoRastreadoPara', { taskTitle })}
     >
       <>
         {!compact && <span className="time-tracker-indicator" aria-hidden="true" />}
-        <time className="time-tracker-time" aria-label={`Tempo rastreado: ${formatTime(elapsed)}`}>
+        <time
+          className="time-tracker-time"
+          aria-label={tr('timeTrackerControl.tempoRastreado', { v: formatTime(elapsed) })}
+        >
           {formatTime(elapsed)}
         </time>
       </>
@@ -47,14 +51,19 @@ export function TimeTrackerControl({
           className={`time-tracker-button${compact ? ' compact' : ''}`}
           type="button"
           iconOnly={compact}
-          aria-label={`${active ? 'Pausar' : 'Iniciar'} cronômetro de ${taskTitle}`}
-          title={`${active ? 'Pausar' : 'Iniciar'} cronômetro`}
+          aria-label={tr('timeTrackerControl.cronometroDe', {
+            v: active ? tr('blocks.pausar') : tr('blocks.iniciar'),
+            taskTitle
+          })}
+          title={tr('timeTrackerControl.cronometro', {
+            v: active ? tr('blocks.pausar') : tr('blocks.iniciar')
+          })}
           aria-pressed={active}
           disabled={disabled}
           onClick={() => onToggle(taskId, active)}
         >
           {active ? <Pause size={14} /> : <Play size={14} />}
-          {!compact && <span>{active ? 'Pausar' : 'Iniciar'}</span>}
+          {!compact && <span>{active ? tr('blocks.pausar') : tr('blocks.iniciar')}</span>}
         </Button>
         {onReset && (
           <Button
@@ -62,8 +71,8 @@ export function TimeTrackerControl({
             className="time-tracker-reset-button"
             type="button"
             iconOnly
-            aria-label={`Reiniciar rastreamento de ${taskTitle}`}
-            title="Reiniciar rastreamento e apagar sessões"
+            aria-label={tr('timeTrackerControl.reiniciarRastreamentoDe', { taskTitle })}
+            title={tr('timeTrackerControl.reiniciarRastreamentoEApagarSessoes')}
             disabled={disabled}
             onClick={() => setConfirmReset(true)}
           >
@@ -73,9 +82,9 @@ export function TimeTrackerControl({
       </span>
       {confirmReset && (
         <ConfirmationDialog
-          title="Reiniciar rastreamento?"
-          message="Reiniciar o rastreamento apagará o tempo acumulado e todas as sessões desta tarefa. Esta ação não pode ser desfeita. Deseja continuar?"
-          confirmLabel="Reiniciar rastreamento"
+          title={tr('timeTrackerControl.reiniciarRastreamento')}
+          message={tr('timeTrackerControl.reiniciarORastreamentoApagaraO')}
+          confirmLabel={tr('timeTrackerControl.reiniciarRastreamento2')}
           onCancel={() => setConfirmReset(false)}
           onConfirm={() => {
             setConfirmReset(false)

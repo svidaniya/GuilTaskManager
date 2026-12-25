@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/i18n'
 let selectedProfileId: string | null = null
 export function setProfileContext(id: string | null): void {
   selectedProfileId = id
@@ -21,7 +22,7 @@ let baseUrl: Promise<string> | undefined
 // All renderer HTTP calls go through this module. Electron supplies the runtime URL.
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!path.startsWith('/') || path.startsWith('//')) {
-    throw new Error('Informe um caminho relativo à API local.')
+    throw new Error(tr('client.informeUmCaminhoRelativoA'))
   }
   baseUrl ??= window.api.getApiBaseUrl().catch((error) => {
     baseUrl = undefined
@@ -33,7 +34,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const response = await fetch(`${await baseUrl}${path}`, { ...options, headers })
   if (profile !== selectedProfileId)
-    throw new HttpError(409, 'PROFILE_CHANGED', 'O perfil foi alterado durante a operação.')
+    throw new HttpError(409, 'PROFILE_CHANGED', tr('client.oPerfilFoiAlteradoDurante'))
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as {
       error?: { code: string; message: string }
@@ -41,7 +42,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     throw new HttpError(
       response.status,
       payload?.error?.code ?? 'HTTP_ERROR',
-      payload?.error?.message ?? `Falha na API local (HTTP ${response.status}).`
+      payload?.error?.message ?? tr('client.falhaNaApiLocalHttp', { status: response.status })
     )
   }
   if (response.status === 204) return undefined as T

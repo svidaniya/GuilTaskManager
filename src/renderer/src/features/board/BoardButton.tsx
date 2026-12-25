@@ -3,6 +3,7 @@ import { Network } from 'lucide-react'
 import type { Task } from '../../../../shared/task'
 import { useHasBoard } from './boardIndex'
 import { TaskBoard } from './TaskBoard'
+import { tr } from '../../../../shared/i18n'
 
 /** Atalho das listas para o mural; só aparece quando há conteúdo nele. */
 export function BoardButton({ task }: { task: Task }): React.JSX.Element | null {
@@ -15,8 +16,8 @@ export function BoardButton({ task }: { task: Task }): React.JSX.Element | null 
       <button
         type="button"
         className="task-icon-action"
-        aria-label={`Abrir mural de ${task.title}`}
-        title="Abrir mural"
+        aria-label={tr('boardButton.abrirMuralDe', { title: task.title })}
+        title={tr('boardButton.abrirMural')}
         onClick={() => setOpen(true)}
       >
         <Network size={14} aria-hidden="true" />

@@ -34,6 +34,7 @@ import {
   subscribeWorkspaceData
 } from '../features/workspaces/workspaceDataCache'
 import type { Task, TaskStatusDefinition } from '../../../shared/task'
+import { tr } from '../../../shared/i18n'
 
 function containsTask(tasks: readonly Task[], taskId: string): boolean {
   return tasks.some((task) => task.id === taskId || containsTask(task.subtasks, taskId))
@@ -51,9 +52,17 @@ function collectTaskLabels(
 }
 
 const phaseOptions: { id: PomodoroPhase; label: string; shortLabel: string }[] = [
-  { id: 'focus', label: 'Foco', shortLabel: 'Sessão de foco' },
-  { id: 'shortBreak', label: 'Pausa curta', shortLabel: 'Pausa curta' },
-  { id: 'longBreak', label: 'Pausa longa', shortLabel: 'Pausa longa' }
+  { id: 'focus', label: tr('pomodoroPage.foco'), shortLabel: tr('pomodoroPage.sessaoDeFoco') },
+  {
+    id: 'shortBreak',
+    label: tr('pomodoroPage.pausaCurta'),
+    shortLabel: tr('pomodoroPage.pausaCurta')
+  },
+  {
+    id: 'longBreak',
+    label: tr('pomodoroPage.pausaLonga'),
+    shortLabel: tr('pomodoroPage.pausaLonga')
+  }
 ]
 
 // O cache do Geral agrega todos os workspaces; o Pomodoro continua separado por workspace.
@@ -127,7 +136,7 @@ export function PomodoroPage({
     runningWorkspaceId === null
       ? null
       : (workspaces.find((workspace) => workspace.id === runningWorkspaceId)?.name ??
-        'outro workspace')
+        tr('taskWorkspace.outroWorkspace'))
 
   const persistStore = useCallback(
     async (nextStore: PomodoroStore): Promise<void> => {
@@ -179,16 +188,12 @@ export function PomodoroPage({
           )
           void persistStore(nextStore).catch((cause: unknown) =>
             setError(
-              cause instanceof Error
-                ? cause.message
-                : 'Não foi possível salvar a alteração do Pomodoro.'
+              cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelSalvarA')
             )
           )
         } catch (cause) {
           setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Não foi possível salvar a alteração do Pomodoro.'
+            cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelSalvarA')
           )
         }
       }
@@ -254,7 +259,7 @@ export function PomodoroPage({
             )
             .catch((cause: unknown) =>
               setError(
-                cause instanceof Error ? cause.message : 'Não foi possível salvar o Pomodoro.'
+                cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelSalvarO')
               )
             )
       })
@@ -262,7 +267,7 @@ export function PomodoroPage({
         if (!cancelled) {
           setRunningPomodoroWorkspaceId(null)
           setLoadingError(
-            cause instanceof Error ? cause.message : 'Não foi possível carregar o Pomodoro.'
+            cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelCarregarO')
           )
         }
       })
@@ -282,7 +287,7 @@ export function PomodoroPage({
       .catch((cause: unknown) => {
         if (!cancelled)
           setTaskLoadError(
-            cause instanceof Error ? cause.message : 'Não foi possível carregar as tarefas.'
+            cause instanceof Error ? cause.message : tr('taskBlock.naoFoiPossivelCarregarAs')
           )
       })
     return () => {
@@ -310,11 +315,7 @@ export function PomodoroPage({
     }
     if (nextStore === storeRef.current) return
     void persistStore(nextStore).catch((cause: unknown) =>
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Não foi possível remover os Pomodoros de workspaces excluídos.'
-      )
+      setError(cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelRemoverOs'))
     )
   }, [loaded, persistStore, workspaces])
 
@@ -335,7 +336,7 @@ export function PomodoroPage({
       await operation()
       return true
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível atualizar o Pomodoro.')
+      setError(cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelAtualizarO'))
       return false
     } finally {
       operationBusy.current = false
@@ -360,7 +361,7 @@ export function PomodoroPage({
     if (!taskId) return
     const tracker = await apiData.tracker.get()
     if (tracker.active && tracker.active.taskId !== taskId)
-      throw new Error('Pause o rastreamento de outra tarefa antes de iniciar este Pomodoro.')
+      throw new Error(tr('pomodoroPage.pauseORastreamentoDeOutra'))
     if (tracker.active?.taskId === taskId) setCachedTracker(await apiData.tracker.pause(taskId))
     setCachedTracker(await apiData.tracker.start(taskId))
   }, [])
@@ -368,13 +369,15 @@ export function PomodoroPage({
   const notifyCompletion = useCallback(async (message: string): Promise<void> => {
     try {
       await notify({
-        title: 'Pomodoro concluído',
+        title: tr('pomodoroPage.pomodoroConcluido'),
         description: message,
         sound: 'pomodoro'
       })
     } catch (cause) {
       setError(
-        `Etapa concluída, mas ${cause instanceof Error ? cause.message : 'não foi possível emitir a notificação.'}`
+        tr('pomodoroPage.etapaConcluidaMas', {
+          v: cause instanceof Error ? cause.message : tr('pomodoroPage.naoFoiPossivelEmitirA')
+        })
       )
     }
   }, [])
@@ -394,10 +397,10 @@ export function PomodoroPage({
       if (completed) {
         const message =
           current.phase === 'focus'
-            ? 'Sessão de foco concluída. Hora de fazer uma pausa.'
+            ? tr('pomodoroPage.sessaoDeFocoConcluidaHora')
             : current.pendingCycle
-              ? 'Pausa concluída. Ciclo completo; pronto para voltar ao foco?'
-              : 'Pausa concluída. Pronto para voltar ao foco?'
+              ? tr('pomodoroPage.pausaConcluidaCicloCompletoPronto')
+              : tr('pomodoroPage.pausaConcluidaProntoParaVoltar')
         if (targetWorkspaceId === workspaceIdRef.current) setCompletionMessage(message)
         onNotify(message)
         void notifyCompletion(message)
@@ -440,9 +443,10 @@ export function PomodoroPage({
             try {
               await startLinkedTracker(current.taskId)
             } catch (rollbackError) {
-              const message = cause instanceof Error ? cause.message : 'Falha ao salvar o Pomodoro.'
+              const message =
+                cause instanceof Error ? cause.message : tr('pomodoroPage.falhaAoSalvarOPomodoro')
               throw new Error(
-                `${message} Não foi possível retomar o rastreamento: ${String(rollbackError)}`,
+                tr('pomodoroPage.naoFoiPossivelRetomarO', { message, v: String(rollbackError) }),
                 { cause: rollbackError }
               )
             }
@@ -455,13 +459,9 @@ export function PomodoroPage({
         if (!workspaceTaskOptions.some((option) => option.value === current.taskId)) {
           if (workspaceTaskLabels[current.taskId] === undefined) {
             await saveState({ ...current, taskId: null })
-            throw new Error(
-              'O vínculo com a tarefa não está mais disponível. Escolha outra tarefa ou deixe sem vínculo.'
-            )
+            throw new Error(tr('pomodoroPage.oVinculoComATarefa'))
           }
-          throw new Error(
-            'A tarefa vinculada não está disponível. Escolha outra tarefa ou remova o vínculo.'
-          )
+          throw new Error(tr('pomodoroPage.aTarefaVinculadaNaoEsta'))
         }
         await startLinkedTracker(current.taskId)
       }
@@ -475,9 +475,10 @@ export function PomodoroPage({
           try {
             await pauseLinkedTracker(current.taskId)
           } catch (rollbackError) {
-            const message = cause instanceof Error ? cause.message : 'Falha ao salvar o Pomodoro.'
+            const message =
+              cause instanceof Error ? cause.message : tr('pomodoroPage.falhaAoSalvarOPomodoro')
             throw new Error(
-              `${message} Não foi possível pausar o rastreamento: ${String(rollbackError)}`,
+              tr('pomodoroPage.naoFoiPossivelPausarO', { message, v: String(rollbackError) }),
               { cause: rollbackError }
             )
           }
@@ -534,9 +535,10 @@ export function PomodoroPage({
           try {
             await startLinkedTracker(current.taskId)
           } catch (rollbackError) {
-            const message = cause instanceof Error ? cause.message : 'Falha ao salvar o Pomodoro.'
+            const message =
+              cause instanceof Error ? cause.message : tr('pomodoroPage.falhaAoSalvarOPomodoro')
             throw new Error(
-              `${message} Não foi possível retomar o rastreamento: ${String(rollbackError)}`,
+              tr('pomodoroPage.naoFoiPossivelRetomarO', { message, v: String(rollbackError) }),
               { cause: rollbackError }
             )
           }
@@ -593,11 +595,13 @@ export function PomodoroPage({
   const linkedTaskSelectLabel = state.taskId
     ? (workspaceTaskOptions.find(({ value }) => value === state.taskId)?.label ??
       linkedTaskLabel ??
-      'Sem tarefa vinculada')
+      tr('pomodoroPage.semTarefaVinculada'))
     : undefined
   const completedCycles = getCompletedPomodoroCycles(state)
   const cycleScopeLabel =
-    state.taskId === null ? 'geral' : (linkedTaskLabel ?? 'atividade vinculada')
+    state.taskId === null
+      ? tr('pomodoroPage.geral')
+      : (linkedTaskLabel ?? tr('pomodoroPage.atividadeVinculada'))
 
   if (!active) return null
 
@@ -606,16 +610,16 @@ export function PomodoroPage({
       <section className="page-section pomodoro-page" aria-labelledby="page-title">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">RITMO DE TRABALHO</p>
+            <p className="eyebrow">{tr('pomodoroPage.ritmoDeTrabalho')}</p>
             <h1 id="page-title">Pomodoro</h1>
-            <p className="page-description">Trabalhe em blocos e faça pausas com intenção.</p>
+            <p className="page-description">{tr('pomodoroPage.trabalheEmBlocosEFaca')}</p>
           </div>
         </div>
         <p className="setting-feedback error" role="alert">
           {loadingError}
         </p>
         <Button type="button" data-sound="confirm" onClick={() => setAttempt((value) => value + 1)}>
-          Tentar novamente
+          {tr('taskBoard.tentarNovamente')}
         </Button>
       </section>
     )
@@ -624,9 +628,9 @@ export function PomodoroPage({
     <section className="page-section pomodoro-page" aria-labelledby="page-title">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">RITMO DE TRABALHO</p>
+          <p className="eyebrow">{tr('pomodoroPage.ritmoDeTrabalho')}</p>
           <h1 id="page-title">Pomodoro</h1>
-          <p className="page-description">Trabalhe em blocos e faça pausas com intenção.</p>
+          <p className="page-description">{tr('pomodoroPage.trabalheEmBlocosEFaca')}</p>
         </div>
       </div>
 
@@ -636,11 +640,8 @@ export function PomodoroPage({
             <LockKeyhole size={18} />
           </span>
           <div>
-            <strong>Pomodoro em execução em {runningWorkspaceName}</strong>
-            <p>
-              Volte para esse workspace para pausar ou encerrar o Pomodoro. Neste workspace, os
-              controles e as configurações ficam bloqueados enquanto ele estiver em execução.
-            </p>
+            <strong>{tr('pomodoroPage.pomodoroEmExecucaoEm', { runningWorkspaceName })}</strong>
+            <p>{tr('pomodoroPage.volteParaEsseWorkspacePara')}</p>
           </div>
         </div>
       )}
@@ -651,7 +652,11 @@ export function PomodoroPage({
         }`}
         aria-disabled={lockedByOther}
       >
-        <div className="pomodoro-phase-selector" role="group" aria-label="Etapa do Pomodoro">
+        <div
+          className="pomodoro-phase-selector"
+          role="group"
+          aria-label={tr('pomodoroPage.etapaDoPomodoro')}
+        >
           {visiblePhaseOptions.map((phase) => (
             <Button
               key={phase.id}
@@ -682,13 +687,18 @@ export function PomodoroPage({
             <span
               className="pomodoro-time"
               role="timer"
-              aria-label={`${activePhase.shortLabel}: ${minutes} minutos e ${seconds} segundos restantes`}
+              aria-label={tr('pomodoroPage.minutosESegundosRestantes', {
+                shortLabel: activePhase.shortLabel,
+                minutes,
+                seconds
+              })}
             >
               {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
             </span>
             <span className="pomodoro-session-count">
-              {completedCycles} {completedCycles === 1 ? 'ciclo' : 'ciclos'} concluídos ·{' '}
-              {cycleScopeLabel}
+              {completedCycles}{' '}
+              {completedCycles === 1 ? tr('pomodoroPage.ciclo') : tr('pomodoroPage.ciclos2')}{' '}
+              {tr('pomodoroPage.concluidos', { cycleScopeLabel })}
             </span>
           </div>
         </div>
@@ -706,21 +716,21 @@ export function PomodoroPage({
           >
             {state.endsAt !== null ? <Pause size={16} /> : <Play size={16} />}
             {state.endsAt !== null
-              ? 'Pausar'
+              ? tr('blocks.pausar')
               : state.phase === 'focus'
-                ? 'Iniciar foco'
-                : 'Iniciar pausa'}
+                ? tr('pomodoroPage.iniciarFoco')
+                : tr('pomodoroPage.iniciarPausa')}
           </Button>
           <Button
             variant="outline"
             type="button"
-            aria-label="Reiniciar etapa"
-            title="Reiniciar etapa"
+            aria-label={tr('pomodoroPage.reiniciarEtapa')}
+            title={tr('pomodoroPage.reiniciarEtapa')}
             disabled={!loaded || saving || lockedByOther}
             onClick={() => void resetTimer()}
           >
             <RotateCcw size={15} />
-            Reiniciar
+            {tr('pomodoroPage.reiniciar')}
           </Button>
           {state.phase !== 'focus' && (
             <Button
@@ -730,37 +740,39 @@ export function PomodoroPage({
               onClick={() => void skipBreak()}
             >
               <SkipForward size={15} />
-              Pular pausa
+              {tr('pomodoroPage.pularPausa')}
             </Button>
           )}
         </div>
 
         <p className="pomodoro-guidance">
           {state.phase === 'focus'
-            ? `${state.durations.focus} min de concentração · ${state.durations.shortBreak} min de pausa`
+            ? tr('pomodoroPage.minDeConcentracaoMinDe', {
+                focus: state.durations.focus,
+                shortBreak: state.durations.shortBreak
+              })
             : state.phase === 'shortBreak'
-              ? 'Uma pausa curta para recarregar'
-              : 'Uma pausa mais longa para descansar'}
+              ? tr('pomodoroPage.umaPausaCurtaParaRecarregar')
+              : tr('pomodoroPage.umaPausaMaisLongaPara')}
         </p>
       </div>
 
       {!lockedByOther && (
         <ContentSection
-          title="Configurações do Pomodoro"
+          title={tr('pomodoroPage.configuracoesDoPomodoro')}
           className="pomodoro-settings-section"
           collapsible
         >
-          <p className="setting-description">
-            Escolha a duração das etapas, quantos ciclos completos antecedem a pausa longa e, se
-            quiser, vincule uma tarefa.
-          </p>
+          <p className="setting-description">{tr('pomodoroPage.escolhaADuracaoDasEtapas')}</p>
           <div className="pomodoro-duration-grid">
             {phaseOptions.map((phase) => (
               <label className="pomodoro-duration-field" key={phase.id}>
                 <span>{phase.label}</span>
                 <span className="pomodoro-duration-control">
                   <NumberInput
-                    label={`Duração de ${phase.label.toLocaleLowerCase('pt-BR')}`}
+                    label={tr('pomodoroPage.duracaoDe', {
+                      v: phase.label.toLocaleLowerCase('pt-BR')
+                    })}
                     value={state.durations[phase.id]}
                     min={1}
                     max={180}
@@ -774,35 +786,35 @@ export function PomodoroPage({
           </div>
           <div className="pomodoro-cycle-setting">
             <div>
-              <span className="preference-label">Pausa longa após</span>
-              <p className="setting-description">
-                A pausa longa substitui a curta no ciclo seguinte a essa quantidade de ciclos
-                completos.
-              </p>
+              <span className="preference-label">{tr('pomodoroPage.pausaLongaApos')}</span>
+              <p className="setting-description">{tr('pomodoroPage.aPausaLongaSubstituiA')}</p>
             </div>
             <span className="pomodoro-duration-control">
               <NumberInput
-                label="Ciclos completos antes da pausa longa"
+                label={tr('pomodoroPage.ciclosCompletosAntesDaPausa')}
                 value={state.longBreakAfterCycles}
                 min={1}
                 max={12}
                 disabled={!loaded || saving || state.endsAt !== null}
                 onChange={(cycles) => void updateLongBreakAfterCycles(cycles)}
               />
-              <span className="pomodoro-duration-unit">ciclos</span>
+              <span className="pomodoro-duration-unit">{tr('pomodoroPage.ciclos')}</span>
             </span>
           </div>
           <div className="pomodoro-task-setting">
             <div>
-              <span className="preference-label">Tarefa vinculada (opcional)</span>
+              <span className="preference-label">{tr('pomodoroPage.tarefaVinculadaOpcional')}</span>
               <p className="setting-description">
-                O rastreamento acompanha as sessões de foco; pausas não entram na contagem.
+                {tr('pomodoroPage.oRastreamentoAcompanhaAsSessoes')}
               </p>
             </div>
             <SelectPicker
-              label="Tarefa vinculada ao Pomodoro"
+              label={tr('pomodoroPage.tarefaVinculadaAoPomodoro')}
               value={state.taskId ?? ''}
-              options={[{ value: '', label: 'Sem tarefa vinculada' }, ...workspaceTaskOptions]}
+              options={[
+                { value: '', label: tr('pomodoroPage.semTarefaVinculada') },
+                ...workspaceTaskOptions
+              ]}
               selectedLabel={linkedTaskSelectLabel}
               disabled={!loaded || saving || state.endsAt !== null || state.pendingCycle !== null}
               onChange={(taskId) => void updateTask(taskId)}
@@ -818,7 +830,7 @@ export function PomodoroPage({
                 type="button"
                 onClick={() => setTaskAttempt((value) => value + 1)}
               >
-                Recarregar tarefas
+                {tr('pomodoroPage.recarregarTarefas')}
               </Button>
             </div>
           )}
@@ -845,7 +857,7 @@ export function PomodoroPage({
             void finishPhaseFor(runningWorkspaceId ?? workspaceId)
           }}
         >
-          Tentar salvar conclusão
+          {tr('pomodoroPage.tentarSalvarConclusao')}
         </Button>
       )}
     </section>

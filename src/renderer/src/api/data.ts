@@ -37,6 +37,7 @@ import type {
   TimeSession,
   TimeSessionInput
 } from '../../../shared/task'
+import { tr } from '../../../shared/i18n'
 
 const key = encodeURIComponent
 type SyncStatusListener = (profileId: string | null, status: SyncStatus) => void
@@ -192,7 +193,7 @@ export const data = {
       value(`/workspace/tasks/${key(id)}/pending`, send('PATCH')),
     cancel: async (id: string): Promise<Task> => {
       const status = (await data.statuses.list()).find((item) => item.isCancelled)
-      if (!status) throw new Error('O status de cancelamento não foi encontrado.')
+      if (!status) throw new Error(tr('data.oStatusDeCancelamentoNao'))
       return data.tasks.setStatus(id, status.name)
     },
     delete: (id: string): Promise<boolean> => remove(`/tasks/${key(id)}`)

@@ -17,6 +17,7 @@ import { formatDateTime, formatEstimate, isDueToday } from './taskUtils'
 import { StatusPicker } from './StatusPicker'
 import { TimeTrackerControl } from './TimeTrackerControl'
 import type { TaskGroup, TaskSortField } from './organizeTasks'
+import { tr } from '../../../../shared/i18n'
 
 export function TaskTable({
   tasks,
@@ -77,7 +78,7 @@ export function TaskTable({
           type="button"
           onClick={() => sortField && onSort(sortField)}
           disabled={!sortField}
-          aria-label={sortField ? `Ordenar por ${label}` : undefined}
+          aria-label={sortField ? tr('taskTable.ordenarPor', { label }) : undefined}
         >
           {label}
           {selected && (direction === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
@@ -104,7 +105,7 @@ export function TaskTable({
             className="task-table-title"
             type="button"
             onClick={() => onOpenDetails(task)}
-            title="Abrir detalhes da tarefa"
+            title={tr('ganttBoard.abrirDetalhesDaTarefa')}
           >
             <span className="task-title-text">{task.title}</span>
           </Button>
@@ -197,8 +198,8 @@ export function TaskTable({
               className="task-table-edit"
               type="button"
               iconOnly
-              aria-label={`Visualizar ${task.title}`}
-              title="Visualizar tarefa"
+              aria-label={tr('taskRow.visualizar', { title: task.title })}
+              title={tr('taskDetailsDialog.visualizarTarefa')}
               onClick={() => onOpenDetails(task)}
             >
               <Eye size={14} />
@@ -208,7 +209,7 @@ export function TaskTable({
               className="task-table-edit delete-action"
               type="button"
               iconOnly
-              aria-label={`Excluir ${task.title}`}
+              aria-label={tr('taskDetailsDialog.excluir', { title: task.title })}
               onClick={() => onDelete(task)}
             >
               <Trash2 size={14} />
@@ -220,18 +221,23 @@ export function TaskTable({
   }
 
   return (
-    <div className="task-table-scroll" role="region" aria-label="Tabela de tarefas" tabIndex={0}>
+    <div
+      className="task-table-scroll"
+      role="region"
+      aria-label={tr('taskTable.tabelaDeTarefas')}
+      tabIndex={0}
+    >
       <table className="task-table">
         <thead>
           <tr>
-            {header('Tarefa', 'title')}
+            {header(tr('boardTypes.tarefa'), 'title')}
             {header('Status')}
-            {header('Prioridade', 'priority')}
+            {header(tr('taskDetailsDialog.prioridade'), 'priority')}
             {header('Tags')}
-            {header('Início', 'startAt')}
-            {header('Prazo', 'dueAt')}
-            {header('Estimativa', 'estimatedSeconds')}
-            {header('Tempo gasto', 'tracked')}
+            {header(tr('ganttBoard.inicio2'), 'startAt')}
+            {header(tr('boardTypes.prazo'), 'dueAt')}
+            {header(tr('taskDetailsDialog.estimativa'), 'estimatedSeconds')}
+            {header(tr('taskFilters.tempoGasto3'), 'tracked')}
             {header('')}
           </tr>
         </thead>
@@ -260,8 +266,8 @@ export function TaskTable({
                       className="task-group-delete"
                       type="button"
                       iconOnly
-                      aria-label={`Excluir todas as tarefas do agrupamento ${group.name}`}
-                      title="Excluir tarefas deste agrupamento"
+                      aria-label={tr('taskTable.excluirTodasAsTarefasDo', { name: group.name })}
+                      title={tr('taskTable.excluirTarefasDesteAgrupamento')}
                       onClick={() => onDeleteGroup(group.name, group.tasks)}
                     >
                       <Trash2 size={14} aria-hidden="true" />

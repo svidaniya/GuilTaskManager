@@ -16,21 +16,22 @@ import {
   type RoutineItem,
   type RoutineItemStatus
 } from '../shared/task'
+import { tr } from '../shared/i18n'
 
 export function tagIds(value: unknown): string[] {
-  if (!Array.isArray(value)) v.invalid('Informe uma lista de tags.')
+  if (!Array.isArray(value)) v.invalid(tr('taskTemplateValidation.informeUmaListaDeTags'))
   return value.map(v.uuid)
 }
 export function subtasks(value: unknown): { title: string }[] {
   if (!Array.isArray(value) || value.length > MAX_TEMPLATE_SUBTASKS)
-    v.invalid(`Informe até ${MAX_TEMPLATE_SUBTASKS} subtarefas.`)
+    v.invalid(tr('taskTemplateValidation.informeAteSubtarefas', { MAX_TEMPLATE_SUBTASKS }))
   return value.map((item) =>
     v.body<{ title: string }>(item, { title: v.text(MAX_TASK_TITLE_LENGTH) }, ['title'])
   )
 }
 export function clock(value: unknown): string {
   if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
-    v.invalid('Horário inválido; use HH:mm.')
+    v.invalid(tr('taskTemplateValidation.horarioInvalidoUseHhMm'))
   return value
 }
 export const contentFields = {
@@ -56,7 +57,7 @@ function iso(value: unknown): string {
   return v.date(value).toISOString()
 }
 export function routineItems(value: unknown): RoutineItem[] {
-  if (!Array.isArray(value)) v.invalid('Informe uma lista de itens.')
+  if (!Array.isArray(value)) v.invalid(tr('taskTemplateValidation.informeUmaListaDeItens'))
   const fields = {
     id: v.uuid,
     content: (item: unknown) => {
@@ -69,7 +70,7 @@ export function routineItems(value: unknown): RoutineItem[] {
     interval: v.integer(1),
     unit: v.choice(routineFrequencyUnits),
     weekdays: (days: unknown) => {
-      if (!Array.isArray(days)) v.invalid('Informe os dias da semana.')
+      if (!Array.isArray(days)) v.invalid(tr('taskTemplateValidation.informeOsDiasDaSemana'))
       return [...new Set(days.map(v.integer(0, 6)))]
     },
     dailyTime: clock,
@@ -96,7 +97,7 @@ export function routineItems(value: unknown): RoutineItem[] {
 }
 export function pausedItemStates(value: unknown): Record<string, RoutineItemStatus> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    v.invalid('Estados de pausa inválidos.')
+    v.invalid(tr('taskTemplateValidation.estadosDePausaInvalidos'))
   return Object.fromEntries(
     Object.entries(value).map(([id, status]) => [v.uuid(id), v.choice(routineItemStatuses)(status)])
   )

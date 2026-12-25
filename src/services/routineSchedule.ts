@@ -1,5 +1,6 @@
 import { routineFrequencies, routineFrequencyUnits, type RoutineItem } from '../shared/task'
 import { scheduleMinutes } from '../shared/schedule'
+import { tr } from '../shared/i18n'
 
 export function normalizeItem(
   item: RoutineItem,
@@ -7,27 +8,27 @@ export function normalizeItem(
   anchor: Date
 ): RoutineItem {
   if (!item || typeof item.id !== 'string' || !item.id)
-    throw new Error('Identificador de item inválido.')
+    throw new Error(tr('routineSchedule.identificadorDeItemInvalido'))
   const content = item.content
   if (!routineFrequencies.includes(item.frequency))
-    throw new Error('Selecione a frequência do item.')
+    throw new Error(tr('routineSchedule.selecioneAFrequenciaDoItem'))
   if (item.frequency === 'recurring' && (!Number.isSafeInteger(item.interval) || item.interval < 1))
-    throw new Error('A frequência recorrente deve ser maior que zero.')
+    throw new Error(tr('routineSchedule.aFrequenciaRecorrenteDeveSer'))
   if (!routineFrequencyUnits.includes(item.unit))
-    throw new Error('Selecione uma unidade de frequência válida.')
+    throw new Error(tr('routineSchedule.selecioneUmaUnidadeDeFrequencia'))
   const validateTime = (value: unknown, label: string): string => {
     if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
-      throw new Error(`O horário de ${label} é inválido.`)
+      throw new Error(tr('routineSchedule.oHorarioDeEInvalido', { label }))
     return value
   }
-  const dailyTime = validateTime(item.dailyTime, 'execução')
+  const dailyTime = validateTime(item.dailyTime, tr('routineSchedule.execucao'))
   const weekdays = [...new Set(item.weekdays ?? [])].sort((left, right) => left - right)
   if (
     item.frequency === 'recurring' &&
     item.unit === 'weekdays' &&
     (!weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6))
   ) {
-    throw new Error('Selecione ao menos um dia da semana para o item.')
+    throw new Error(tr('routineSchedule.selecioneAoMenosUmDia'))
   }
   const taskStart = scheduleMinutes(
     content.startScheduleMode,
@@ -42,7 +43,7 @@ export function normalizeItem(
     content.dueElapsedMinutes
   )
   if (taskStart !== null && taskDue !== null && taskDue < taskStart)
-    throw new Error('O término da tarefa deve ser posterior ao início.')
+    throw new Error(tr('routineSchedule.oTerminoDaTarefaDeve'))
   const changedFrequency =
     !oldItem ||
     oldItem.frequency !== item.frequency ||

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Save } from 'lucide-react'
 import { BACKUP_ACTIVITY_EVENT } from './backupActivity'
+import { tr } from '../../../shared/i18n'
 
 // Writing a backup usually takes under a second; keep the notice long enough to be seen.
 const MIN_VISIBLE_MS = 4000
@@ -45,9 +46,13 @@ export function BackupIndicator(): React.JSX.Element | null {
 
   if (!visible) return null
   return (
-    <span className="version-badge backup-indicator" role="status" title="Fazendo backup…">
+    <span
+      className="version-badge backup-indicator"
+      role="status"
+      title={tr('backupIndicator.fazendoBackup')}
+    >
       <Save size={14} aria-hidden="true" />
-      <span>Fazendo backup…</span>
+      <span>{tr('backupIndicator.fazendoBackup')}</span>
     </span>
   )
 }

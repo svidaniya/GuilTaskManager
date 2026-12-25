@@ -37,6 +37,7 @@ import {
   validateTimeEntries,
   validateWorkspaces
 } from './profileValidation'
+import { tr } from '../shared/i18n'
 
 export interface ProfileDiffLabelHelpers {
   taskReference: (taskId: string) => string
@@ -155,7 +156,9 @@ const codecs: Record<ProfileEntityKey, ProfileEntityCodec> = {
     },
     diffId: (item) => (item as { taskId: string }).taskId,
     diffLabel: (item, helpers) =>
-      `Mural de ${helpers.taskReference((item as { taskId: string }).taskId)}`
+      tr('profileEntities.muralDe', {
+        v: helpers.taskReference((item as { taskId: string }).taskId)
+      })
   },
   taskTags: {
     key: 'taskTags',
@@ -197,7 +200,10 @@ const codecs: Record<ProfileEntityKey, ProfileEntityCodec> = {
     diffId: (item) => (item as { id: string }).id,
     diffLabel: (item, helpers) => {
       const entry = item as { taskId: string; startedAt: string }
-      return `Tempo em ${helpers.taskReference(entry.taskId)} (${entry.startedAt.slice(0, 10)})`
+      return tr('profileEntities.tempoEm', {
+        v: helpers.taskReference(entry.taskId),
+        v2: entry.startedAt.slice(0, 10)
+      })
     }
   },
   timeAdjustments: {
@@ -217,7 +223,10 @@ const codecs: Record<ProfileEntityKey, ProfileEntityCodec> = {
     diffId: (item) => (item as { id: string }).id,
     diffLabel: (item, helpers) => {
       const adjustment = item as { taskId: string; seconds: number }
-      return `Ajuste em ${helpers.taskReference(adjustment.taskId)} (${adjustment.seconds}s)`
+      return tr('profileEntities.ajusteEmS', {
+        v: helpers.taskReference(adjustment.taskId),
+        seconds: adjustment.seconds
+      })
     }
   },
   taskTemplates: {
@@ -318,7 +327,7 @@ for (const entity of profileEntities) {
   for (const dependency of entity.dependsOn) {
     if (!orderedKeys.has(dependency))
       throw new Error(
-        `Entidade "${entity.key}" precisa vir depois da dependência "${dependency}" no pacote.`
+        tr('profileEntities.entidadePrecisaVirDepoisDa', { key: entity.key, dependency })
       )
   }
   orderedKeys.add(entity.key)

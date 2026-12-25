@@ -11,6 +11,7 @@ import { deployMigrations } from '../models/migrations'
 import { activeProfileId, selectProfile } from './profileSession'
 import { ApiError, requireRecord } from '../shared/apiError'
 import type { Profile } from '../shared/profile'
+import { tr } from '../shared/i18n'
 
 let config: ApiConfig
 export function configure(value: ApiConfig): void {
@@ -83,11 +84,11 @@ export async function remove(id: string): Promise<void> {
 }
 export async function deleteAllTasks(id: string): Promise<number> {
   if (config.environment !== 'development')
-    throw new ApiError(403, 'FORBIDDEN', 'Esta ação só está disponível em desenvolvimento.')
+    throw new ApiError(403, 'FORBIDDEN', tr('profileService.estaAcaoSoEstaDisponivel'))
   findById(id)
   const active = activeProfileId()
   if (active && active !== id)
-    throw new ApiError(409, 'CONFLICT', 'Saia do perfil ativo antes de limpar as tarefas.')
+    throw new ApiError(409, 'CONFLICT', tr('profileService.saiaDoPerfilAtivoAntes'))
   if (!active) await open(model.databasePath(id))
   try {
     return await tasks.removeAll()
