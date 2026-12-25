@@ -10,7 +10,7 @@ import { PROFILE_ENTITIES } from '../../../../shared/profileEntities'
 import { reloadWithNotice } from '../../components/pendingNotice'
 
 // Same ceiling as API_JSON_LIMIT in config/api.ts.
-const MAX_BACKUP_FILE_BYTES = 4 * 1024 * 1024
+const MAX_BACKUP_FILE_BYTES = 8 * 1024 * 1024
 
 type Feedback = { error: boolean; message: string } | null
 type Operation = 'export' | 'import' | null
@@ -78,7 +78,7 @@ export function ProfileBackupSettings(): React.JSX.Element {
     setFeedback(null)
     try {
       if (file.size > MAX_BACKUP_FILE_BYTES)
-        throw new Error('O arquivo tem mais de 4 MB, acima do limite da API local.')
+        throw new Error('O arquivo tem mais de 8 MB, acima do limite da API local.')
       const content = (await file.text()).replace(/^\uFEFF/, '')
       if (!content.trim()) throw new Error('O arquivo selecionado está vazio.')
       const result = await data.profile.importJson(content)
