@@ -33,6 +33,7 @@ import { ProfileDiffView } from './ProfileDiffView'
 import {
   DEFAULT_SYNC_API_URL,
   isSyncOutOfDate,
+  formatSyncSize,
   normalizeSyncApiUrl,
   normalizeSyncToken,
   type SyncApiProbe,
@@ -419,7 +420,9 @@ export function SyncSettings(): React.JSX.Element {
         error: false,
         message: result.unchanged
           ? 'Os dados já estão iguais aos do servidor. Nada foi enviado.'
-          : `Dados enviados. Commit local: ${formatTimestamp(
+          : `Dados enviados${
+              result.sentBytes ? ` (${formatSyncSize(result.sentBytes)})` : ''
+            }. Commit local: ${formatTimestamp(
               result.lastCommitAt
             )}. Servidor: ${formatTimestamp(result.serverUpdatedAt)}.`
       })

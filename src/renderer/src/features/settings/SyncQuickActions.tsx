@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, CloudDownload, CloudUpload, LoaderCircle, X } from 'lucide-react'
-import { isSyncOutOfDate, type SyncPullPreview, type SyncStatus } from '../../../../shared/sync'
+import {
+  formatSyncSize,
+  isSyncOutOfDate,
+  type SyncPullPreview,
+  type SyncStatus
+} from '../../../../shared/sync'
 import { data } from '../../api/data'
 import { AppToast } from '../../components/AppToast'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
@@ -88,7 +93,8 @@ export function SyncQuickActions({ profileId }: { profileId: string }): React.JS
       if (result.unchanged) {
         showToast('info', 'Os dados já estão iguais aos do servidor. Nada foi enviado.')
       } else {
-        showToast('success', 'Dados enviados para o servidor.')
+        const size = result.sentBytes ? ` (${formatSyncSize(result.sentBytes)})` : ''
+        showToast('success', `Dados enviados para o servidor${size}.`)
       }
       refreshStatus()
     } catch (cause) {

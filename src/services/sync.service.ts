@@ -317,7 +317,8 @@ async function send(base?: string | null): Promise<SyncCommitResult> {
   }
   const lastCommitAt = new Date().toISOString()
   await updateState({ lastCommitAt, lastServerCommitAt: serverUpdatedAt }).catch(() => undefined)
-  return { unchanged: false, lastCommitAt, serverUpdatedAt }
+  // O pacote é texto base64url: cada caractere é um byte enviado.
+  return { unchanged: false, lastCommitAt, serverUpdatedAt, sentBytes: packageText.length }
 }
 
 let onActivity: ((active: boolean) => void) | undefined

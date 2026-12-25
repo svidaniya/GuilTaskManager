@@ -54,6 +54,14 @@ export interface SyncCommitResult {
   unchanged: boolean
   lastCommitAt: string | null
   serverUpdatedAt: string | null
+  /** Tamanho do pacote enviado, já comprimido e criptografado; ausente se nada foi enviado. */
+  sentBytes?: number
+}
+
+/** "820 KB" ou "3,2 MB", para mostrar quanto foi enviado. */
+export function formatSyncSize(bytes: number): string {
+  if (bytes < 1024 ** 2) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / 1024 ** 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
 
 export interface SyncPullResult {
