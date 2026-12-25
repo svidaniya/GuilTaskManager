@@ -5,9 +5,14 @@ export type { TaskTemplate } from '../prisma/generated/client'
 import { jsonInput } from './json'
 
 export function create(data: TaskTemplateData): Promise<TaskTemplate> {
-  const { tagIds, subtasks, ...rest } = data
+  const { tagIds, subtasks, board, ...rest } = data
   return database().taskTemplate.create({
-    data: { ...rest, tagIds: jsonInput(tagIds ?? []), subtasks: jsonInput(subtasks ?? []) }
+    data: {
+      ...rest,
+      tagIds: jsonInput(tagIds ?? []),
+      subtasks: jsonInput(subtasks ?? []),
+      ...(board?.items.length ? { board: jsonInput(board) } : {})
+    }
   })
 }
 
@@ -20,13 +25,14 @@ export function findById(id: string): Promise<TaskTemplate | null> {
 }
 
 export function update(id: string, data: Partial<TaskTemplateData>): Promise<TaskTemplate> {
-  const { tagIds, subtasks, ...rest } = data
+  const { tagIds, subtasks, board, ...rest } = data
   return database().taskTemplate.update({
     where: { id },
     data: {
       ...rest,
       ...(tagIds !== undefined ? { tagIds: jsonInput(tagIds) } : {}),
-      ...(subtasks !== undefined ? { subtasks: jsonInput(subtasks) } : {})
+      ...(subtasks !== undefined ? { subtasks: jsonInput(subtasks) } : {}),
+      ...(board !== undefined ? { board: jsonInput(board?.items.length ? board : null) } : {})
     }
   })
 }

@@ -223,19 +223,23 @@ const codecs: Record<ProfileEntityKey, ProfileEntityCodec> = {
   taskTemplates: {
     key: 'taskTemplates',
     dependsOn: ['tags'],
-    exportRows: async () => templatesModel.findAll(),
+    exportRows: async () =>
+      (await templatesModel.findAll()).map(({ board, ...template }) =>
+        board ? { ...template, board } : template
+      ),
     validate: (value, context) =>
       validateTaskTemplates(value, new Set((context.tags ?? []).map((tag) => tag.id))),
     apply: async (rows) => {
       const templates = rows as unknown as (Omit<
         Prisma.TaskTemplateCreateManyInput,
         'tagIds' | 'subtasks'
-      > & { tagIds: unknown; subtasks: unknown })[]
+      > & { tagIds: unknown; subtasks: unknown; board?: unknown })[]
       await database().taskTemplate.createMany({
-        data: templates.map(({ tagIds, subtasks, ...template }) => ({
+        data: templates.map(({ tagIds, subtasks, board, ...template }) => ({
           ...template,
           tagIds: jsonInput(tagIds),
-          subtasks: jsonInput(subtasks)
+          subtasks: jsonInput(subtasks),
+          ...(board ? { board: jsonInput(board) } : {})
         }))
       })
     },

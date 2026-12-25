@@ -13,7 +13,8 @@ export function Modal({
   className = '',
   descriptionId,
   attention = false,
-  closable = true
+  closable = true,
+  actions
 }: {
   title: string
   children: React.ReactNode
@@ -23,6 +24,8 @@ export function Modal({
   descriptionId?: string
   attention?: boolean
   closable?: boolean
+  /** Atalhos do cabeçalho, ao lado do botão de fechar. */
+  actions?: React.ReactNode
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
@@ -95,19 +98,22 @@ export function Modal({
       >
         <div className="profile-modal-heading">
           <h2 id={id}>{title}</h2>
-          {closable && (
-            <Button
-              data-sound="back"
-              type="button"
-              variant="ghost"
-              iconOnly
-              disabled={busy}
-              aria-label="Fechar"
-              onClick={onClose}
-            >
-              <X size={17} />
-            </Button>
-          )}
+          <div className="profile-modal-heading-actions">
+            {actions}
+            {closable && (
+              <Button
+                data-sound="back"
+                type="button"
+                variant="ghost"
+                iconOnly
+                disabled={busy}
+                aria-label="Fechar"
+                onClick={onClose}
+              >
+                <X size={17} />
+              </Button>
+            )}
+          </div>
         </div>
         {children}
       </div>

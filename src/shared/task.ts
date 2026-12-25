@@ -112,6 +112,8 @@ export interface TaskTemplateContent {
   dueFixedTime: string | null
   dueElapsedMinutes: number | null
   subtasks: TaskTemplateSubtask[]
+  /** Mural com que as tarefas criadas começam. */
+  board?: import('./board').BoardContent | null
 }
 
 export interface TaskTemplate extends TaskTemplateContent {

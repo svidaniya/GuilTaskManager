@@ -260,6 +260,7 @@ const TEMPLATE_KEYS = [
   'dueDayOffset',
   'dueFixedTime',
   'dueElapsedMinutes',
+  'board',
   'createdAt',
   'updatedAt'
 ] as const
@@ -306,7 +307,8 @@ const CONTENT_KEYS = [
   'dueScheduleMode',
   'dueDayOffset',
   'dueFixedTime',
-  'dueElapsedMinutes'
+  'dueElapsedMinutes',
+  'board'
 ] as const
 export const ROUTINE_EXECUTION_KEYS = [
   'itemId',
@@ -676,7 +678,9 @@ function contentFields(
       0,
       MAX_SCHEDULE_ELAPSED_MINUTES,
       `Os minutos decorridos do prazo ${where} são inválidos.`
-    )
+    ),
+    // Ausente quando não há mural, para não mudar os pacotes de quem não usa.
+    ...(item.board ? { board: validateBoardContent(item.board) } : {})
   }
 }
 

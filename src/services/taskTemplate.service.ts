@@ -5,6 +5,8 @@ import * as taskService from './task.service'
 import * as taskLinks from './taskTag.service'
 import * as workspace from './workspaceTask.service'
 import * as model from '../models/taskTemplate.model'
+import * as boards from '../models/taskBoard.model'
+import { validateBoardContent } from '../shared/board'
 import type { TaskTemplate } from '../models/taskTemplate.model'
 import { atomic } from '../models/database'
 import type { TaskTemplateData } from '../shared/api'
@@ -51,7 +53,8 @@ export function update(id: string, data: Partial<TaskTemplateData>): Promise<Tas
       ...current,
       tagIds: current.tagIds as string[],
       subtasks: current.subtasks as { title: string }[],
-      ...data
+      ...data,
+      board: data.board
     })
     return model.update(id, data)
   })
@@ -80,6 +83,7 @@ export function duplicate(id: string): Promise<TaskTemplate> {
       estimatedSeconds: original.estimatedSeconds,
       tagIds: original.tagIds as string[],
       subtasks: original.subtasks as { title: string }[],
+      board: original.board ? validateBoardContent(original.board) : null,
       startScheduleMode: original.startScheduleMode,
       startDayOffset: original.startDayOffset,
       startFixedTime: original.startFixedTime,
@@ -141,6 +145,7 @@ export function instantiate(
     for (const tagId of content.tagIds) await taskLinks.create({ taskId: root.id, tagId })
     for (const child of content.subtasks)
       await taskService.create({ title: child.title, parentTaskId: root.id }, workspaceId)
+    if (content.board?.items.length) await boards.save(root.id, validateBoardContent(content.board))
     return workspace.findById(root.id)
   })
 }

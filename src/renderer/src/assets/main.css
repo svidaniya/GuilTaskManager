@@ -6920,6 +6920,26 @@ html[data-screen-transition='reveal']::after {
   gap: var(--space-3);
   margin-bottom: 20px;
 }
+.profile-modal-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Ponto na cor do tema: o modelo já tem mural. */
+.has-board {
+  position: relative;
+  color: var(--primary);
+}
+.has-board::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
 .profile-modal:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -7347,6 +7367,11 @@ html[data-screen-transition='reveal']::after {
 }
 .routine-subpage-heading > .ui-button {
   grid-column: 1 / -1;
+}
+.routine-subpage-heading > .ui-button.routine-board-action {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
 }
 .routine-subpage-heading-copy {
   display: grid;

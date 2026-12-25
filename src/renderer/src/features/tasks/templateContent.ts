@@ -1,5 +1,16 @@
 import type { TaskTemplate, TaskTemplateContent } from '../../../../shared/task'
 
+/** Troca o mural; vazio, a chave sai, como em quem nunca teve um. */
+export function withBoard(
+  content: TaskTemplateContent,
+  board: TaskTemplateContent['board']
+): TaskTemplateContent {
+  const next = { ...content }
+  if (board?.items.length) next.board = board
+  else delete next.board
+  return next
+}
+
 export const emptyContent = (): TaskTemplateContent => ({
   title: '',
   description: '',
@@ -32,6 +43,7 @@ export function copyTemplate(template: TaskTemplate): TaskTemplateContent {
     dueDayOffset: template.dueDayOffset,
     dueFixedTime: template.dueFixedTime,
     dueElapsedMinutes: template.dueElapsedMinutes,
-    subtasks: template.subtasks.map(({ title }) => ({ title }))
+    subtasks: template.subtasks.map(({ title }) => ({ title })),
+    ...(template.board?.items.length ? { board: template.board } : {})
   }
 }

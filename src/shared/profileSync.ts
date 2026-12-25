@@ -81,6 +81,7 @@ export interface ProfileTaskTemplate {
   estimatedSeconds: number | null
   tagIds: string[]
   subtasks: import('./task').TaskTemplateSubtask[]
+  board?: import('./board').BoardContent | null
   startScheduleMode: 'fixed' | 'after' | null
   startDayOffset: number | null
   startFixedTime: string | null

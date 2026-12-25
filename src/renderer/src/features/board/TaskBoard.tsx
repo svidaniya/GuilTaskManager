@@ -11,6 +11,7 @@ import {
   MAX_BOARD_URL_LENGTH,
   MIN_BOARD_ITEM_HEIGHT,
   MIN_BOARD_ITEM_WIDTH,
+  emptyBoard,
   isWebUrl,
   youtubeVideoId,
   type BoardContent,
@@ -175,13 +176,29 @@ function isTopBoard(root: HTMLElement | null): boolean {
   return boards[boards.length - 1] === root
 }
 
+/** Mural que ainda não é de uma tarefa: fica na memória de quem o abriu. */
+export interface BoardDraft {
+  title: string
+  content: BoardContent | null
+  onChange: (content: BoardContent | null) => void
+}
+
 export function TaskBoard({
   task,
+  draft,
   onClose
 }: {
-  task: Task
   onClose: () => void
-}): React.JSX.Element {
+} & (
+  { task: Task; draft?: undefined } | { task?: undefined; draft: BoardDraft }
+)): React.JSX.Element {
+  const taskId = task?.id ?? ''
+  const title = task?.title ?? draft?.title ?? ''
+  // O rascunho muda a cada renderização de quem abriu; a carga não pode repetir por isso.
+  const draftRef = useRef(draft)
+  useLayoutEffect(() => {
+    draftRef.current = draft
+  })
   const palette = useBoardPalette()
   const [content, setContent] = useState<BoardContent | null>(null)
   const [status, setStatus] = useState<'saved' | 'saving' | 'error'>('saved')
@@ -260,8 +277,10 @@ export function TaskBoard({
       if (!next) return true
       dirty.current = null
       try {
-        await data.boards.save(task.id, next)
-        setBoardPresence(task.id, next.items.length > 0)
+        if (taskId) {
+          await data.boards.save(taskId, next)
+          setBoardPresence(taskId, next.items.length > 0)
+        } else draftRef.current?.onChange(next.items.length ? next : null)
         if (!dirty.current) setStatus('saved')
         setError('')
         return true
@@ -273,7 +292,7 @@ export function TaskBoard({
       }
     })
     return queue.current
-  }, [task.id])
+  }, [taskId])
 
   const change = useCallback(
     (update: (current: BoardContent) => BoardContent): void => {
@@ -293,7 +312,10 @@ export function TaskBoard({
 
   const load = useCallback(
     (): Promise<void> =>
-      data.boards.get(task.id).then(
+      (taskId
+        ? data.boards.get(taskId)
+        : Promise.resolve(draftRef.current?.content ?? emptyBoard())
+      ).then(
         (board) => {
           setContent(board)
           setRemoved([])
@@ -306,7 +328,7 @@ export function TaskBoard({
           setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o mural.')
         }
       ),
-    [task.id]
+    [taskId]
   )
 
   useEffect(() => {
@@ -566,7 +588,8 @@ export function TaskBoard({
   }
 
   async function goToTask(target: Task): Promise<void> {
-    if (!(await flush())) return
+    // Montando um modelo não se sai da tela para abrir uma tarefa.
+    if (!taskId || !(await flush())) return
     onClose()
     window.dispatchEvent(
       new CustomEvent(OPEN_TASK_EVENT, {
@@ -1150,7 +1173,7 @@ export function TaskBoard({
           <Card
             key={item.id}
             item={item}
-            taskId={task.id}
+            taskId={taskId}
             onOpenTask={setOpenedTask}
             onGoToTask={(target) => void actions.current.goToTask(target)}
             editing={editing.has(item.id)}
@@ -1169,16 +1192,16 @@ export function TaskBoard({
           />
         ]
       }),
-    [content, editing, pendingOver, chosen, task.id, ready]
+    [content, editing, pendingOver, chosen, taskId, ready]
   )
 
   const board = createPortal(
     <div
-      className={`task-board${busy ? ' is-busy' : ''}${linking ? ' is-linking' : ''}`}
+      className={`task-board${taskId ? '' : ' over-modal'}${busy ? ' is-busy' : ''}${linking ? ' is-linking' : ''}`}
       ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Mural de ${task.title}`}
+      aria-label={`Mural de ${title}`}
       tabIndex={-1}
       onKeyDown={(event) => {
         event.stopPropagation()
@@ -1205,8 +1228,8 @@ export function TaskBoard({
           <ArrowLeft size={14} aria-hidden="true" /> Voltar
         </Button>
         <div className="task-board-title">
-          <p className="eyebrow">MURAL DA TAREFA</p>
-          <h2>{task.title}</h2>
+          <p className="eyebrow">{taskId ? 'MURAL DA TAREFA' : 'MURAL INICIAL'}</p>
+          <h2>{title}</h2>
         </div>
         <span className={`task-board-status ${status}`} role="status">
           {status === 'saved' ? 'Salvo' : status === 'saving' ? 'Salvando…' : 'Não salvo'}

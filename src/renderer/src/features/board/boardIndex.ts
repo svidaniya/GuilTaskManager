@@ -11,6 +11,14 @@ function publish(next: ReadonlySet<string>): void {
   for (const listener of listeners) listener()
 }
 
+let pending: number | undefined
+
+/** Junta os pedidos de várias linhas montadas de uma vez numa consulta só. */
+function scheduleRefresh(): void {
+  window.clearTimeout(pending)
+  pending = window.setTimeout(refresh, 100)
+}
+
 function refresh(): void {
   // Sem a lista, os atalhos só ficam escondidos; o mural continua acessível pela tarefa.
   void data.boards.taskIds().then(
@@ -22,9 +30,10 @@ function refresh(): void {
 function subscribe(listener: () => void): () => void {
   if (!listeners.size) {
     window.addEventListener(PROFILE_DATA_CHANGED_EVENT, refresh)
-    refresh()
   }
   listeners.add(listener)
+  // Uma linha nova pode ser de uma tarefa que acabou de nascer com mural.
+  scheduleRefresh()
   return () => {
     listeners.delete(listener)
     if (!listeners.size) window.removeEventListener(PROFILE_DATA_CHANGED_EVENT, refresh)

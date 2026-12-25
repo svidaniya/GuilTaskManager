@@ -48,6 +48,7 @@ const DIFF_FIELD_LABELS: Record<string, string> = {
   density: 'densidade',
   reduceMotion: 'reduzir animações',
   customCursor: 'cursor do aplicativo',
+  board: 'mural',
   uiSoundsEnabled: 'sons da interface',
   uiSoundsVolume: 'volume dos sons',
   workspaceMusicEnabled: 'música da aplicação',

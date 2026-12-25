@@ -145,6 +145,7 @@ model TaskTemplate {
   estimatedSeconds    Int?
   tagIds              Json
   subtasks            Json
+  board               Json?
   startScheduleMode   ScheduleMode?
   startDayOffset      Int?
   startFixedTime      String?

@@ -6,6 +6,7 @@ import {
   MAX_SCHEDULE_ELAPSED_MINUTES
 } from '../shared/config'
 import * as v from './validation'
+import { validateBoardContent } from '../shared/board'
 import {
   taskPriorities,
   routineFrequencies,
@@ -46,8 +47,11 @@ export const contentFields = {
   dueScheduleMode: v.nullable(v.choice(['fixed', 'after'] as const)),
   dueDayOffset: v.nullable(v.integer(0, MAX_SCHEDULE_DAY_OFFSET)),
   dueFixedTime: v.nullable(clock),
-  dueElapsedMinutes: v.nullable(v.integer(0, MAX_SCHEDULE_ELAPSED_MINUTES))
+  dueElapsedMinutes: v.nullable(v.integer(0, MAX_SCHEDULE_ELAPSED_MINUTES)),
+  board: v.nullable(validateBoardContent)
 }
+/** O mural é opcional: quem não o envia cria tarefas sem ele. */
+export const requiredContentFields = Object.keys(contentFields).filter((key) => key !== 'board')
 function iso(value: unknown): string {
   return v.date(value).toISOString()
 }
@@ -55,8 +59,12 @@ export function routineItems(value: unknown): RoutineItem[] {
   if (!Array.isArray(value)) v.invalid('Informe uma lista de itens.')
   const fields = {
     id: v.uuid,
-    content: (item: unknown) =>
-      v.body<TaskTemplateContent>(item, contentFields, Object.keys(contentFields)),
+    content: (item: unknown) => {
+      const content = v.body<TaskTemplateContent>(item, contentFields, requiredContentFields)
+      // Sem mural a chave não é guardada, para o pacote não mudar entre aparelhos.
+      if (!content.board?.items.length) delete content.board
+      return content
+    },
     frequency: v.choice(routineFrequencies),
     interval: v.integer(1),
     unit: v.choice(routineFrequencyUnits),

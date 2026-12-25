@@ -202,6 +202,11 @@ function duration(seconds: number): string {
 
 /** Usa o mesmo cronômetro da tarefa, então o tempo entra no histórico dela. */
 export function TimerBody({ taskId }: { taskId: string }): React.JSX.Element {
+  if (!taskId) return <p className="setting-description">O cronômetro funciona na tarefa criada.</p>
+  return <TaskTimer taskId={taskId} />
+}
+
+function TaskTimer({ taskId }: { taskId: string }): React.JSX.Element {
   const [tracker, setTracker] = useState<TimeTrackerState | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [error, setError] = useState('')

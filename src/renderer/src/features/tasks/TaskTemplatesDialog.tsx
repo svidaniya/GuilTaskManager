@@ -1,5 +1,6 @@
 import { COMMON_TEXT } from '../../config/texts'
 import { emptyContent, copyTemplate } from './templateContent'
+import { TaskBoard } from '../board/TaskBoard'
 import {
   MAX_TASK_TITLE_LENGTH,
   MAX_TEMPLATE_NAME_LENGTH,
@@ -16,6 +17,7 @@ import {
   Copy,
   Flag,
   ListChecks,
+  Network,
   Pencil,
   Plus,
   Trash2
@@ -101,6 +103,7 @@ export function TaskTemplatesDialog({
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [boardOpen, setBoardOpen] = useState(false)
 
   async function refresh(): Promise<void> {
     const items = await apiData.templates.list()
@@ -282,408 +285,465 @@ export function TaskTemplatesDialog({
           ? 'Editar modelo'
           : 'Novo modelo'
 
+  const boardBlocks = content?.board?.items.length ?? 0
+
   return (
-    <Modal title={title} onClose={onClose} busy={busy}>
-      <div className="task-template-dialog">
-        {mode === 'list' ? (
-          <>
-            <div className="task-template-list-heading">
-              <p className="setting-description">
-                Use um modelo existente ou crie um novo sem partir de uma tarefa.
-              </p>
-              <Button variant="primary" type="button" onClick={beginNew}>
-                <Plus size={14} /> Novo modelo
-              </Button>
-            </div>
-            {templates.length > 0 && (
-              <>
-                <Input
-                  type="search"
-                  aria-label="Buscar modelos pelo título"
-                  placeholder="Buscar por título..."
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <div className="task-template-bulk-actions">
-                  <Checkbox
-                    checked={allFilteredSelected}
-                    onChange={(checked) => {
-                      const visibleIds = filteredTemplates.map((item) => item.id)
-                      setSelectedTemplateIds((current) =>
-                        checked
-                          ? [...new Set([...current, ...visibleIds])]
-                          : current.filter((id) => !visibleIds.includes(id))
-                      )
-                      setConfirmBulkDelete(false)
-                    }}
-                    disabled={busy || filteredTemplates.length === 0}
-                  >
-                    Selecionar todos ({filteredTemplates.length})
-                  </Checkbox>
-                  {selectedTemplateIds.length > 0 && (
-                    <div className="task-template-bulk-delete">
-                      <Button
-                        variant={confirmBulkDelete ? 'destructive' : 'ghost'}
-                        type="button"
-                        data-sound={confirmBulkDelete ? 'delete' : undefined}
-                        disabled={busy}
-                        onClick={() => void removeSelected()}
-                      >
-                        <Trash2 size={14} />{' '}
-                        {confirmBulkDelete
-                          ? `Confirmar exclusão de ${selectedTemplateIds.length}`
-                          : `Excluir selecionados (${selectedTemplateIds.length})`}
-                      </Button>
-                      {confirmBulkDelete && (
-                        <Button data-sound="back"
-                          variant="ghost"
+    <>
+      <Modal
+        title={title}
+        onClose={onClose}
+        busy={busy}
+        actions={
+          mode !== 'list' && content ? (
+            <Button
+              type="button"
+              variant="ghost"
+              iconOnly
+              className={boardBlocks ? 'has-board' : undefined}
+              disabled={busy}
+              aria-label={boardBlocks ? 'Editar mural' : 'Montar mural'}
+              title={
+                boardBlocks
+                  ? `Mural: ${boardBlocks} ${boardBlocks === 1 ? 'bloco' : 'blocos'}`
+                  : 'Montar mural'
+              }
+              onClick={() => setBoardOpen(true)}
+            >
+              <Network size={17} />
+            </Button>
+          ) : null
+        }
+      >
+        <div className="task-template-dialog">
+          {mode === 'list' ? (
+            <>
+              <div className="task-template-list-heading">
+                <p className="setting-description">
+                  Use um modelo existente ou crie um novo sem partir de uma tarefa.
+                </p>
+                <Button variant="primary" type="button" onClick={beginNew}>
+                  <Plus size={14} /> Novo modelo
+                </Button>
+              </div>
+              {templates.length > 0 && (
+                <>
+                  <Input
+                    type="search"
+                    aria-label="Buscar modelos pelo título"
+                    placeholder="Buscar por título..."
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                  <div className="task-template-bulk-actions">
+                    <Checkbox
+                      checked={allFilteredSelected}
+                      onChange={(checked) => {
+                        const visibleIds = filteredTemplates.map((item) => item.id)
+                        setSelectedTemplateIds((current) =>
+                          checked
+                            ? [...new Set([...current, ...visibleIds])]
+                            : current.filter((id) => !visibleIds.includes(id))
+                        )
+                        setConfirmBulkDelete(false)
+                      }}
+                      disabled={busy || filteredTemplates.length === 0}
+                    >
+                      Selecionar todos ({filteredTemplates.length})
+                    </Checkbox>
+                    {selectedTemplateIds.length > 0 && (
+                      <div className="task-template-bulk-delete">
+                        <Button
+                          variant={confirmBulkDelete ? 'destructive' : 'ghost'}
+                          type="button"
+                          data-sound={confirmBulkDelete ? 'delete' : undefined}
+                          disabled={busy}
+                          onClick={() => void removeSelected()}
+                        >
+                          <Trash2 size={14} />{' '}
+                          {confirmBulkDelete
+                            ? `Confirmar exclusão de ${selectedTemplateIds.length}`
+                            : `Excluir selecionados (${selectedTemplateIds.length})`}
+                        </Button>
+                        {confirmBulkDelete && (
+                          <Button
+                            data-sound="back"
+                            variant="ghost"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setConfirmBulkDelete(false)}
+                          >
+                            {COMMON_TEXT.cancel}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+              {filteredTemplates.length ? (
+                <div className="task-template-list">
+                  {filteredTemplates.map((template) => (
+                    <article
+                      className={`task-template-card${selectedTemplateIds.includes(template.id) ? ' selected' : ''}${enteringTemplateIds.has(template.id) ? ' is-entering' : ''}${exitingTemplateIds.has(template.id) ? ' is-exiting' : ''}`}
+                      key={template.id}
+                    >
+                      <h3 className="task-template-card-name">{template.name}</h3>
+                      <div className="task-template-actions">
+                        <Checkbox
+                          checked={selectedTemplateIds.includes(template.id)}
+                          onChange={(checked) => toggleTemplateSelection(template.id, checked)}
+                          disabled={busy}
+                        >
+                          <span className="sr-only">Selecionar {template.name}</span>
+                        </Checkbox>
+                        <Button
+                          variant="outline"
+                          type="button"
+                          iconOnly
+                          aria-label={`Editar ${template.name}`}
+                          title="Editar"
+                          disabled={busy}
+                          onClick={() => begin(template, 'edit')}
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          type="button"
+                          iconOnly
+                          aria-label={`Duplicar ${template.name}`}
+                          title="Duplicar"
+                          disabled={busy}
+                          onClick={() => void duplicate(template)}
+                        >
+                          <Copy size={14} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant={deleting === template.id ? 'destructive' : 'outline'}
+                          type="button"
+                          iconOnly={deleting !== template.id}
+                          data-sound={deleting === template.id ? 'delete' : undefined}
+                          aria-label={
+                            deleting === template.id
+                              ? `Confirmar exclusão de ${template.name}`
+                              : `Excluir ${template.name}`
+                          }
+                          title={deleting === template.id ? 'Confirmar exclusão' : 'Excluir'}
+                          disabled={busy}
+                          onClick={() => void remove(template)}
+                        >
+                          {deleting === template.id ? (
+                            'Confirmar'
+                          ) : (
+                            <Trash2 size={14} aria-hidden="true" />
+                          )}
+                        </Button>
+                        {deleting === template.id && (
+                          <Button
+                            data-sound="back"
+                            variant="ghost"
+                            type="button"
+                            onClick={() => setDeleting('')}
+                          >
+                            {COMMON_TEXT.cancel}
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          className="task-template-use"
                           type="button"
                           disabled={busy}
-                          onClick={() => setConfirmBulkDelete(false)}
+                          onClick={() => begin(template, 'review')}
                         >
-                          {COMMON_TEXT.cancel}
+                          Usar
                         </Button>
-                      )}
-                    </div>
-                  )}
+                      </div>
+                      <div className="task-template-card-copy">
+                        <p className="task-template-card-title">{template.title}</p>
+                        {template.description.trim() && (
+                          <p className="task-template-card-description">
+                            {markdownToPlainText(template.description)}
+                          </p>
+                        )}
+                        <div className="task-template-meta">
+                          {tags
+                            .filter((tag) => template.tagIds.includes(tag.id))
+                            .map((tag) => (
+                              <span
+                                key={tag.id}
+                                className="ui-tag-chip"
+                                style={{ '--tag-color': tag.color } as React.CSSProperties}
+                              >
+                                {tag.name}
+                              </span>
+                            ))}
+                          {template.estimatedSeconds !== null && (
+                            <span className="task-template-meta-item">
+                              <Clock size={12} aria-hidden="true" />
+                              <span>
+                                <span className="sr-only">Estimativa: </span>
+                                {formatEstimate(template.estimatedSeconds)}
+                              </span>
+                            </span>
+                          )}
+                          {template.startScheduleMode !== null && (
+                            <span className="task-template-meta-item">
+                              <CalendarDays size={12} aria-hidden="true" />
+                              <span>
+                                Início:{' '}
+                                {describeDateSchedule(
+                                  template.startScheduleMode,
+                                  template.startDayOffset,
+                                  template.startFixedTime,
+                                  template.startElapsedMinutes
+                                )}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="task-template-meta">
+                          {template.dueScheduleMode !== null && (
+                            <span className="task-template-meta-item">
+                              <Flag size={12} aria-hidden="true" />
+                              <span>
+                                Prazo:{' '}
+                                {describeDateSchedule(
+                                  template.dueScheduleMode,
+                                  template.dueDayOffset,
+                                  template.dueFixedTime,
+                                  template.dueElapsedMinutes
+                                )}
+                              </span>
+                            </span>
+                          )}
+                          {template.subtasks.length > 0 && (
+                            <span className="task-template-meta-item">
+                              <ListChecks size={12} aria-hidden="true" />
+                              {template.subtasks.length}{' '}
+                              {template.subtasks.length === 1 ? 'subtarefa' : 'subtarefas'}
+                            </span>
+                          )}
+                          {template.priority && <span>Prioridade: {template.priority}</span>}
+                          {template.board && (
+                            <span className="task-template-meta-item">
+                              <Network size={12} aria-hidden="true" />
+                              Com mural
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              </>
-            )}
-            {filteredTemplates.length ? (
-              <div className="task-template-list">
-                {filteredTemplates.map((template) => (
-                  <article
-                    className={`task-template-card${selectedTemplateIds.includes(template.id) ? ' selected' : ''}${enteringTemplateIds.has(template.id) ? ' is-entering' : ''}${exitingTemplateIds.has(template.id) ? ' is-exiting' : ''}`}
-                    key={template.id}
-                  >
-                    <h3 className="task-template-card-name">{template.name}</h3>
-                    <div className="task-template-actions">
-                      <Checkbox
-                        checked={selectedTemplateIds.includes(template.id)}
-                        onChange={(checked) => toggleTemplateSelection(template.id, checked)}
-                        disabled={busy}
-                      >
-                        <span className="sr-only">Selecionar {template.name}</span>
-                      </Checkbox>
-                      <Button
-                        variant="outline"
-                        type="button"
-                        iconOnly
-                        aria-label={`Editar ${template.name}`}
-                        title="Editar"
-                        disabled={busy}
-                        onClick={() => begin(template, 'edit')}
-                      >
-                        <Pencil size={14} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        type="button"
-                        iconOnly
-                        aria-label={`Duplicar ${template.name}`}
-                        title="Duplicar"
-                        disabled={busy}
-                        onClick={() => void duplicate(template)}
-                      >
-                        <Copy size={14} aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant={deleting === template.id ? 'destructive' : 'outline'}
-                        type="button"
-                        iconOnly={deleting !== template.id}
-                        data-sound={deleting === template.id ? 'delete' : undefined}
-                        aria-label={
-                          deleting === template.id
-                            ? `Confirmar exclusão de ${template.name}`
-                            : `Excluir ${template.name}`
-                        }
-                        title={deleting === template.id ? 'Confirmar exclusão' : 'Excluir'}
-                        disabled={busy}
-                        onClick={() => void remove(template)}
-                      >
-                        {deleting === template.id ? 'Confirmar' : <Trash2 size={14} aria-hidden="true" />}
-                      </Button>
-                      {deleting === template.id && (
-                        <Button data-sound="back" variant="ghost" type="button" onClick={() => setDeleting('')}>
-                          {COMMON_TEXT.cancel}
-                        </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        className="task-template-use"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => begin(template, 'review')}
-                      >
-                        Usar
-                      </Button>
-                    </div>
-                    <div className="task-template-card-copy">
-                      <p className="task-template-card-title">{template.title}</p>
-                      {template.description.trim() && (
-                        <p className="task-template-card-description">
-                          {markdownToPlainText(template.description)}
-                        </p>
-                      )}
-                      <div className="task-template-meta">
-                        {tags
-                          .filter((tag) => template.tagIds.includes(tag.id))
-                          .map((tag) => (
-                            <span
-                              key={tag.id}
-                              className="ui-tag-chip"
-                              style={{ '--tag-color': tag.color } as React.CSSProperties}
-                            >
-                              {tag.name}
-                            </span>
-                          ))}
-                        {template.estimatedSeconds !== null && (
-                          <span className="task-template-meta-item">
-                            <Clock size={12} aria-hidden="true" />
-                            <span>
-                              <span className="sr-only">Estimativa: </span>
-                              {formatEstimate(template.estimatedSeconds)}
-                            </span>
-                          </span>
-                        )}
-                        {template.startScheduleMode !== null && (
-                          <span className="task-template-meta-item">
-                            <CalendarDays size={12} aria-hidden="true" />
-                            <span>
-                              Início:{' '}
-                              {describeDateSchedule(
-                                template.startScheduleMode,
-                                template.startDayOffset,
-                                template.startFixedTime,
-                                template.startElapsedMinutes
-                              )}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-                      <div className="task-template-meta">
-                        {template.dueScheduleMode !== null && (
-                          <span className="task-template-meta-item">
-                            <Flag size={12} aria-hidden="true" />
-                            <span>
-                              Prazo:{' '}
-                              {describeDateSchedule(
-                                template.dueScheduleMode,
-                                template.dueDayOffset,
-                                template.dueFixedTime,
-                                template.dueElapsedMinutes
-                              )}
-                            </span>
-                          </span>
-                        )}
-                        {template.subtasks.length > 0 && (
-                          <span className="task-template-meta-item">
-                            <ListChecks size={12} aria-hidden="true" />
-                            {template.subtasks.length}{' '}
-                            {template.subtasks.length === 1 ? 'subtarefa' : 'subtarefas'}
-                          </span>
-                        )}
-                        {template.priority && <span>Prioridade: {template.priority}</span>}
-                      </div>
-                    </div>
-                  </article>
-                ))}
+              ) : templates.length > 0 ? (
+                <div className="task-template-empty">
+                  <p>Nenhum modelo encontrado para “{search}”.</p>
+                </div>
+              ) : (
+                <div className="task-template-empty">
+                  <Plus size={20} />
+                  <p>
+                    Crie um modelo aqui ou salve uma tarefa existente como modelo pelos detalhes
+                    dela.
+                  </p>
+                </div>
+              )}
+              <div className="task-template-footer">
+                <Button data-sound="back" variant="secondary" type="button" onClick={onClose}>
+                  Fechar
+                </Button>
               </div>
-            ) : templates.length > 0 ? (
-              <div className="task-template-empty">
-                <p>Nenhum modelo encontrado para “{search}”.</p>
-              </div>
-            ) : (
-              <div className="task-template-empty">
-                <Plus size={20} />
-                <p>
-                  Crie um modelo aqui ou salve uma tarefa existente como modelo pelos detalhes dela.
+            </>
+          ) : content ? (
+            <form className="task-template-form" onSubmit={(event) => void save(event)}>
+              {mode === 'review' && (
+                <p className="setting-description">
+                  Revise os dados da tarefa. As alterações feitas aqui não modificam o modelo.
                 </p>
-              </div>
-            )}
-            <div className="task-template-footer">
-              <Button data-sound="back" variant="secondary" type="button" onClick={onClose}>
-                Fechar
-              </Button>
-            </div>
-          </>
-        ) : content ? (
-          <form className="task-template-form" onSubmit={(event) => void save(event)}>
-            {mode === 'review' && (
-              <p className="setting-description">
-                Revise os dados da tarefa. As alterações feitas aqui não modificam o modelo.
-              </p>
-            )}
-            <ContentSection
-              title="Informações gerais"
-              className="form-field full-field task-form-section task-description-section"
-            >
-              {mode === 'edit' && (
+              )}
+              <ContentSection
+                title="Informações gerais"
+                className="form-field full-field task-form-section task-description-section"
+              >
+                {mode === 'edit' && (
+                  <label className="form-field">
+                    <span>Nome do modelo</span>
+                    <Input
+                      required
+                      maxLength={MAX_TEMPLATE_NAME_LENGTH}
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  </label>
+                )}
                 <label className="form-field">
-                  <span>Nome do modelo</span>
+                  <span>Título da tarefa</span>
                   <Input
                     required
-                    maxLength={MAX_TEMPLATE_NAME_LENGTH}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </label>
-              )}
-              <label className="form-field">
-                <span>Título da tarefa</span>
-                <Input
-                  required
-                  maxLength={MAX_TASK_TITLE_LENGTH}
-                  value={content.title}
-                  onChange={(event) => updateContent({ title: event.target.value })}
-                />
-              </label>
-              <div className="form-field">
-                <span>Descrição</span>
-                <MarkdownDescription
-                  value={content.description}
-                  onChange={(description) => updateContent({ description })}
-                />
-              </div>
-            </ContentSection>
-            <ContentSection
-              collapsible
-              defaultCollapsed
-              title="Data e tempo"
-              className="form-field full-field task-form-section"
-            >
-              <TemplateDateFields
-                startScheduleMode={content.startScheduleMode}
-                startDayOffset={content.startDayOffset}
-                startFixedTime={content.startFixedTime}
-                startElapsedMinutes={content.startElapsedMinutes}
-                dueScheduleMode={content.dueScheduleMode}
-                dueDayOffset={content.dueDayOffset}
-                dueFixedTime={content.dueFixedTime}
-                dueElapsedMinutes={content.dueElapsedMinutes}
-                onStartChange={(value) => updateContent(value)}
-                onDueChange={(value) => updateContent(value)}
-              />
-              <label className="form-field">
-                <span>Estimativa</span>
-                <Input
-                  inputMode="text"
-                  placeholder="Ex.: 1h 20m"
-                  value={estimate}
-                  onChange={(event) => setEstimate(event.target.value)}
-                />
-              </label>
-            </ContentSection>
-            <ContentSection
-              collapsible
-              defaultCollapsed
-              title="Marcadores"
-              className="form-field full-field task-form-section"
-            >
-              <div className="task-template-field-grid">
-                <label className="form-field">
-                  <span>Prioridade</span>
-                  <SelectPicker
-                    label="Prioridade"
-                    value={content.priority ?? ''}
-                    options={priorities}
-                    onChange={(value) =>
-                      updateContent({ priority: (value || null) as TaskPriority | null })
-                    }
+                    maxLength={MAX_TASK_TITLE_LENGTH}
+                    value={content.title}
+                    onChange={(event) => updateContent({ title: event.target.value })}
                   />
                 </label>
                 <div className="form-field">
-                  <span>Tags</span>
-                  <TagMultiSelect
-                    tags={tags}
-                    value={content.tagIds}
-                    onChange={(tagIds) => updateContent({ tagIds })}
+                  <span>Descrição</span>
+                  <MarkdownDescription
+                    value={content.description}
+                    onChange={(description) => updateContent({ description })}
                   />
                 </div>
-              </div>
-            </ContentSection>
-            <ContentSection
-              collapsible
-              defaultCollapsed
-              title="Subtarefas"
-              className="form-field full-field task-form-section"
-            >
-              <div className="task-template-subtasks">
-                <div className="task-template-subtasks-heading">
-                  <p className="setting-description">
-                    {content.subtasks.length} subtarefas neste modelo.
-                  </p>
-                  <Button
-                    variant="outline"
-                    type="button"
-                    onClick={() => {
-                      updateContent({ subtasks: [...content.subtasks, emptySubtask()] })
-                    }}
-                  >
-                    <Plus size={14} /> Adicionar
-                  </Button>
-                </div>
-                {content.subtasks.map((item, index) => (
-                  <div className="task-template-subtask-row" key={index}>
-                    <Input
-                      required
-                      maxLength={MAX_TASK_TITLE_LENGTH}
-                      aria-label={`Título da subtarefa ${index + 1}`}
-                      placeholder={`Subtarefa ${index + 1}`}
-                      value={item.title}
-                      onChange={(event) => updateSubtask(index, { title: event.target.value })}
+              </ContentSection>
+              <ContentSection
+                collapsible
+                defaultCollapsed
+                title="Data e tempo"
+                className="form-field full-field task-form-section"
+              >
+                <TemplateDateFields
+                  startScheduleMode={content.startScheduleMode}
+                  startDayOffset={content.startDayOffset}
+                  startFixedTime={content.startFixedTime}
+                  startElapsedMinutes={content.startElapsedMinutes}
+                  dueScheduleMode={content.dueScheduleMode}
+                  dueDayOffset={content.dueDayOffset}
+                  dueFixedTime={content.dueFixedTime}
+                  dueElapsedMinutes={content.dueElapsedMinutes}
+                  onStartChange={(value) => updateContent(value)}
+                  onDueChange={(value) => updateContent(value)}
+                />
+                <label className="form-field">
+                  <span>Estimativa</span>
+                  <Input
+                    inputMode="text"
+                    placeholder="Ex.: 1h 20m"
+                    value={estimate}
+                    onChange={(event) => setEstimate(event.target.value)}
+                  />
+                </label>
+              </ContentSection>
+              <ContentSection
+                collapsible
+                defaultCollapsed
+                title="Marcadores"
+                className="form-field full-field task-form-section"
+              >
+                <div className="task-template-field-grid">
+                  <label className="form-field">
+                    <span>Prioridade</span>
+                    <SelectPicker
+                      label="Prioridade"
+                      value={content.priority ?? ''}
+                      options={priorities}
+                      onChange={(value) =>
+                        updateContent({ priority: (value || null) as TaskPriority | null })
+                      }
                     />
+                  </label>
+                  <div className="form-field">
+                    <span>Tags</span>
+                    <TagMultiSelect
+                      tags={tags}
+                      value={content.tagIds}
+                      onChange={(tagIds) => updateContent({ tagIds })}
+                    />
+                  </div>
+                </div>
+              </ContentSection>
+              <ContentSection
+                collapsible
+                defaultCollapsed
+                title="Subtarefas"
+                className="form-field full-field task-form-section"
+              >
+                <div className="task-template-subtasks">
+                  <div className="task-template-subtasks-heading">
+                    <p className="setting-description">
+                      {content.subtasks.length} subtarefas neste modelo.
+                    </p>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       type="button"
-                      aria-label={`Remover subtarefa ${index + 1}`}
                       onClick={() => {
-                        updateContent({
-                          subtasks: content.subtasks.filter((_, itemIndex) => itemIndex !== index)
-                        })
+                        updateContent({ subtasks: [...content.subtasks, emptySubtask()] })
                       }}
                     >
-                      <Trash2 size={14} />
+                      <Plus size={14} /> Adicionar
                     </Button>
                   </div>
-                ))}
+                  {content.subtasks.map((item, index) => (
+                    <div className="task-template-subtask-row" key={index}>
+                      <Input
+                        required
+                        maxLength={MAX_TASK_TITLE_LENGTH}
+                        aria-label={`Título da subtarefa ${index + 1}`}
+                        placeholder={`Subtarefa ${index + 1}`}
+                        value={item.title}
+                        onChange={(event) => updateSubtask(index, { title: event.target.value })}
+                      />
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        aria-label={`Remover subtarefa ${index + 1}`}
+                        onClick={() => {
+                          updateContent({
+                            subtasks: content.subtasks.filter((_, itemIndex) => itemIndex !== index)
+                          })
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </ContentSection>
+              {error && (
+                <p className="task-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="task-template-footer">
+                <Button
+                  data-sound="back"
+                  variant="secondary"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setMode('list')
+                    setError('')
+                  }}
+                >
+                  <ArrowLeft size={14} /> Voltar
+                </Button>
+                <Button variant="primary" type="submit" disabled={busy}>
+                  {busy
+                    ? COMMON_TEXT.saving
+                    : mode === 'review'
+                      ? 'Criar tarefa'
+                      : target
+                        ? 'Salvar modelo'
+                        : 'Criar modelo'}
+                </Button>
               </div>
-            </ContentSection>
-            {error && (
-              <p className="task-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="task-template-footer">
-              <Button data-sound="back"
-                variant="secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setMode('list')
-                  setError('')
-                }}
-              >
-                <ArrowLeft size={14} /> Voltar
-              </Button>
-              <Button variant="primary" type="submit" disabled={busy}>
-                {busy
-                  ? COMMON_TEXT.saving
-                  : mode === 'review'
-                    ? 'Criar tarefa'
-                    : target
-                      ? 'Salvar modelo'
-                      : 'Criar modelo'}
-              </Button>
-            </div>
-          </form>
-        ) : null}
-        {error && mode === 'list' && (
-          <p className="task-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    </Modal>
+            </form>
+          ) : null}
+          {error && mode === 'list' && (
+            <p className="task-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      </Modal>
+      {boardOpen && content && (
+        // Fora do diálogo na árvore do React, para os cliques do mural não chegarem nele.
+        <TaskBoard
+          draft={{
+            title: name || content.title || 'Novo modelo',
+            content: content.board ?? null,
+            onChange: (board) => updateContent({ board })
+          }}
+          onClose={() => setBoardOpen(false)}
+        />
+      )}
+    </>
   )
 }
