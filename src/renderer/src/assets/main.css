@@ -389,6 +389,12 @@ body {
   min-height: calc(100vh - var(--titlebar-height, 0px));
   margin: 0;
 }
+/* Contorno de foco dos campos no tom do tema, no lugar do branco do navegador.
+   Especificidade zero: campos com estilo próprio continuam valendo. */
+:where(input, textarea, select):where(:focus-visible) {
+  outline: 2px solid var(--primary-border);
+  outline-offset: 0;
+}
 button {
   color: inherit;
   font: inherit;
