@@ -563,6 +563,16 @@ app
 
     // Development notifications use Electron's executable identity on Windows.
     electronApp.setAppUserModelId(is.dev ? process.execPath : 'com.guil.desktop')
+    // O player do YouTube recusa páginas sem origem HTTP (file://). A API dele pede que
+    // aplicativos de desktop se identifiquem pelo appId no Referer.
+    session.defaultSession.webRequest.onBeforeSendHeaders(
+      { urls: ['https://www.youtube-nocookie.com/*'] },
+      (details, callback) => {
+        callback({
+          requestHeaders: { ...details.requestHeaders, Referer: 'https://com.guil.desktop' }
+        })
+      }
+    )
     session.defaultSession.setPermissionRequestHandler(
       (webContents, permission, callback, details) => {
         const requestingUrl = (() => {
@@ -574,6 +584,14 @@ app
         })()
         if (!requestingUrl) {
           callback(false)
+          return
+        }
+        // Tela cheia do vídeo incorporado no mural.
+        if (
+          permission === 'fullscreen' &&
+          requestingUrl.origin === 'https://www.youtube-nocookie.com'
+        ) {
+          callback(true)
           return
         }
         const trustedRenderer =

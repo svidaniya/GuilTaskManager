@@ -33,6 +33,7 @@ import { RoutinesPage } from './pages/RoutinesPage'
 import { WorkspaceProvider } from './features/workspaces/WorkspaceProvider'
 import { WorkspaceTabs } from './features/workspaces/WorkspaceTabs'
 import { useWorkspaces } from './features/workspaces/workspaceContext'
+import { OPEN_TASK_EVENT } from './features/board/boardEvents'
 import { playUiSound } from './components/uiSounds'
 import {
   WORKSPACE_MUSIC_PREVIEW_EVENT,
@@ -154,39 +155,50 @@ function AppContent({
     setNotificationTaskId(null)
     setNotificationWorkspaceId(null)
   }, [])
-  useEffect(
-    () =>
-      window.api.notifications.onNavigate((target) => {
-        if (target.section !== 'home') {
-          setSection(target.section)
-          setNotificationTaskId(null)
-          setNotificationWorkspaceId(null)
-          return
-        }
-        const taskId = target.taskId ?? null
-        if (!taskId) {
-          setSection('home')
-          setNotificationTaskId(null)
-          setNotificationWorkspaceId(null)
-          return
-        }
-        const targetWorkspaceId = target.workspaceId ?? activeWorkspaceId
-        if (targetWorkspaceId !== activeWorkspaceId) {
-          if (!workspaces.some((workspace) => workspace.id === targetWorkspaceId)) {
-            setNavigationNotice('A tarefa deste lembrete não está mais disponível.')
-            return
-          }
-          if (!selectWorkspace(targetWorkspaceId)) {
-            setNavigationNotice('Não foi possível abrir o workspace desta tarefa.')
-            return
-          }
-        }
+  useEffect(() => {
+    const navigate = (target: {
+      section: Section
+      taskId?: string | null
+      workspaceId?: string | null
+    }): void => {
+      if (target.section !== 'home') {
+        setSection(target.section)
+        setNotificationTaskId(null)
+        setNotificationWorkspaceId(null)
+        return
+      }
+      const taskId = target.taskId ?? null
+      if (!taskId) {
         setSection('home')
-        setNotificationTaskId(taskId)
-        setNotificationWorkspaceId(targetWorkspaceId)
-      }),
-    [activeWorkspaceId, selectWorkspace, workspaces]
-  )
+        setNotificationTaskId(null)
+        setNotificationWorkspaceId(null)
+        return
+      }
+      const targetWorkspaceId = target.workspaceId ?? activeWorkspaceId
+      if (targetWorkspaceId !== activeWorkspaceId) {
+        if (!workspaces.some((workspace) => workspace.id === targetWorkspaceId)) {
+          setNavigationNotice('A tarefa deste lembrete não está mais disponível.')
+          return
+        }
+        if (!selectWorkspace(targetWorkspaceId)) {
+          setNavigationNotice('Não foi possível abrir o workspace desta tarefa.')
+          return
+        }
+      }
+      setSection('home')
+      setNotificationTaskId(taskId)
+      setNotificationWorkspaceId(targetWorkspaceId)
+    }
+    // "Ir para a tarefa", pedido de dentro de um mural.
+    const openTask = (event: Event): void =>
+      navigate({ section: 'home', ...(event as CustomEvent).detail })
+    window.addEventListener(OPEN_TASK_EVENT, openTask)
+    const unsubscribe = window.api.notifications.onNavigate(navigate)
+    return () => {
+      window.removeEventListener(OPEN_TASK_EVENT, openTask)
+      unsubscribe()
+    }
+  }, [activeWorkspaceId, selectWorkspace, workspaces])
   const [version, setVersion] = useState('')
   const [pomodoroToast, setPomodoroToast] = useState('')
   const [switchProfilePending, setSwitchProfilePending] = useState(false)

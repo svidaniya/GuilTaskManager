@@ -84,11 +84,19 @@ model Task {
   timeEntries                 TimeEntry[]
   timeAdjustments             TimeAdjustment[]
   routineExecutions           RoutineExecution[]
+  board                       TaskBoard?
 
   @@index([position, createdAt])
   @@index([parentTaskId, position, createdAt])
   @@index([statusName])
   @@index([workspaceId, parentTaskId, position, createdAt])
+}
+
+model TaskBoard {
+  taskId    String   @id
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  content   Json
+  updatedAt DateTime @updatedAt
 }
 
 model Tag {

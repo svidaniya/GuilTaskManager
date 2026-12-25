@@ -13,12 +13,14 @@ import {
   BookmarkPlus,
   Flag,
   FolderInput,
+  Network,
   Pencil,
   Plus,
   Trash2,
   X
 } from 'lucide-react'
 import { Modal } from '../../components/Modal'
+import { TaskBoard } from '../board/TaskBoard'
 import { useModalExitAnimation } from '../../components/useModalExitAnimation'
 import { playUiSound } from '../../components/uiSounds'
 import type {
@@ -112,6 +114,7 @@ export function TaskDetailsDialog({
   }
   const [title, setTitle] = useState(task.title)
   const [isEditing, setIsEditing] = useState(false)
+  const [showBoard, setShowBoard] = useState(false)
   const [description, setDescription] = useState(() => normalizeTaskDescription(task.description))
   const [showTemplateSave, setShowTemplateSave] = useState(false)
   const [templateName, setTemplateName] = useState(task.title)
@@ -271,6 +274,18 @@ export function TaskDetailsDialog({
             <h2 id="task-dialog-title">{isEditing ? 'Editar tarefa' : 'Visualizar tarefa'}</h2>
           </div>
           <div className="task-dialog-header-actions">
+            {!isEditing && (
+              <Button
+                variant="ghost"
+                type="button"
+                iconOnly
+                aria-label="Abrir mural"
+                title="Abrir mural"
+                onClick={() => setShowBoard(true)}
+              >
+                <Network size={16} aria-hidden="true" />
+              </Button>
+            )}
             {!isEditing && (
               <Button
                 variant="ghost"
@@ -758,6 +773,8 @@ export function TaskDetailsDialog({
           </div>
         )}
       </section>
+
+      {showBoard && <TaskBoard task={task} onClose={() => setShowBoard(false)} />}
 
       {showTemplateSave && (
         <Modal

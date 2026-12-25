@@ -43,7 +43,7 @@ test('o Geral mostra as tarefas de todos os workspaces sem mudar o isolamento', 
     await data.storage.set('guil.taskFilters', filters)
 
     const exported = await call('/profile/export')
-    assert.equal(exported.formatVersion, 2)
+    assert.equal(exported.formatVersion, 3)
     assert.equal(exported.settings['guil.taskFilters'], undefined)
     assert.equal(exported.settings['app.preferences'].taskOrganization, undefined)
 

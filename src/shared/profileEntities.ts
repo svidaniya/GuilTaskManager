@@ -3,6 +3,7 @@ export const PROFILE_ENTITY_KEYS = [
   'taskStatuses',
   'tags',
   'tasks',
+  'taskBoards',
   'taskTags',
   'timeEntries',
   'timeAdjustments',
@@ -25,6 +26,7 @@ export const PROFILE_ENTITIES: readonly ProfileEntityMeta[] = [
   { key: 'taskStatuses', singular: 'status', plural: 'status', diffLabel: 'Status' },
   { key: 'tags', singular: 'tag', plural: 'tags', diffLabel: 'Tags' },
   { key: 'tasks', singular: 'tarefa', plural: 'tarefas', diffLabel: 'Tarefas' },
+  { key: 'taskBoards', singular: 'mural', plural: 'murais', diffLabel: 'Murais' },
   {
     key: 'taskTags',
     singular: 'vínculo de tag',

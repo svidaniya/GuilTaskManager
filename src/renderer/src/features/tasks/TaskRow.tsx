@@ -1,4 +1,5 @@
 import { TaskOrigin } from './TaskOrigin'
+import { BoardButton } from '../board/BoardButton'
 import { TaskOriginContext } from './originContext'
 import { useContext } from 'react'
 import { data as apiData } from '../../api/data'
@@ -200,6 +201,7 @@ export function TaskRow({
               </button>
             </>
           )}
+          <BoardButton task={task} />
           <button
             className="task-icon-action delete-action"
             type="button"

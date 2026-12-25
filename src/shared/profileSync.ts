@@ -1,7 +1,7 @@
 import type { WorkspaceIcon } from './workspace'
 import type { ProfileEntityKey } from './profileEntities'
 
-export const PROFILE_JSON_FORMAT_VERSION = 2
+export const PROFILE_JSON_FORMAT_VERSION = 3
 export const GENERAL_WORKSPACE_TIMESTAMP = '1970-01-01T00:00:00.000Z'
 
 export interface ProfileWorkspace {
@@ -45,6 +45,12 @@ export interface ProfileTask {
   completedAt: string | null
   completeWhenSubtasksComplete: boolean
   parentTaskId: string | null
+}
+
+export interface ProfileTaskBoard {
+  taskId: string
+  content: import('./board').BoardContent
+  updatedAt: string
 }
 
 export interface ProfileTaskTag {
@@ -121,6 +127,7 @@ export interface ProfileJson {
   taskStatuses: ProfileTaskStatus[]
   tags: ProfileTag[]
   tasks: ProfileTask[]
+  taskBoards: ProfileTaskBoard[]
   taskTags: ProfileTaskTag[]
   timeEntries: ProfileTimeEntry[]
   timeAdjustments: ProfileTimeAdjustment[]

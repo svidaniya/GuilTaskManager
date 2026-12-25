@@ -116,7 +116,12 @@ export function profileDatabasePath(config: ApiConfig, id: string): string {
     throw new Error('Perfil inválido.')
   return join(config.userDataPath, 'api', 'profiles', `${id}.sqlite`)
 }
-export const API_JSON_LIMIT = '4mb'
+/**
+ * Tamanho máximo de uma requisição à API local. Vale para salvar um mural (que vai inteiro
+ * a cada gravação) e para importar um backup. Maior: aceita murais maiores, mas cada
+ * gravação deles pesa mais.
+ */
+export const API_JSON_LIMIT = '8mb'
 export const ROUTINE_POLL_INTERVAL = 60_000
 export const AUTO_BACKUP_POLL_INTERVAL = 1_000
 

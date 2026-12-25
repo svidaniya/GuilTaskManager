@@ -24,6 +24,7 @@ import {
   ProfileRoutineExecution,
   ProfileTag,
   ProfileTask,
+  ProfileTaskBoard,
   ProfileTaskStatus,
   ProfileTaskTag,
   ProfileTaskTemplate,
@@ -42,6 +43,7 @@ import {
   type RoutineItemStatus,
   type TaskTemplateContent
 } from '../shared/task'
+import { validateBoardContent } from '../shared/board'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -500,6 +502,23 @@ export function validateTasks(
       invalid('A subtarefa deve pertencer ao mesmo workspace da tarefa pai.')
   }
   return tasks
+}
+
+export function validateTaskBoards(value: unknown, taskIds: Set<string>): ProfileTaskBoard[] {
+  const ids = new Set<string>()
+  return asList(value, 'A lista "taskBoards" é obrigatória.').map((raw, index) => {
+    const item = asRecord(raw, `Mural ${index + 1} inválido.`)
+    onlyKeys(item, ['taskId', 'content', 'updatedAt'], `taskBoards[${index}]`)
+    const taskId = asUuid(item.taskId, 'Tarefa do mural inválida.')
+    if (!taskIds.has(taskId)) invalid(`O mural ${index + 1} referencia uma tarefa inexistente.`)
+    if (ids.has(taskId)) invalid('Uma tarefa aparece com mais de um mural.')
+    ids.add(taskId)
+    return {
+      taskId,
+      content: validateBoardContent(item.content),
+      updatedAt: asDate(item.updatedAt, 'A data de atualização do mural é inválida.')
+    }
+  })
 }
 
 export function validateTaskTags(

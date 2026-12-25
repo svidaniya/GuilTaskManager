@@ -1,0 +1,1385 @@
+.task-board {
+  position: fixed;
+  z-index: 150;
+  inset: 0;
+  top: var(--titlebar-height, 0px);
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  outline: none;
+  animation: task-board-enter 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes task-board-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+:root[data-reduce-motion='true'] .task-board {
+  animation: none;
+}
+
+.task-board-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.task-board-title {
+  flex: 1;
+  min-width: 0;
+}
+.task-board-title .eyebrow {
+  margin: 0 0 2px;
+}
+.task-board-title h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-board-status {
+  color: var(--success);
+  font-size: 11px;
+}
+.task-board-status.saving {
+  color: var(--muted);
+}
+.task-board-status.error {
+  color: var(--danger);
+}
+.task-board-zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  font-size: 11px;
+}
+.task-board-zoom span {
+  min-width: 38px;
+  text-align: center;
+}
+.task-board-zoom button,
+.board-card button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: var(--cursor-pointer, pointer);
+}
+.task-board-zoom button:hover,
+.board-card button:hover {
+  background: var(--surface-hover);
+}
+.task-board-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.task-board-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.task-board-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 8px;
+  border-right: 1px solid var(--border-soft);
+  background: var(--sidebar);
+}
+.task-board-rail button {
+  display: flex;
+  width: 58px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: var(--cursor-grab, grab);
+}
+.task-board-rail button:hover:not(:disabled) {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.task-board-canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  cursor: var(--cursor-grab, grab);
+  touch-action: none;
+}
+.task-board-canvas.is-link-hover {
+  cursor: var(--cursor-pointer, pointer);
+}
+.task-board.is-busy .task-board-canvas {
+  cursor: var(--cursor-grabbing, grabbing);
+  user-select: none;
+}
+/* O iframe engoliria os movimentos do ponteiro e pesaria no repaint durante o gesto. */
+.task-board.is-busy iframe,
+.task-board-canvas.is-moving .board-video iframe {
+  pointer-events: none;
+  visibility: hidden;
+}
+.task-board-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+/* Ligações e blocos simples ficam no canvas; os cartões prontos vêm por cima. */
+.task-board-scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.task-board-empty {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  color: var(--subtle);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+[data-color='purple'] {
+  --board-color: #9a8cff;
+}
+[data-color='blue'] {
+  --board-color: #5aa7e8;
+}
+[data-color='green'] {
+  --board-color: #5fbf8a;
+}
+[data-color='yellow'] {
+  --board-color: #dcab3f;
+}
+[data-color='red'] {
+  --board-color: #e47272;
+}
+[data-color='pink'] {
+  --board-color: #dd7bb5;
+}
+
+.board-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--board-color, var(--border)) 70%, var(--border));
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--board-color, var(--surface-raised)) 9%,
+    var(--surface-raised)
+  );
+  box-shadow: 0 8px 22px #0003;
+  cursor: var(--cursor-default, default);
+}
+/* O cartão surge por cima do bloco simples que o canvas continua desenhando. */
+.board-card:not(.board-card-text, .board-card-group, .board-card-flashcard) {
+  animation: board-card-reveal 150ms ease-out both;
+}
+@keyframes board-card-reveal {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-reduce-motion='true'] .board-card {
+  animation: none;
+}
+.board-card.link-target {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-border);
+}
+.board-card-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--muted);
+  cursor: var(--cursor-move, move);
+}
+.board-card input:not([type='checkbox']),
+.board-card textarea {
+  min-width: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+}
+.board-card .board-card-title {
+  flex: 1;
+  font-weight: 600;
+}
+.board-card-picker {
+  position: absolute;
+  z-index: 2;
+  top: 34px;
+  right: 6px;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 10px 24px #0006;
+}
+.board-card-picker [role='group'] {
+  display: flex;
+  gap: 5px;
+}
+.board-card .board-swatch {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--board-color, var(--surface));
+}
+.board-card .board-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--foreground);
+}
+.board-card .board-card-picker input {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+}
+.board-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 10px;
+}
+.board-card textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  line-height: 1.5;
+}
+.board-card-code textarea {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre;
+}
+.board-card-quote textarea {
+  padding-left: 10px;
+  border-left: 3px solid var(--board-color, var(--primary));
+  border-radius: 0;
+  font-size: 13px;
+  font-style: italic;
+}
+.board-card-label {
+  position: absolute;
+  top: -9px;
+  left: 10px;
+  padding: 1px 8px;
+  border: 1px solid var(--board-color, var(--border));
+  border-radius: var(--badge-radius);
+  background: var(--surface-raised);
+  font-size: 10px;
+}
+/* Cada bolinha tem uma área de aproximação maior, quase toda fora do bloco;
+   ela só aparece quando o ponteiro chega ali. */
+.board-card .board-card-port {
+  position: absolute;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  cursor: var(--cursor-crosshair, crosshair);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.board-card-port::after {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--background);
+  content: '';
+}
+/* Vence o fundo que os demais botões do bloco ganham ao passar o mouse. */
+.board-card .board-card-port:hover {
+  background: none;
+}
+.board-card .board-card-port:hover::after {
+  background: var(--primary);
+}
+.board-card-port.top {
+  top: -20px;
+  left: calc(50% - 14px);
+}
+.board-card-port.top::after {
+  top: 13px;
+  left: 7px;
+}
+.board-card-port.bottom {
+  bottom: -20px;
+  left: calc(50% - 14px);
+}
+.board-card-port.bottom::after {
+  bottom: 13px;
+  left: 7px;
+}
+.board-card-port.left {
+  top: calc(50% - 14px);
+  left: -20px;
+}
+.board-card-port.left::after {
+  top: 7px;
+  left: 13px;
+}
+.board-card-port.right {
+  top: calc(50% - 14px);
+  right: -20px;
+}
+.board-card-port.right::after {
+  top: 7px;
+  right: 13px;
+}
+.board-card .board-card-port:hover,
+.board-card .board-card-port:focus-visible,
+/* Ao puxar uma ligação, o bloco de destino mostra onde ela pode chegar. */
+.board-card.link-target .board-card-port {
+  opacity: 1;
+}
+.board-card-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  border-right: 2px solid var(--subtle);
+  border-bottom: 2px solid var(--subtle);
+  border-radius: 0 0 7px;
+  cursor: var(--cursor-nwse-resize, nwse-resize);
+}
+
+.board-checklist {
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--muted);
+}
+.board-checklist li input:not([type='checkbox']) {
+  flex: 1;
+}
+.board-checklist li.done input:not([type='checkbox']) {
+  color: var(--subtle);
+  text-decoration: line-through;
+}
+
+.board-url-field {
+  display: grid;
+  gap: 4px;
+}
+.board-card .board-url-field input {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+}
+.board-url-field small,
+.board-media-error {
+  color: var(--danger);
+  font-size: 11px;
+}
+.board-link-url {
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-image,
+.board-video,
+.board-media-error {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+}
+.board-image {
+  width: 100%;
+  object-fit: contain;
+}
+.board-video {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #000;
+}
+.board-video iframe,
+.board-card .board-video > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.board-card .board-video > button {
+  justify-content: center;
+  padding: 0;
+  color: #fff;
+}
+.board-video img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.board-video svg {
+  position: relative;
+  filter: drop-shadow(0 2px 8px #000);
+}
+
+/* Foco no mesmo tom dos campos do app, seguindo a cor do bloco. */
+.board-card input:not([type='checkbox']):focus,
+.board-card textarea:focus {
+  outline: 0;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--board-color, var(--primary)) 55%, transparent);
+  background: color-mix(in srgb, var(--board-color, var(--primary)) 8%, transparent);
+}
+.board-card-quote textarea:focus {
+  box-shadow: none;
+}
+.board-card input[type='checkbox'] {
+  accent-color: var(--board-color, var(--primary));
+}
+
+.board-minimap {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sidebar) 92%, transparent);
+  box-shadow: 0 8px 22px #0004;
+  cursor: var(--cursor-pointer, pointer);
+  touch-action: none;
+}
+
+/* Visualização: o bloco inteiro arrasta e nada é editável. */
+.board-card:not(.editing) {
+  cursor: var(--cursor-move, move);
+}
+.board-card:not(.editing) .board-card-header {
+  cursor: inherit;
+}
+.board-card span.board-card-title {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-card-copy {
+  overflow: auto;
+  min-height: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.board-card-code .board-card-copy {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre;
+}
+.board-card-quote .board-card-copy {
+  padding-left: 10px;
+  border-left: 3px solid var(--board-color, var(--primary));
+  font-size: 13px;
+  font-style: italic;
+}
+.board-checklist li span {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--foreground);
+}
+.board-checklist li.done span {
+  color: var(--subtle);
+  text-decoration: line-through;
+}
+.board-card .board-change-url {
+  align-self: flex-end;
+  color: var(--primary);
+  font-size: 11px;
+}
+
+/* Ações do topo só aparecem com o mouse no bloco (ou pelo teclado). */
+.board-card-header button {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.board-card:hover .board-card-header button,
+.board-card-header button:focus-visible,
+.board-card-header button[aria-expanded='true'] {
+  opacity: 1;
+}
+
+/* Uma coluna só; com pouca altura, a barra rola. */
+.task-board-rail {
+  flex: none;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.task-board-rail button {
+  flex: none;
+}
+
+.board-block-actions,
+.board-block-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.board-card .board-block-actions button,
+.board-card button:disabled {
+  opacity: 0.4;
+}
+.board-card .board-block-row input {
+  width: 76px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+}
+
+/* Contador */
+.board-counter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.board-counter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.board-counter-row p {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+}
+.board-counter-row strong {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.board-counter-row span,
+.board-counter small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.board-counter-row span {
+  margin-left: 6px;
+}
+.board-counter small {
+  text-align: center;
+}
+.board-card .board-step {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--board-color, var(--primary)) 45%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--board-color, var(--primary)) 14%, transparent);
+  color: var(--board-color, var(--primary));
+  transition:
+    transform 90ms ease,
+    background 120ms ease;
+}
+.board-card .board-step:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--board-color, var(--primary)) 30%, transparent);
+}
+.board-card .board-step:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.board-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.board-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--board-color, var(--primary)) 65%, transparent),
+    var(--board-color, var(--primary))
+  );
+  transition: width 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.board-counter-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.board-counter-fields label,
+.board-flash-field {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.board-card .board-counter-fields input,
+.board-card .board-flash-field textarea,
+.board-card input.board-date-input {
+  width: 100%;
+  background: var(--surface);
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Prazo, como uma folha de calendário */
+.board-date {
+  --tone: var(--success);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: auto;
+}
+.board-date.soon {
+  --tone: var(--today);
+}
+.board-date.overdue {
+  --tone: var(--danger);
+}
+.board-date time {
+  display: grid;
+  width: 60px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: center;
+}
+.board-date time span {
+  padding: 2px 0;
+  background: var(--tone);
+  color: #111214;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.board-date time strong {
+  padding: 4px 0 6px;
+  font-size: 26px;
+  line-height: 1;
+}
+.board-date > div {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.board-date b {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.board-date em {
+  padding: 2px 10px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+  color: var(--tone);
+  font-size: 11px;
+  font-style: normal;
+}
+
+/* Cronômetro */
+.board-timer {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  margin: auto;
+  text-align: center;
+}
+.board-timer strong {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.board-timer.running strong {
+  color: var(--board-color, var(--primary));
+  animation: board-pulse 2s ease-in-out infinite;
+}
+@keyframes board-pulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+.board-timer small {
+  color: var(--danger);
+  font-size: 11px;
+}
+.board-card .board-timer button {
+  padding: 6px 16px;
+  border: 1px solid var(--primary-border);
+  border-radius: 20px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 12px;
+}
+
+/* Carta que vira: na visualização ela ocupa o bloco todo. */
+.board-card-flashcard:not(.editing) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.board-card-flashcard:not(.editing) .board-card-header {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 4px;
+  left: 4px;
+  border: 0;
+  pointer-events: none;
+}
+.board-card-flashcard:not(.editing) .board-card-header > :not(button) {
+  visibility: hidden;
+}
+.board-card-flashcard:not(.editing) .board-card-header button {
+  margin-left: 0;
+  pointer-events: auto;
+}
+.board-card-flashcard:not(.editing) .board-card-header span.board-card-title {
+  flex: 1;
+}
+.board-card-flashcard:not(.editing) .board-card-body {
+  padding: 0;
+}
+.board-flip {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  outline-offset: 3px;
+  perspective: 900px;
+}
+.board-flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.board-flip.flipped .board-flip-card {
+  transform: rotateY(180deg);
+}
+.board-face {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  inset: 0;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--board-color, var(--primary)) 40%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--board-color, var(--primary)) 16%, var(--surface-raised)),
+    var(--surface-raised) 70%
+  );
+  box-shadow: 0 10px 26px #0004;
+  text-align: center;
+  backface-visibility: hidden;
+}
+.board-face.back {
+  background: linear-gradient(
+    205deg,
+    color-mix(in srgb, var(--board-color, var(--primary)) 34%, var(--surface-raised)),
+    color-mix(in srgb, var(--board-color, var(--primary)) 10%, var(--surface-raised))
+  );
+  transform: rotateY(180deg);
+}
+.board-face small {
+  color: var(--board-color, var(--primary));
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.board-face .board-card-copy {
+  width: 100%;
+  margin: auto 0;
+  font-size: 15px;
+  font-weight: 550;
+}
+.board-face em {
+  color: var(--subtle);
+  font-size: 10px;
+  font-style: normal;
+}
+:root[data-reduce-motion='true'] .board-flip-card {
+  transition: none;
+}
+
+/* Grupo: moldura atrás dos outros blocos. */
+.board-card-group {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--board-color, var(--primary)) 5%, transparent);
+  box-shadow: none;
+}
+.board-card-group .board-card-header {
+  border-bottom: 0;
+}
+
+/* Texto solto: flutua sobre o fundo, só com um contorno discreto sob o mouse. */
+.board-card-text.board-card {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.board-card-text.board-card:hover,
+.board-card-text.board-card.editing {
+  border: 1px dashed var(--border);
+}
+.board-card-text:not(.editing, :hover) .board-card-header {
+  visibility: hidden;
+}
+.board-card-text .board-card-header {
+  border-bottom: 0;
+}
+.board-card-text .board-card-body .board-card-copy,
+.board-card-text .board-card-body textarea {
+  color: var(--board-color, var(--foreground));
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.board-card-text[data-size='0'] .board-card-body :is(.board-card-copy, textarea) {
+  font-size: 13px;
+}
+.board-card-text[data-size='2'] .board-card-body :is(.board-card-copy, textarea) {
+  font-size: 28px;
+  font-weight: 650;
+}
+.board-card-text[data-size='3'] .board-card-body :is(.board-card-copy, textarea) {
+  font-size: 44px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.board-card .board-size {
+  width: 26px;
+  height: 26px;
+  justify-content: center;
+  border: 1px solid var(--border);
+}
+.board-card .board-size[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* A alça de redimensionar só aparece sob o mouse. */
+.board-card-resize {
+  opacity: 0;
+}
+.board-card:hover .board-card-resize {
+  opacity: 1;
+}
+
+.board-link-anchor {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+}
+.board-link-menu {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: 0 10px 28px #0007;
+  transform: translate(-50%, calc(-100% - 12px));
+  animation: board-pop 140ms ease-out both;
+}
+@keyframes board-pop {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+.board-link-menu button {
+  display: grid;
+  width: 30px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: var(--cursor-pointer, pointer);
+}
+.board-link-menu button:hover {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+.board-link-menu button[aria-pressed='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.board-link-menu hr {
+  width: 1px;
+  margin: 4px 2px;
+  border: 0;
+  background: var(--border);
+}
+
+/* O texto solto nunca ganha barra de rolagem: o que passar do bloco continua visível. */
+.board-card-text .board-card-body,
+.board-card-text .board-card-body .board-card-copy {
+  overflow: visible;
+}
+.board-card-text .board-card-body textarea {
+  scrollbar-width: none;
+}
+
+/* Bloco de tarefa: uma linha flutuante; o cabeçalho vira só os botões no canto. */
+.board-card-taskref .board-card-header {
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  right: 8px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+}
+.board-card-taskref:not(:hover, :focus-within) .board-card-header {
+  visibility: hidden;
+}
+.board-card-taskref .board-card-header > :not(button) {
+  display: none;
+}
+.board-card-taskref .board-card-header button[aria-label='Editar bloco'] {
+  display: none;
+}
+.board-card-taskref .board-card-resize {
+  cursor: var(--cursor-ew-resize, ew-resize);
+}
+.board-task {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+}
+.board-task-main {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.board-task-main strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.board-task.done strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.board-card .board-task-check {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--primary-border);
+  border-radius: 50%;
+  color: transparent;
+}
+.board-card .board-task-check:hover {
+  color: var(--primary);
+}
+.board-card .board-task.done .board-task-check {
+  border-color: var(--success);
+  background: var(--success);
+  color: #111214;
+}
+.board-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.board-task-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.board-task-meta .overdue {
+  color: var(--danger);
+}
+.board-card .board-task-meta .ui-select-trigger {
+  gap: 4px;
+  min-height: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--primary-border);
+  border-radius: 20px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 10px;
+}
+.board-task-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.board-card .board-task-actions button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.board-card .board-task-actions button:hover {
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+.board-task-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 10px;
+}
+.board-task-picker {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  font-size: 12px;
+}
+.board-card input.board-task-search {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.board-task-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  cursor: var(--cursor-default, default);
+  scrollbar-width: thin;
+}
+.board-card .board-task-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  flex: none;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--foreground);
+  text-align: left;
+}
+.board-card .board-task-option:hover,
+.board-card .board-task-option:focus-visible {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+.board-task-option > svg {
+  grid-row: span 2;
+  color: var(--muted);
+}
+.board-task-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-task-option small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.board-task-empty {
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Cartão de link */
+.board-link-cover {
+  display: grid;
+  flex: 1;
+  min-height: 46px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 8px;
+  background: linear-gradient(
+    135deg,
+    hsl(var(--link-hue) 45% 30%),
+    hsl(calc(var(--link-hue) + 50) 40% 18%)
+  );
+}
+.board-link-cover img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.board-link-cover b {
+  color: #fffc;
+  font-size: 30px;
+}
+.board-link-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.board-link-info > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.board-link-info strong {
+  font-size: 12px;
+}
+.board-link-info strong,
+.board-link-info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-link-info small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.board-link-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.board-link-icon img {
+  width: 16px;
+  height: 16px;
+}
+.board-card .board-link-info button {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  justify-content: center;
+  border: 1px solid var(--primary-border);
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.board-link-info + .board-card-copy {
+  flex: none;
+  max-height: 54px;
+}
+
+/* Ícones escuros de sites continuam visíveis. */
+.board-link-icon img {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+/* Edição do link: só os dois campos. */
+.board-card .board-link-field input,
+.board-card .board-link-field textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.board-card label.board-link-field:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* O nome do status aparece inteiro, e o menu (da largura do botão) também. */
+.board-card-taskref .board-task-meta .ui-select {
+  flex: none;
+  width: auto;
+}
+.board-card-taskref .board-task-meta .ui-select-trigger {
+  width: auto;
+  min-width: 118px;
+  justify-content: space-between;
+}
+.board-card-taskref .board-task-meta .ui-select-trigger span {
+  overflow: visible;
+}
+.board-card-taskref:not(:hover) .board-card-header {
+  visibility: hidden;
+}
+
+/* Nota em Markdown: os blocos cuidam do espaçamento, não as quebras do texto. */
+.board-card-copy.board-markdown {
+  flex: 1;
+  white-space: normal;
+}
+.board-markdown .markdown-preview {
+  font-size: 12px;
+}
+.board-markdown h1 {
+  font-size: 18px;
+}
+.board-markdown h2 {
+  font-size: 15px;
+}
+.board-markdown :is(h3, h4, h5, h6) {
+  font-size: 13px;
+}
+.board-markdown img {
+  max-width: 100%;
+}
+.board-markdown table {
+  width: 100%;
+}
+
+/* Seleção de vários blocos */
+.board-card.selected,
+.board-card-text.board-card.selected,
+.board-card-flashcard.selected {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.board-selection-area {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  border: 1px solid var(--primary);
+  border-radius: 4px;
+  background: var(--primary-soft);
+  pointer-events: none;
+}
+.board-selection-area.is-active {
+  display: block;
+}
+.board-selection-bar {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: 0 10px 28px #0007;
+  font-size: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.board-selection-bar button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.task-board-grid {
+  position: absolute;
+  /* Cobre a tela mesmo com o deslocamento negativo do padrão (maior pontinho: 48px). */
+  inset: -50px;
+  background-image: radial-gradient(var(--border) 1px, transparent 1.5px);
+  pointer-events: none;
+}
+.task-board-canvas.is-moving :is(.task-board-world, .task-board-grid) {
+  will-change: transform;
+}
+
+.board-selection-bar .board-selection-copy {
+  background: var(--primary-soft);
+  color: var(--primary);
+}

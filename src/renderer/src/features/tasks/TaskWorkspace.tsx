@@ -28,6 +28,7 @@ import { AppToast } from '../../components/AppToast'
 import { playUiSound } from '../../components/uiSounds'
 import { ConfirmationDialog } from '../../components/ConfirmationDialog'
 import { TaskDetailsDialog } from './TaskDetailsDialog'
+import { TASKS_CHANGED_EVENT, TRACKER_CHANGED_EVENT } from '../board/boardEvents'
 import { TaskFilters } from './TaskFilters'
 import { EMPTY_TASK_FILTERS, filterTasks, type TaskFiltersState } from './filterTasks'
 import { TaskRow } from './TaskRow'
@@ -54,11 +55,7 @@ import {
 } from '../workspaces/workspaceDataCache'
 import { GENERAL_WORKSPACE_ID } from '../../../../shared/workspace'
 import { TaskOriginContext } from './originContext'
-import {
-  getWorkspaceFilters,
-  loadWorkspaceFilters,
-  saveWorkspaceFilters
-} from './workspaceFilters'
+import { getWorkspaceFilters, loadWorkspaceFilters, saveWorkspaceFilters } from './workspaceFilters'
 
 // main.css: task-created 280ms + 40ms cleanup margin; task-removed 180ms + 10ms.
 const TASK_ENTER_CLEANUP_MS = 320
@@ -66,6 +63,14 @@ const TASK_REMOVE_WAIT_MS = 190
 
 type PendingTaskDeletion =
   { kind: 'task'; task: Task } | { kind: 'group'; groupName: string; tasks: Task[] }
+
+function findTask(tasks: Task[], id: string): Task | undefined {
+  for (const task of tasks) {
+    const found = task.id === id ? task : findTask(task.subtasks, id)
+    if (found) return found
+  }
+  return undefined
+}
 
 export function TaskWorkspace({
   notificationTaskId,
@@ -163,7 +168,7 @@ export function TaskWorkspace({
       .listView(workspaceId)
       .then((loadedTasks) => {
         if (cancelled) return
-        const task = loadedTasks.find((item) => item.id === notificationTaskId)
+        const task = findTask(loadedTasks, notificationTaskId)
         if (task) setSelectedTask(task)
         else setError('A tarefa desta notificação não foi encontrada.')
         onNotificationTaskOpened?.()
@@ -195,6 +200,18 @@ export function TaskWorkspace({
     () => initialCache?.tracker ?? { active: null, totals: {} }
   )
   const trackerMutationRef = useRef(0)
+  // O bloco de tempo do mural inicia e pausa o cronômetro fora desta tela.
+  useEffect(() => {
+    const refresh = (): void => {
+      void apiData.tracker.get().then((next) => {
+        setTracker(next)
+        setCachedTracker(next)
+      })
+    }
+    window.addEventListener(TRACKER_CHANGED_EVENT, refresh)
+    return () => window.removeEventListener(TRACKER_CHANGED_EVENT, refresh)
+  }, [])
+
   function commitTracker(next: TimeTrackerState): void {
     trackerMutationRef.current += 1
     setCachedTracker(next)
@@ -232,16 +249,8 @@ export function TaskWorkspace({
   const filteredTasks = filterTasks(tasks, filters, tracker, statuses, currentTime)
   const organizedTasks = sortTasks(filteredTasks, organization, tracker, currentTime)
   // A preferência é global, mas agrupar por workspace só faz sentido no Geral.
-  const groupBy =
-    organization.groupBy === 'workspace' && !isGeneral ? 'none' : organization.groupBy
-  const taskGroups = groupTasks(
-    organizedTasks,
-    groupBy,
-    statuses,
-    tags,
-    priorityLabel,
-    workspaces
-  )
+  const groupBy = organization.groupBy === 'workspace' && !isGeneral ? 'none' : organization.groupBy
+  const taskGroups = groupTasks(organizedTasks, groupBy, statuses, tags, priorityLabel, workspaces)
   const originNames = useMemo(
     () =>
       new Map(
@@ -459,10 +468,14 @@ export function TaskWorkspace({
         })
     }
     const unsubscribe = window.api.app.onRoutineTasksCreated(() => refreshTasks(true))
+    // Tarefas editadas de dentro de um mural.
+    const reload = (): void => refreshTasks()
+    window.addEventListener(TASKS_CHANGED_EVENT, reload)
     refreshTasks()
     return () => {
       ignore = true
       unsubscribe()
+      window.removeEventListener(TASKS_CHANGED_EVENT, reload)
     }
   }, [workspaceId])
 
@@ -688,7 +701,6 @@ export function TaskWorkspace({
           </div>
         </div>
       </div>
-
 
       <TaskFilters value={filters} onChange={setFilters} statuses={statuses} tags={tags}>
         <form className="task-create-form" onSubmit={createTask}>
@@ -930,8 +942,8 @@ export function TaskWorkspace({
           title={pendingDelete.kind === 'task' ? 'Excluir tarefa?' : 'Excluir agrupamento?'}
           message={
             pendingDelete.kind === 'task'
-              ? `Excluir “${pendingDelete.task.title}” permanentemente? Esta ação não pode ser desfeita.`
-              : `Excluir permanentemente ${pendingDelete.tasks.length} ${pendingDelete.tasks.length === 1 ? 'tarefa' : 'tarefas'} do agrupamento “${pendingDelete.groupName}”? Esta ação não pode ser desfeita.`
+              ? `Excluir “${pendingDelete.task.title}” permanentemente? O mural dela também será apagado. Esta ação não pode ser desfeita.`
+              : `Excluir permanentemente ${pendingDelete.tasks.length} ${pendingDelete.tasks.length === 1 ? 'tarefa' : 'tarefas'} do agrupamento “${pendingDelete.groupName}”, junto com os murais delas? Esta ação não pode ser desfeita.`
           }
           confirmLabel={pendingDelete.kind === 'task' ? 'Excluir tarefa' : 'Excluir tarefas'}
           onCancel={() => setPendingDelete(null)}

@@ -238,8 +238,28 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       201
     )
     // PART 3
+    const board = {
+      items: [
+        {
+          id: 'a',
+          type: 'note',
+          x: 10,
+          y: 20,
+          width: 260,
+          height: 180,
+          color: 'blue',
+          label: 'Ideia',
+          title: 'Capa',
+          text: 'Rascunho',
+          url: '',
+          entries: []
+        }
+      ],
+      links: []
+    }
+    await call(api, `/tasks/${task.id}/board`, 'PUT', board, source.id)
     const exported = await call(api, '/profile/export', 'GET', undefined, source.id)
-    assert.equal(exported.formatVersion, 2)
+    assert.equal(exported.formatVersion, 3)
     for (const key of PROFILE_ENTITY_KEYS) assert.ok(Array.isArray(exported[key]), key)
     assert.equal(exported.appVersion, config.appVersion)
     assert.equal(exported.profile.name, 'Origem')
@@ -265,6 +285,8 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     assert.equal(exported.tasks.find((item) => item.id === workChild.id).workspaceId, work.id)
     assert.equal(exported.tasks.find((item) => item.id === schoolTask.id).workspaceId, school.id)
     assert.deepEqual(exported.taskTags, [{ taskId: task.id, tagId: tag.id }])
+    assert.equal(exported.taskBoards.length, 1)
+    assert.deepEqual(exported.taskBoards[0].content, board)
     assert.equal(exported.timeEntries.length, 1)
     assert.equal(exported.timeAdjustments.length, 1)
     assert.equal(exported.taskTemplates.length, 1)
@@ -333,6 +355,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       taskStatuses: exported.taskStatuses.length,
       tags: 1,
       tasks: 5,
+      taskBoards: 1,
       taskTags: 1,
       timeEntries: 1,
       timeAdjustments: 1,
@@ -399,12 +422,12 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       api,
       '/profile/import',
       'POST',
-      { ...before, formatVersion: 3 },
+      { ...before, formatVersion: 4 },
       target.id,
       400
     )
     assert.equal(invalidVersion.code, 'UNSUPPORTED_FORMAT_VERSION')
-    assert.match(invalidVersion.message, /versão mais recente do GuiL \(formato 3\)/)
+    assert.match(invalidVersion.message, /versão mais recente do GuiL \(formato 4\)/)
     assert.match(invalidVersion.message, /Atualize o aplicativo/)
     assert.match(invalidVersion.message, /Nenhum dado foi alterado/)
     const missingVersionPayload = { ...before }
@@ -569,6 +592,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
       routines: before.routines.map(({ workspaceId, ...routine }) => routine)
     }
     delete v1.workspaces
+    delete v1.taskBoards
     const invalidV1 = await call(
       api,
       '/profile/import',
@@ -583,7 +607,7 @@ test('profile JSON exports, imports in another profile and rejects invalid data 
     assert.equal(v1Summary.tasks, 5)
     assert.equal(v1Summary.routines, 2)
     const migratedV1 = await call(api, '/profile/export', 'GET', undefined, target.id)
-    assert.equal(migratedV1.formatVersion, 2)
+    assert.equal(migratedV1.formatVersion, 3)
     assert.equal(migratedV1.workspaces.length, 1)
     assert.equal(migratedV1.workspaces[0].id, 'general')
     assert.ok(migratedV1.tasks.every((item) => item.workspaceId === 'general'))

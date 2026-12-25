@@ -6,6 +6,7 @@ import * as statusesModel from '../models/taskStatus.model'
 import * as tagsModel from '../models/tag.model'
 import * as tasksModel from '../models/task.model'
 import * as taskTagsModel from '../models/taskTag.model'
+import * as boardsModel from '../models/taskBoard.model'
 import * as entriesModel from '../models/timeEntry.model'
 import * as adjustmentsModel from '../models/timeAdjustment.model'
 import * as templatesModel from '../models/taskTemplate.model'
@@ -15,7 +16,8 @@ import {
   GENERAL_WORKSPACE_TIMESTAMP,
   type ProfileJson,
   type ProfileRoutine,
-  type ProfileTask
+  type ProfileTask,
+  type ProfileTaskBoard
 } from '../shared/profileSync'
 import {
   PROFILE_ENTITIES,
@@ -27,6 +29,7 @@ import {
   validateRoutines,
   validateStatuses,
   validateTags,
+  validateTaskBoards,
   validateTaskTags,
   validateTaskTemplates,
   validateTasks,
@@ -134,6 +137,25 @@ const codecs: Record<ProfileEntityKey, ProfileEntityCodec> = {
       const task = item as Pick<ProfileTask, 'title' | 'parentTaskId'>
       return task.parentTaskId ? `${task.title} (subtarefa)` : task.title
     }
+  },
+  taskBoards: {
+    key: 'taskBoards',
+    dependsOn: ['tasks'],
+    exportRows: async () => boardsModel.findAll(),
+    validate: (value, context) =>
+      validateTaskBoards(value, new Set((context.tasks ?? []).map((task) => task.id))),
+    apply: async (rows) => {
+      const boards = rows as ProfileTaskBoard[]
+      await database().taskBoard.createMany({
+        data: boards.map(({ content, ...board }) => ({ ...board, content: jsonInput(content) }))
+      })
+    },
+    clear: async () => {
+      await database().taskBoard.deleteMany()
+    },
+    diffId: (item) => (item as { taskId: string }).taskId,
+    diffLabel: (item, helpers) =>
+      `Mural de ${helpers.taskReference((item as { taskId: string }).taskId)}`
   },
   taskTags: {
     key: 'taskTags',

@@ -1,5 +1,6 @@
 import { request, HttpError, setProfileContext, profileContext } from './client'
 import type { Profile } from '../../../shared/profile'
+import type { BoardContent } from '../../../shared/board'
 import type { BackupDiff, BackupEntry, BackupResult, BackupStatus } from '../../../shared/backup'
 import type { ReminderTask } from '../../../shared/taskReminders'
 import { GENERAL_WORKSPACE_ID } from '../../../shared/workspace'
@@ -73,6 +74,12 @@ async function remove(path: string): Promise<boolean> {
 }
 
 export const data = {
+  boards: {
+    taskIds: (): Promise<string[]> => value('/tasks/boards'),
+    get: (taskId: string): Promise<BoardContent> => value(`/tasks/${key(taskId)}/board`),
+    save: (taskId: string, content: BoardContent): Promise<BoardContent> =>
+      value(`/tasks/${key(taskId)}/board`, send('PUT', content))
+  },
   profiles: {
     selected: (): Promise<Profile | null> => value('/profiles/selected'),
     list: (): Promise<Profile[]> => value('/profiles'),

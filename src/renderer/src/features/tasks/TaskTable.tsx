@@ -1,4 +1,5 @@
 import { TaskOrigin } from './TaskOrigin'
+import { BoardButton } from '../board/BoardButton'
 import { usePreferences, usePriorityLabel } from '../settings/preferencesContext'
 import {
   AlertTriangle,
@@ -190,6 +191,7 @@ export function TaskTable({
         </td>
         <td>
           <div className="task-table-actions">
+            <BoardButton task={task} />
             <Button
               variant="ghost"
               className="task-table-edit"
