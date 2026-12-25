@@ -1,5 +1,6 @@
 import { COMMON_TEXT } from '../config/texts'
-import { emptyContent, copyTemplate } from '../features/tasks/templateContent'
+import { emptyContent, copyTemplate, withBoard } from '../features/tasks/templateContent'
+import { TaskBoard } from '../features/board/TaskBoard'
 import {
   MAX_ROUTINE_NAME_LENGTH,
   MAX_ROUTINE_DESCRIPTION_LENGTH,
@@ -7,7 +8,7 @@ import {
   DEFAULT_SCHEDULE_TIME
 } from '../../../shared/config'
 import { data as apiData } from '../api/data'
-import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowDown,
@@ -45,7 +46,8 @@ import {
   Target,
   Trash2,
   Utensils,
-  Wallet
+  Wallet,
+  Network
 } from 'lucide-react'
 import { ConfirmationDialog } from '../components/ConfirmationDialog'
 import type {
@@ -73,7 +75,12 @@ import { usePreferences, usePriorityLabel } from '../features/settings/preferenc
 import { PRIORITIES } from '../../../shared/preferences'
 import { MarkdownDescription } from '../features/tasks/MarkdownDescription'
 import { TemplateDateFields } from '../features/tasks/TemplateDateFields'
-import { toLocalDateTime, formatDateTime, formatEstimate, parseDuration } from '../features/tasks/taskUtils'
+import {
+  toLocalDateTime,
+  formatDateTime,
+  formatEstimate,
+  parseDuration
+} from '../features/tasks/taskUtils'
 import { useWorkspaces } from '../features/workspaces/workspaceContext'
 import { WorkspaceIconGlyph } from '../features/workspaces/workspaceIcons'
 import type { WorkspaceSummary } from '../../../shared/workspace'
@@ -191,7 +198,6 @@ function routineStatusLabel(status: TaskRoutine['status']): string {
 function itemStatusLabel(status: RoutineItem['status']): string {
   return { active: 'Ativo', paused: 'Pausado', ended: 'Encerrado', failed: 'Com falha' }[status]
 }
-
 
 export function RoutinesPage(): React.JSX.Element {
   const { preferences } = usePreferences()
@@ -415,6 +421,19 @@ export function RoutinesPage(): React.JSX.Element {
     }
   }
 
+  // Mural aberto pela lista: grava só ao fechar, e apenas se mudou.
+  const [boardItem, setBoardItem] = useState<RoutineItem | null>(null)
+  const boardChange = useRef<TaskTemplateContent['board']>(undefined)
+
+  function closeItemBoard(): void {
+    const item = boardItem
+    const board = boardChange.current
+    boardChange.current = undefined
+    setBoardItem(null)
+    if (item && board !== undefined)
+      void saveItem({ ...item, content: withBoard(item.content, board) })
+  }
+
   async function removeItem(item: RoutineItem): Promise<void> {
     if (!routineTarget) return
     setBusy(true)
@@ -597,7 +616,28 @@ export function RoutinesPage(): React.JSX.Element {
             <span>2</span>
           </div>
         </header>
-        <RoutineDetailsForm routineName={routineName} setRoutineName={setRoutineName} routineDescription={routineDescription} setRoutineDescription={setRoutineDescription} routineIcon={routineIcon} setRoutineIcon={setRoutineIcon} workspaces={workspaces} routineWorkspaceId={routineWorkspaceId} setRoutineWorkspaceId={setRoutineWorkspaceId} startsAt={startsAt} setStartsAt={setStartsAt} endsAt={endsAt} setEndsAt={setEndsAt} runImmediately={runImmediately} setRunImmediately={setRunImmediately} routineTarget={routineTarget} error={error} busy={busy} saveRoutineDetails={saveRoutineDetails} onCancel={() => setView('list')} />
+        <RoutineDetailsForm
+          routineName={routineName}
+          setRoutineName={setRoutineName}
+          routineDescription={routineDescription}
+          setRoutineDescription={setRoutineDescription}
+          routineIcon={routineIcon}
+          setRoutineIcon={setRoutineIcon}
+          workspaces={workspaces}
+          routineWorkspaceId={routineWorkspaceId}
+          setRoutineWorkspaceId={setRoutineWorkspaceId}
+          startsAt={startsAt}
+          setStartsAt={setStartsAt}
+          endsAt={endsAt}
+          setEndsAt={setEndsAt}
+          runImmediately={runImmediately}
+          setRunImmediately={setRunImmediately}
+          routineTarget={routineTarget}
+          error={error}
+          busy={busy}
+          saveRoutineDetails={saveRoutineDetails}
+          onCancel={() => setView('list')}
+        />
       </section>
     )
   }
@@ -698,6 +738,18 @@ export function RoutinesPage(): React.JSX.Element {
                   <Button
                     type="button"
                     variant="ghost"
+                    iconOnly
+                    className={item.content.board ? 'has-board' : undefined}
+                    aria-label={`Mural de ${item.content.title}`}
+                    title="Mural das próximas tarefas"
+                    onClick={() => setBoardItem(item)}
+                    disabled={busy || item.status === 'ended'}
+                  >
+                    <Network size={14} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
                     aria-label={`Editar ${item.content.title}`}
                     onClick={() => openItem(item)}
                     disabled={busy || item.status === 'ended'}
@@ -763,6 +815,18 @@ export function RoutinesPage(): React.JSX.Element {
               setPendingDeleteTask(null)
               void removeItem(task)
             }}
+          />
+        )}
+        {boardItem && (
+          <TaskBoard
+            draft={{
+              title: boardItem.content.title,
+              content: boardItem.content.board ?? null,
+              onChange: (board) => {
+                boardChange.current = board
+              }
+            }}
+            onClose={closeItemBoard}
           />
         )}
       </section>
@@ -1027,9 +1091,7 @@ function RoutineCard({
         )}
         <div className="routine-validity">
           <CalendarClock size={14} />
-          <span>
-            Vigência:
-          </span>
+          <span>Vigência:</span>
           <strong>
             {formatDateTime(routine.startsAt, humanDateOptions)}
             {routine.endsAt
@@ -1042,9 +1104,7 @@ function RoutineCard({
             <Clock3 size={14} aria-hidden="true" />
             <span>Próxima atividade:</span>
             <strong>{nextActivity.title}</strong>
-            <span className="routine-next-activity-time">
-              {formatTimeUntil(nextActivity.at)}
-            </span>
+            <span className="routine-next-activity-time">{formatTimeUntil(nextActivity.at)}</span>
           </div>
         )}
         <div className="routine-actions">
@@ -1170,6 +1230,8 @@ function RoutineItemEditor({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const [boardOpen, setBoardOpen] = useState(false)
+
   function updateContent(change: Partial<TaskTemplateContent>): void {
     setContent((current) => ({ ...current, ...change }))
   }
@@ -1236,9 +1298,21 @@ function RoutineItemEditor({
           <p className="eyebrow">TAREFA · CONTEÚDO E FREQUÊNCIA</p>
           <h1>{item ? 'Editar tarefa da rotina' : 'Configurar nova tarefa'}</h1>
           <p className="setting-description">
-            Os horários relativos são calculados a partir do momento programado para esta ocorrência.
+            Os horários relativos são calculados a partir do momento programado para esta
+            ocorrência.
           </p>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          iconOnly
+          className={content.board ? 'routine-board-action has-board' : 'routine-board-action'}
+          aria-label={content.board ? 'Editar mural' : 'Montar mural'}
+          title="Mural das próximas tarefas"
+          onClick={() => setBoardOpen(true)}
+        >
+          <Network size={17} />
+        </Button>
       </header>
       <form className="routine-item-editor" onSubmit={(event) => void submit(event)}>
         <section className="routine-form-section">
@@ -1355,11 +1429,7 @@ function RoutineItemEditor({
           <div className="routine-frequency-panel">
             <div
               className={`routine-frequency-grid routine-frequency-grid-${
-                frequency === 'once'
-                  ? 'one'
-                  : unit === 'weekdays'
-                    ? 'two'
-                    : 'three'
+                frequency === 'once' ? 'one' : unit === 'weekdays' ? 'two' : 'three'
               }`}
             >
               <div className="form-field">
@@ -1436,7 +1506,7 @@ function RoutineItemEditor({
                     ? `Será criada ${weekdays.length > 0 ? `nos dias selecionados, às ${dailyTime}` : 'quando os dias forem selecionados'}.`
                     : unit === 'days'
                       ? `Será criada a cada ${interval} ${interval === 1 ? 'dia' : 'dias'}, às ${dailyTime}.`
-                      : `Será criada a cada ${interval} ${unit === 'hours' ? (interval === 1 ? 'hora' : 'horas') : (interval === 1 ? 'minuto' : 'minutos')}.`}
+                      : `Será criada a cada ${interval} ${unit === 'hours' ? (interval === 1 ? 'hora' : 'horas') : interval === 1 ? 'minuto' : 'minutos'}.`}
               </span>
             </div>
           </div>
@@ -1445,9 +1515,7 @@ function RoutineItemEditor({
           <div className="routine-section-heading">
             <div>
               <h2>Datas da tarefa</h2>
-              <p>
-                Opcional. Se a tarefa veio de um modelo, estes valores podem ser ajustados.
-              </p>
+              <p>Opcional. Se a tarefa veio de um modelo, estes valores podem ser ajustados.</p>
             </div>
           </div>
           <TemplateDateFields
@@ -1473,15 +1541,50 @@ function RoutineItemEditor({
             {COMMON_TEXT.cancel}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? COMMON_TEXT.saving : item ? COMMON_TEXT.saveChanges : 'Adicionar tarefa à rotina'}
+            {busy
+              ? COMMON_TEXT.saving
+              : item
+                ? COMMON_TEXT.saveChanges
+                : 'Adicionar tarefa à rotina'}
           </Button>
         </footer>
       </form>
+      {boardOpen && (
+        <TaskBoard
+          draft={{
+            title: content.title || 'Nova tarefa',
+            content: content.board ?? null,
+            onChange: (board) => setContent((current) => withBoard(current, board))
+          }}
+          onClose={() => setBoardOpen(false)}
+        />
+      )}
     </section>
   )
 }
 
-function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, setRoutineDescription, routineIcon, setRoutineIcon, workspaces, routineWorkspaceId, setRoutineWorkspaceId, startsAt, setStartsAt, endsAt, setEndsAt, runImmediately, setRunImmediately, routineTarget, error, busy, saveRoutineDetails, onCancel }: {
+function RoutineDetailsForm({
+  routineName,
+  setRoutineName,
+  routineDescription,
+  setRoutineDescription,
+  routineIcon,
+  setRoutineIcon,
+  workspaces,
+  routineWorkspaceId,
+  setRoutineWorkspaceId,
+  startsAt,
+  setStartsAt,
+  endsAt,
+  setEndsAt,
+  runImmediately,
+  setRunImmediately,
+  routineTarget,
+  error,
+  busy,
+  saveRoutineDetails,
+  onCancel
+}: {
   routineName: string
   setRoutineName: (value: string) => void
   routineDescription: string
@@ -1504,112 +1607,112 @@ function RoutineDetailsForm({ routineName, setRoutineName, routineDescription, s
   onCancel: () => void
 }): React.JSX.Element {
   return (
-        <form className="routine-details-form" onSubmit={(event) => void saveRoutineDetails(event)}>
-          <section className="routine-form-section">
-            <div className="routine-section-heading">
-              <div>
-                <h2>Identificação</h2>
-                <p>Dê um nome claro e reconhecível para esta rotina.</p>
-              </div>
-            </div>
-            <div className="routine-identification-grid">
-              <div className="routine-identification-main">
-                <label className="form-field">
-                  <span>Nome da rotina</span>
-                  <Input
-                    required
-                    maxLength={MAX_ROUTINE_NAME_LENGTH}
-                    value={routineName}
-                    onChange={(event) => setRoutineName(event.target.value)}
-                    placeholder="Ex.: Reuniões"
-                  />
-                </label>
-                <label className="form-field">
-                  <span>
-                    Descrição ou contexto <small>(opcional)</small>
-                  </span>
-                  <Textarea
-                    rows={4}
-                    maxLength={MAX_ROUTINE_DESCRIPTION_LENGTH}
-                    value={routineDescription}
-                    onChange={(event) => setRoutineDescription(event.target.value)}
-                    placeholder="Explique o objetivo deste grupo de tarefas."
-                  />
-                </label>
-                <div className="form-field">
-                  <span>
-                    Workspace das tarefas <small>(obrigatório)</small>
-                  </span>
-                  <SelectPicker
-                    label="Workspace das tarefas"
-                    value={routineWorkspaceId}
-                    options={workspaces.map((workspace) => ({
-                      value: workspace.id,
-                      label: workspace.name
-                    }))}
-                    onChange={setRoutineWorkspaceId}
-                  />
-                  <small className="routine-workspace-hint">
-                    As tarefas criadas por esta rotina serão adicionadas a este workspace.
-                  </small>
-                </div>
-              </div>
-              <IconPicker
-                label="Ícone da rotina"
-                value={routineIcon}
-                options={routineIconOptions}
-                onChange={setRoutineIcon}
+    <form className="routine-details-form" onSubmit={(event) => void saveRoutineDetails(event)}>
+      <section className="routine-form-section">
+        <div className="routine-section-heading">
+          <div>
+            <h2>Identificação</h2>
+            <p>Dê um nome claro e reconhecível para esta rotina.</p>
+          </div>
+        </div>
+        <div className="routine-identification-grid">
+          <div className="routine-identification-main">
+            <label className="form-field">
+              <span>Nome da rotina</span>
+              <Input
+                required
+                maxLength={MAX_ROUTINE_NAME_LENGTH}
+                value={routineName}
+                onChange={(event) => setRoutineName(event.target.value)}
+                placeholder="Ex.: Reuniões"
               />
+            </label>
+            <label className="form-field">
+              <span>
+                Descrição ou contexto <small>(opcional)</small>
+              </span>
+              <Textarea
+                rows={4}
+                maxLength={MAX_ROUTINE_DESCRIPTION_LENGTH}
+                value={routineDescription}
+                onChange={(event) => setRoutineDescription(event.target.value)}
+                placeholder="Explique o objetivo deste grupo de tarefas."
+              />
+            </label>
+            <div className="form-field">
+              <span>
+                Workspace das tarefas <small>(obrigatório)</small>
+              </span>
+              <SelectPicker
+                label="Workspace das tarefas"
+                value={routineWorkspaceId}
+                options={workspaces.map((workspace) => ({
+                  value: workspace.id,
+                  label: workspace.name
+                }))}
+                onChange={setRoutineWorkspaceId}
+              />
+              <small className="routine-workspace-hint">
+                As tarefas criadas por esta rotina serão adicionadas a este workspace.
+              </small>
             </div>
-          </section>
-          <section className="routine-form-section">
-            <h2>Vigência</h2>
-            <p>Escolha quando a rotina começa e, se necessário, quando termina.</p>
-            <div className="routine-date-grid">
-              <div className="form-field">
-                <span>
-                  Data e hora de início <small>(obrigatório)</small>
-                </span>
-                <DateTimePicker
-                  label="Data e hora de início da rotina"
-                  value={startsAt}
-                  onChange={setStartsAt}
-                />
-              </div>
-              <div className="form-field">
-                <span>
-                  Data e hora de término <small>(opcional)</small>
-                </span>
-                <DateTimePicker
-                  label="Data e hora de término da rotina"
-                  value={endsAt}
-                  onChange={setEndsAt}
-                />
-              </div>
-            </div>
-          </section>
-          {!routineTarget && (
-            <section className="routine-form-section routine-first-run-section">
-              <h2>Primeira execução</h2>
-              <Checkbox checked={runImmediately} onChange={setRunImmediately}>
-                Criar as tarefas quando a rotina iniciar
-              </Checkbox>
-              <p>Se desativada, cada tarefa será criada no próximo horário programado.</p>
-            </section>
-          )}
-          {error && (
-            <p className="setting-feedback error" role="alert">
-              {error}
-            </p>
-          )}
-          <footer className="routine-page-footer">
-            <Button data-sound="back" type="button" variant="ghost" onClick={onCancel}>
-              {COMMON_TEXT.cancel}
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? COMMON_TEXT.saving : 'Continuar para configurar tarefas'}
-            </Button>
-          </footer>
-        </form>
+          </div>
+          <IconPicker
+            label="Ícone da rotina"
+            value={routineIcon}
+            options={routineIconOptions}
+            onChange={setRoutineIcon}
+          />
+        </div>
+      </section>
+      <section className="routine-form-section">
+        <h2>Vigência</h2>
+        <p>Escolha quando a rotina começa e, se necessário, quando termina.</p>
+        <div className="routine-date-grid">
+          <div className="form-field">
+            <span>
+              Data e hora de início <small>(obrigatório)</small>
+            </span>
+            <DateTimePicker
+              label="Data e hora de início da rotina"
+              value={startsAt}
+              onChange={setStartsAt}
+            />
+          </div>
+          <div className="form-field">
+            <span>
+              Data e hora de término <small>(opcional)</small>
+            </span>
+            <DateTimePicker
+              label="Data e hora de término da rotina"
+              value={endsAt}
+              onChange={setEndsAt}
+            />
+          </div>
+        </div>
+      </section>
+      {!routineTarget && (
+        <section className="routine-form-section routine-first-run-section">
+          <h2>Primeira execução</h2>
+          <Checkbox checked={runImmediately} onChange={setRunImmediately}>
+            Criar as tarefas quando a rotina iniciar
+          </Checkbox>
+          <p>Se desativada, cada tarefa será criada no próximo horário programado.</p>
+        </section>
+      )}
+      {error && (
+        <p className="setting-feedback error" role="alert">
+          {error}
+        </p>
+      )}
+      <footer className="routine-page-footer">
+        <Button data-sound="back" type="button" variant="ghost" onClick={onCancel}>
+          {COMMON_TEXT.cancel}
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? COMMON_TEXT.saving : 'Continuar para configurar tarefas'}
+        </Button>
+      </footer>
+    </form>
   )
 }
